@@ -6,7 +6,7 @@ Dernière mise à jour : 20 décembre 2026.
 
 **cockpit** est un plugin (mod d'interface) pour Claude Code qui remplace l'ancien plugin master-bar. Il ajoute une barre au-dessus de la zone de saisie : jauges du contexte et des limites 5 h et 7 j, état du cache, boutons. S'y ajoutent une revue avant compaction, des alertes et une préparation de transfert de conversation. Le dépôt est public : `felipemaciasito-cmyk/cockpit`, sous licence Elastic 2.0.
 
-## État actuel (version 0.1.9, branche `main`, tout est poussé)
+## État actuel (version 0.1.10, branche `main`, tout est poussé)
 
 - **Barre du haut, sur une seule ligne :**
   - flèche ▾ (détails), puis « Contexte », la jauge et le % (le % est rapporté au seuil de compaction automatique) ;
@@ -18,9 +18,12 @@ Dernière mise à jour : 20 décembre 2026.
 - **Réécrire et `/cockpit:prompt` :** réécriture du brouillon. Le brouillon d'origine est noté dans la conversation sans être lu par Claude.
 - **Transférer et `/cockpit:transfert` :** la consigne de transfert est dans `hooks/lib/i18n.ts` (`transferPrompt`) et recopiée dans `commands/transfert.md`.
 - **Alertes :** rappel avant la compaction automatique (75 %), budget (5 $ par défaut), limite proche (85 %), cache qui expire, fin de tâche.
-- **Installation automatique :** le script de démarrage de l'environnement cloud « Par défaut » ajoute la marketplace, installe ou met à jour cockpit, et écrit la commande `/cockpit-install`.
+- **Installation :** cockpit est enregistré dans le compte claude.ai de l'utilisateur (Plug-ins, « Mes téléversements ») et se charge tout seul à chaque session. Le script de démarrage de l'environnement « Par défaut » a été supprimé, et la commande `/cockpit-install` avec lui.
+- **`/cockpit:doctor` affiche la bonne version** depuis la 0.1.10 (avant, il affichait toujours 0.1.0).
 
 ## Décisions prises (et pourquoi)
+
+- **Une seule copie de cockpit, celle du compte claude.ai.** Avec deux copies du même nom, la copie locale (GitHub) masque celle du compte (`cockpit@synced`), et la barre a disparu pendant le changement. Choix de l'utilisateur : garder la copie du compte.
 
 - **Seuils :** contexte orange à 50 % et rouge à 80 % ; limites 5 h et 7 j orange à 50 % et rouge à 85 %. Choix de l'utilisateur.
 - **« 205k/367k » retiré :** il disait la même chose que le pourcentage. Choix de l'utilisateur.
@@ -53,13 +56,15 @@ Pour vérifier les types, utiliser un `tsconfig` hors du dépôt qui inclut `.cl
 
 Pour développer avec rechargement à chaud : `claude --plugin-dir <dossier du mod>`. Dans la session précédente, le mod vivait dans `~/.claude/dev-mods/<id>/cockpit`, puis était recopié dans le dépôt avant chaque commit.
 
-À chaque modification publiée, changer la version avec `scripts/version.sh X.Y.Z` : il met le même numéro dans `.claude-plugin/plugin.json` (sinon `claude plugin update` ne récupère pas la nouvelle version) et dans `hooks/lib/version.ts` (affiché par `/cockpit:doctor`). Ne pas modifier l'un sans l'autre.
+Pour publier une nouvelle version : (1) `scripts/version.sh X.Y.Z` ; (2) tests, validation, commit, puis push avec l'accord de l'utilisateur ; (3) refaire l'archive avec `git archive --format=zip -o cockpit.plugin HEAD -- .claude-plugin commands hooks themes fx types LICENSE README.md tsconfig.json`, l'envoyer à l'utilisateur, qui appuie sur « Save plugin » : un `git push` seul ne met plus à jour la copie du compte. L'archive est ignorée par git.
+
+Détail : changer la version avec `scripts/version.sh X.Y.Z` : il met le même numéro dans `.claude-plugin/plugin.json` (sinon `claude plugin update` ne récupère pas la nouvelle version) et dans `hooks/lib/version.ts` (affiché par `/cockpit:doctor`). Ne pas modifier l'un sans l'autre.
 
 ## Reste à faire (dans l'ordre)
 
-1. Vérifier en vrai le bouton **Transférer** : ce fichier est le premier transfert.
+1. Dans une nouvelle session, vérifier que la barre apparaît depuis la copie du compte et que `/cockpit:doctor` affiche 0.1.10 (pas encore vu).
 2. Vérifier en vrai la flèche ▾ dans un **terminal** : clic ou clavier, avec la barre sélectionnée.
-3. Vérifier que la revue avant compaction s'affiche bien dans l'app (elle n'a été vérifiée qu'en tests et dans le terminal).
+3. Vérifier que la revue avant compaction s'affiche bien dans l'app avec `/cockpit:compacter` (elle n'a été vérifiée qu'en tests et dans le terminal).
 4. Optionnel : retirer l'ancien plugin `vigie@vigie`, encore installé dans le conteneur de la session précédente, et son dossier `/home/user/vigie`. Il n'est pas dans le dépôt cockpit.
 
 ## Pièges connus
@@ -69,6 +74,9 @@ Pour développer avec rechargement à chaud : `claude --plugin-dir <dossier du m
 - Dans un hook, les fonctions qui reçoivent `$` et viennent d'un autre fichier doivent être des déclarations `function`, et les atomes doivent être déclarés dans le même fichier (règle du validateur).
 - Le proxy GitHub de la session refuse de modifier les réglages du dépôt, comme sa visibilité : l'utilisateur le fait sur github.com.
 - Un `prompt.submit` lancé depuis un hook `command.run` reste bloqué : voir les décisions.
+- `/reload-plugins` n'existe pas en connexion distante (app, navigateur) : ouvrir une nouvelle session à la place.
+- Les tests ne peuvent pas importer `plugin.json` (fichier non-code refusé) : la cohérence des versions repose sur `scripts/version.sh`.
+- Depuis une session cloud, `SavePlugin` refuse l'envoi direct : il faut envoyer un fichier `cockpit.plugin` à l'utilisateur.
 
 ## Préférences de l'utilisateur
 
@@ -80,3 +88,4 @@ Pour développer avec rechargement à chaud : `claude --plugin-dir <dossier du m
 ## Historique des transferts
 
 - 20 décembre 2026 : premier transfert ; cockpit 0.1.9 terminé et poussé, il reste à vérifier en vrai Transférer, la flèche dans le terminal et la revue dans l'app.
+- 20 décembre 2026 (2e session) : flèche ▾ et Transférer vérifiés dans l'app ; 0.1.10 (bonne version dans `/cockpit:doctor`, `scripts/version.sh`) ; cockpit enregistré dans le compte claude.ai, script de démarrage supprimé.
