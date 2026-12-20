@@ -8,7 +8,7 @@ Mod d'interface pour Claude Code qui remplace master-bar. Il ajoute :
 - **des alertes** : rappel avant la compaction automatique, budget, limite proche, cache qui expire, fin de tâche.
 
 ```
-Contexte █████▌░░░░ 55% 88k/160k  ◑ 5 h 47%  ◔ 7 j 34%  cache chaud 41 min   [Compacter] [Réécrire]
+Contexte █████▌░░░░ 55%  ◑ 5 h 47%  ◔ 7 j 34%  cache chaud 41 min   [Compacter] [Réécrire]
 ───────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ ta saisie
 ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -130,7 +130,7 @@ Dépose un fichier JSON dans `~/.claude/cockpit/themes/` (exemple : [`themes/exe
 - **Langue** : les descriptions des commandes dans l'autocomplétion et les messages d'erreur des réglages restent en français.
 - **PR** : il faut la CLI `gh`, connectée à GitHub.
 - **Barre du bas** : elle remplace la ligne d'une `statusLine` déjà réglée, sauf avec `bottom.mode` à `below` ou `off`.
-- **Surfaces** : les applications (web, bureau, mobile) n'affichent pas de `statusLine`. Dans ces applications, les détails sont derrière une petite flèche ▾ de la barre du haut, à droite des jauges. Un appui les affiche au-dessus des jauges (la flèche devient ▴), un autre les masque. La barre du haut a été vérifiée dans l'app web en session réelle. La revue n'a été vérifiée qu'en tests.
+- **Surfaces** : les applications (web, bureau, mobile) n'affichent pas de `statusLine`. Dans ces applications, les détails sont derrière une petite flèche ▾ de la barre du haut, à droite des jauges. Un appui les affiche au-dessus des jauges (la flèche devient ▴), un autre les masque. Dans les apps, la barre tient sur une seule ligne : s'il manque de la place, la fin du texte des limites et du cache est coupée (« … »), et les boutons restent visibles. La barre du haut a été vérifiée dans l'app web en session réelle. La revue n'a été vérifiée qu'en tests.
 
 ## Développement
 

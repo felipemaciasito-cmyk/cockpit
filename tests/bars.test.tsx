@@ -11,14 +11,18 @@ describe('the band above the prompt', () => {
     for (const surface of ['terminal', 'desktop'] as const) {
       const ui = await $.ui.mount({ ...BAND(), surface } as never)
       if (surface === 'terminal') {
-        expect((await ui.find({ type: 'Text', text: /^Contexte/ }))?.text).toBe('Contexte █████▌░░░░ 55% 88k/160k')
+        expect((await ui.find({ type: 'Text', text: /^Contexte/ }))?.text).toBe('Contexte █████▌░░░░ 55%')
+        expect((await ui.find({ type: 'Text', text: /5 h/ }))?.text).toBe('◑ 5 h 47%')
+        expect((await ui.find({ type: 'Text', text: /7 j/ }))?.text).toBe('◔ 7 j 34%')
+        expect((await ui.find({ type: 'Text', text: /cache/ }))?.text).toBe('cache chaud 41 min')
       } else {
-        expect((await ui.find({ type: 'Text', text: /^55%/ }))?.text).toBe('55% 88k/160k')
+        // One line in the apps: the limits and the cache share one Text, cut at its end if need be.
+        expect((await ui.find({ type: 'Text', text: /^55%/ }))?.text).toBe('55%')
         expect(await ui.find({ type: 'Text', text: '█' })).toBeUndefined()
+        const line = await ui.find({ type: 'Text', text: /5 h/ })
+        expect(line?.text).toBe('◑ 5 h 47%  ◔ 7 j 34%  cache chaud 41 min')
+        expect(line?.props?.wrap).toBe('truncate-end')
       }
-      expect((await ui.find({ type: 'Text', text: /5 h/ }))?.text).toBe('◑ 5 h 47%')
-      expect((await ui.find({ type: 'Text', text: /7 j/ }))?.text).toBe('◔ 7 j 34%')
-      expect((await ui.find({ type: 'Text', text: /cache/ }))?.text).toBe('cache chaud 41 min')
       expect(await ui.find({ key: 'rewrite' })).toBeDefined()
       expect(await ui.find({ key: 'compact' })).toBeUndefined()
       await ui.unmount()
@@ -62,7 +66,7 @@ describe('the band above the prompt', () => {
     world(on, { files: { [CONFIG]: '{ "lang": "en", "icons": "ascii" }' }, warmFor: 10 * 60_000 })
     await $.session.start(start as never)
     const ui = await $.ui.mount({ ...BAND(), surface: 'terminal' } as never)
-    expect((await ui.find({ type: 'Text', text: /^Context/ }))?.text).toBe('Context ######---- 55% 88k/160k')
+    expect((await ui.find({ type: 'Text', text: /^Context/ }))?.text).toBe('Context ######---- 55%')
     expect((await ui.find({ type: 'Text', text: /5h/ }))?.text).toBe('[:] 5h 47%')
     expect((await ui.find({ type: 'Text', text: /cache/ }))?.text).toBe('cache warm 10 min')
     await ui.unmount()
@@ -159,7 +163,7 @@ describe('the band in less room, and the Rewrite button', () => {
     world(on, { tokens: 88_000, threshold: 160_000 })
     await $.session.start(start as never)
     const wide = await $.ui.mount({ ...BAND({ bodyColumns: 150 }), surface: 'terminal' } as never)
-    expect((await wide.find({ type: 'Text', text: /^Contexte/ }))?.text).toContain('88k/160k')
+    expect((await wide.find({ type: 'Text', text: /^Contexte/ }))?.text).toBe('Contexte █████▌░░░░ 55%')
     await wide.unmount()
     const narrow = await $.ui.mount({ ...BAND({ bodyColumns: 80 }), surface: 'terminal' } as never)
     expect((await narrow.find({ type: 'Text', text: /^ctx/ }))?.text).toBe('ctx 55%')

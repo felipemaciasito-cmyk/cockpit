@@ -386,16 +386,15 @@ export const register: Register = on => {
     }
 
     const b = bar(ctx, 10, ascii)
-    const tokensText = isNum(g.tokens) ? `${fmtTokens(g.tokens)}/${fmtTokens(g.threshold ?? g.window)}` : ''
     const rewriting = await read($, isRewritingAtom)
     const draft = await read($, lastDraftAtom)
-    // The apps draw no status line: there its details sit behind a button, shown above the gauges.
+    // The apps draw no status line: there its details sit behind an arrow, shown above the gauges.
     const d = !isTerminal && cfg.bottom.mode !== 'off' ? await details($, cfg) : null
     const hasDetails = !!d && d.shown.length > 0
     const detailsOpen = hasDetails && (await read($, detailsOpenAtom))
     const detailsLine = detailsOpen && d ? (
-      <Box flexWrap="wrap">
-        <Text>
+      <Box flexWrap="nowrap" minWidth={0} overflow="hidden">
+        <Text wrap="truncate-end">
           {d.shown.flatMap((x, i) => [
             ...(i > 0 ? [<Text color={d.sepColor}> {d.sep} </Text>] : []),
             ...x.parts.map(([text, color, bold]) => (
@@ -407,53 +406,77 @@ export const register: Register = on => {
         </Text>
       </Box>
     ) : null
-    const row = (
+    const pct = (
+      <Text color={levelColor(th, ctxLevel)} bold={ctxLevel === 'crit' || strong(ctxLevel)}>
+        {fmtPct(ctx)}
+      </Text>
+    )
+    const gauge = isTerminal ? (
+      <Text color={th.colors.text}>
+        {s.context} <Text color={levelColor(th, ctxLevel)}>{b.filled}</Text>
+        <Text color={th.colors.muted}>{b.empty}</Text> {pct}
+      </Text>
+    ) : (
+      // App surfaces: a drawn level rather than block characters in a proportional font.
+      <Box columnGap={1} alignItems="center" flexShrink={0}>
+        <Text color={th.colors.text}>{s.context}</Text>
+        <Box width={12} height={0.3} backgroundColor="promptBorder">
+          {isNum(ctx) && ctx > 0 ? <Box width={`${Math.max(1, Math.min(100, Math.round(ctx)))}%`} height={0.3} backgroundColor={levelColor(th, ctxLevel)} /> : null}
+        </Box>
+        {pct}
+      </Box>
+    )
+    const cache = (
+      <Text color={cacheColor}>
+        {cacheText}
+        {cold}
+      </Text>
+    )
+    const arrow = hasDetails ? (
+      // Just an arrow, no chrome: the label stays the control's accessible name.
+      <Button key="details" plain label={detailsOpen ? s.hideDetails : s.details} onPress={() => void update($, detailsOpenAtom, open => !open)}>
+        <Box>
+          <Text size="caption" color={th.colors.muted}>
+            {detailsOpen ? (ascii ? '^' : '▴') : ascii ? 'v' : '▾'}
+          </Text>
+        </Box>
+      </Button>
+    ) : null
+    const buttons = (
+      <Box gap="sm" flexShrink={0}>
+        {compactButton}
+        <Button key="rewrite" label={rewriting ? s.rewriting : s.rewrite} onPress={() => void rewriteDraft($)} />
+        {draft ? <Button key="draft" label={s.draft} onPress={() => void showDraftRow($, draft)} /> : null}
+      </Box>
+    )
+    // The terminal reduces the band before it would wrap; the apps keep one line and cut
+    // the end of the limits and cache text instead, the buttons staying whole at the right.
+    const row = isTerminal ? (
       <Box justifyContent="space-between" flexWrap="wrap" columnGap={2}>
         <Box columnGap={2} flexWrap="wrap" alignItems="center">
-          {isTerminal ? (
-            <Text color={th.colors.text}>
-              {s.context} <Text color={levelColor(th, ctxLevel)}>{b.filled}</Text>
-              <Text color={th.colors.muted}>{b.empty}</Text>{' '}
-              <Text color={levelColor(th, ctxLevel)} bold={ctxLevel === 'crit' || strong(ctxLevel)}>
-                {fmtPct(ctx)}
-              </Text>
-              {tokensText ? <Text color={th.colors.muted}> {tokensText}</Text> : null}
-            </Text>
-          ) : (
-            // App surfaces: a drawn level rather than block characters in a proportional font.
-            <Box columnGap={1} alignItems="center">
-              <Text color={th.colors.text}>{s.context}</Text>
-              <Box width={12} height={0.3} backgroundColor="promptBorder">
-                {isNum(ctx) && ctx > 0 ? <Box width={`${Math.max(1, Math.min(100, Math.round(ctx)))}%`} height={0.3} backgroundColor={levelColor(th, ctxLevel)} /> : null}
-              </Box>
-              <Text color={levelColor(th, ctxLevel)} bold={ctxLevel === 'crit' || strong(ctxLevel)}>
-                {fmtPct(ctx)}
-                {tokensText ? <Text color={th.colors.muted}> {tokensText}</Text> : null}
-              </Text>
-            </Box>
-          )}
+          {gauge}
           {limit(s.five, g.fiveHour, g.fiveHourResetsAt)}
           {limit(s.seven, g.sevenDay, g.sevenDayResetsAt)}
-          <Text color={cacheColor}>
-            {cacheText}
-            {cold}
-          </Text>
-          {hasDetails ? (
-            // Just an arrow, no chrome: the label stays the control's accessible name.
-            <Button key="details" plain label={detailsOpen ? s.hideDetails : s.details} onPress={() => void update($, detailsOpenAtom, open => !open)}>
-              <Box>
-                <Text size="caption" color={th.colors.muted}>
-                  {detailsOpen ? (ascii ? '^' : '▴') : ascii ? 'v' : '▾'}
-                </Text>
-              </Box>
-            </Button>
-          ) : null}
+          {cache}
         </Box>
-        <Box gap="sm">
-          {compactButton}
-          <Button key="rewrite" label={rewriting ? s.rewriting : s.rewrite} onPress={() => void rewriteDraft($)} />
-          {draft ? <Button key="draft" label={s.draft} onPress={() => void showDraftRow($, draft)} /> : null}
+        {buttons}
+      </Box>
+    ) : (
+      <Box justifyContent="space-between" flexWrap="nowrap" columnGap={2} alignItems="center">
+        <Box columnGap={2} flexWrap="nowrap" alignItems="center" flexShrink={1} minWidth={0}>
+          {gauge}
+          <Box flexShrink={1} minWidth={0} overflow="hidden">
+            <Text wrap="truncate-end">
+              {limit(s.five, g.fiveHour, g.fiveHourResetsAt)}
+              {'  '}
+              {limit(s.seven, g.sevenDay, g.sevenDayResetsAt)}
+              {'  '}
+              {cache}
+            </Text>
+          </Box>
+          {arrow}
         </Box>
+        {buttons}
       </Box>
     )
     if (!detailsLine) return row
@@ -572,7 +595,6 @@ function untilReset(iso: string | undefined, at: number): string {
 async function fullWidth($: $, cfg: Config, g: Gauges, ctx: number | undefined, at: number, ascii: boolean): Promise<number> {
   const s = t(cfg.lang)
   const b = bar(ctx, 10, ascii)
-  const tokens = isNum(g.tokens) ? ` ${fmtTokens(g.tokens)}/${fmtTokens(g.threshold ?? g.window)}` : ''
   const limit = (label: string, pct: number | undefined, resetsAt: string | undefined) => {
     const l = level(pct, cfg.thresholds.limits)
     const reset = l === 'warn' || l === 'crit' ? untilReset(resetsAt, at) : ''
@@ -581,7 +603,7 @@ async function fullWidth($: $, cfg: Config, g: Gauges, ctx: number | undefined, 
   const left = g.isWarm ? minutesLeft(g.cacheExpiresAt, at) : 0
   const cold = left === 0 && isNum(g.recacheTokens) && g.recacheTokens > 0 ? ` · ${s.toReread(fmtTokens(g.recacheTokens))}` : ''
   const parts = [
-    `${s.context} ${b.filled}${b.empty} ${fmtPct(ctx)}${tokens}`.length,
+    `${s.context} ${b.filled}${b.empty} ${fmtPct(ctx)}`.length,
     limit(s.five, g.fiveHour, g.fiveHourResetsAt),
     limit(s.seven, g.sevenDay, g.sevenDayResetsAt),
     `${left > 0 ? s.cacheWarm(left) : s.cacheCold}${cold}`.length,
