@@ -464,6 +464,7 @@ export const register: Register = on => {
     ) : (
       <Box justifyContent="space-between" flexWrap="nowrap" columnGap={2} alignItems="center">
         <Box columnGap={2} flexWrap="nowrap" alignItems="center" flexShrink={1} minWidth={0}>
+          {arrow}
           {gauge}
           <Box flexShrink={1} minWidth={0} overflow="hidden">
             <Text wrap="truncate-end">
@@ -474,7 +475,6 @@ export const register: Register = on => {
               {cache}
             </Text>
           </Box>
-          {arrow}
         </Box>
         {buttons}
       </Box>
