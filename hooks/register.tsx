@@ -439,11 +439,11 @@ export const register: Register = on => {
             {cold}
           </Text>
           {hasDetails ? (
-            // A small chip rather than a native button: plain card, caption-size text.
+            // Just an arrow, no chrome: the label stays the control's accessible name.
             <Button key="details" plain label={detailsOpen ? s.hideDetails : s.details} onPress={() => void update($, detailsOpenAtom, open => !open)}>
-              <Box paddingX={1}>
+              <Box>
                 <Text size="caption" color={th.colors.muted}>
-                  {s.details} {detailsOpen ? (ascii ? '^' : '▴') : ascii ? 'v' : '▾'}
+                  {detailsOpen ? (ascii ? '^' : '▴') : ascii ? 'v' : '▾'}
                 </Text>
               </Box>
             </Button>

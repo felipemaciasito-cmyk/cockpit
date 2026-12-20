@@ -3,7 +3,7 @@
 Mod d'interface pour Claude Code qui remplace master-bar. Il ajoute :
 
 - **une barre au-dessus de la saisie** : jauge du contexte, anneaux des limites 5 h et 7 j, état du cache, boutons **Compacter** et **Réécrire** ;
-- **une ligne de détails** : modèle, coût estimé, durée, git, PR, outils et erreurs, dossier. Dans le terminal, elle est sous la saisie. Dans les apps, elle est derrière le bouton Détails de la barre du haut ;
+- **une ligne de détails** : modèle, coût estimé, durée, git, PR, outils et erreurs, dossier. Dans le terminal, elle est sous la saisie. Dans les apps, elle est derrière la petite flèche ▾ de la barre du haut ;
 - **une revue avant compaction** : tu choisis ce qui doit survivre, mot pour mot, à la compaction ;
 - **des alertes** : rappel avant la compaction automatique, budget, limite proche, cache qui expire, fin de tâche.
 
@@ -116,7 +116,7 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 | `alerts.taskToast` | `true` | Fin de tâche : notification. |
 | `alerts.taskBeep` | `false` | Fin de tâche : bip. |
 | `bottom.mode` | `"replace"` | `replace` (remplace la ligne d'une éventuelle `statusLine`), `below` (s'affiche sous elle) ou `off`. |
-| `bottom.segments` | `["model", "cost", "duration", "git", "pr", "tools", "cwd"]` | Segments de la ligne du bas, dans l'ordre. Les moins prioritaires disparaissent quand le terminal est étroit. Dans les applications, ce sont les détails du bouton **Détails**. |
+| `bottom.segments` | `["model", "cost", "duration", "git", "pr", "tools", "cwd"]` | Segments de la ligne du bas, dans l'ordre. Les moins prioritaires disparaissent quand le terminal est étroit. Dans les applications, ce sont les détails de la flèche ▾. |
 
 ### Thèmes à toi
 
@@ -130,7 +130,7 @@ Dépose un fichier JSON dans `~/.claude/cockpit/themes/` (exemple : [`themes/exe
 - **Langue** : les descriptions des commandes dans l'autocomplétion et les messages d'erreur des réglages restent en français.
 - **PR** : il faut la CLI `gh`, connectée à GitHub.
 - **Barre du bas** : elle remplace la ligne d'une `statusLine` déjà réglée, sauf avec `bottom.mode` à `below` ou `off`.
-- **Surfaces** : les applications (web, bureau, mobile) n'affichent pas de `statusLine`. Dans ces applications, les détails sont derrière un bouton **Détails** de la barre du haut, à droite des jauges. Un appui les affiche au-dessus des jauges, un autre les masque. La barre du haut a été vérifiée dans l'app web en session réelle. La revue n'a été vérifiée qu'en tests.
+- **Surfaces** : les applications (web, bureau, mobile) n'affichent pas de `statusLine`. Dans ces applications, les détails sont derrière une petite flèche ▾ de la barre du haut, à droite des jauges. Un appui les affiche au-dessus des jauges (la flèche devient ▴), un autre les masque. La barre du haut a été vérifiée dans l'app web en session réelle. La revue n'a été vérifiée qu'en tests.
 
 ## Développement
 
