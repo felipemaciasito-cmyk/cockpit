@@ -19,7 +19,7 @@ Testé avec Claude Code 2.1.353. Le mod utilise l'API des mods (hooks `ui.render
 
 ## Installation
 
-Le dépôt est privé : il faut que GitHub soit configuré sur ta machine (par exemple avec `gh auth login`). Dans Claude Code, tape :
+Dans Claude Code, tape :
 
 ```
 /plugin install cockpit --marketplace felipemaciasito-cmyk/cockpit
