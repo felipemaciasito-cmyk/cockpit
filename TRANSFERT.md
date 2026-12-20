@@ -37,6 +37,7 @@ Dernière mise à jour : 20 décembre 2026.
 - `hooks/lib/actions.ts` : git et PR, compaction, épingles, réécriture, mesure de l'usage.
 - `hooks/lib/core.ts`, `hooks/lib/config.ts`, `hooks/lib/i18n.ts` : fonctions pures, réglages, textes en français et en anglais.
 - `types/index.d.ts` : contrat d'état (`PluginState.cockpit`, dont `detailsOpen`).
+- `hooks/lib/version.ts` : le numéro de version affiché, tenu à jour par `scripts/version.sh`.
 - `commands/*.md` : les commandes `/cockpit:*`.
 - `tests/*.test.ts(x)` : 51 tests.
 - `README.md` : documentation en français.
@@ -52,7 +53,7 @@ Pour vérifier les types, utiliser un `tsconfig` hors du dépôt qui inclut `.cl
 
 Pour développer avec rechargement à chaud : `claude --plugin-dir <dossier du mod>`. Dans la session précédente, le mod vivait dans `~/.claude/dev-mods/<id>/cockpit`, puis était recopié dans le dépôt avant chaque commit.
 
-À chaque modification publiée, augmenter `version` dans `.claude-plugin/plugin.json` : sinon `claude plugin update` ne récupère pas la nouvelle version.
+À chaque modification publiée, changer la version avec `scripts/version.sh X.Y.Z` : il met le même numéro dans `.claude-plugin/plugin.json` (sinon `claude plugin update` ne récupère pas la nouvelle version) et dans `hooks/lib/version.ts` (affiché par `/cockpit:doctor`). Ne pas modifier l'un sans l'autre.
 
 ## Reste à faire (dans l'ordre)
 

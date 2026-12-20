@@ -34,6 +34,7 @@ import {
 import { DEFAULTS, GLYPHS, levelColor, parseValue, setInFile } from './lib/config'
 import { bar, clockTime, contextPercent, costBuckets, fmtDuration, fmtPct, fmtTokens, fmtUsd, isNum, level, minutesLeft, prettyModel, ring, shortPath, sparkline } from './lib/core'
 import { STATE_WORDS, t } from './lib/i18n'
+import { VERSION } from './lib/version'
 
 // The values the drawings read (types/index.d.ts), declared where they are used so the checker can read them.
 const configAtom = atom({ plugin: 'cockpit', key: 'config' } as const, DEFAULTS as Config)
@@ -58,7 +59,6 @@ const topStateAtom = atom({ plugin: 'cockpit', key: 'topState' } as const, 'full
 
 type $ = EngineInterface
 
-const VERSION = '0.1.0'
 const NEXT_STATE: Record<TopState, TopState> = { full: 'reduced', reduced: 'hidden', hidden: 'full' }
 
 /** The plugin's markdown commands. All but `prompt` are answered here, so no model turn runs. */
