@@ -90,70 +90,48 @@ describe('the band above the prompt', () => {
   })
 })
 
-describe('the line under the prompt', () => {
-  test('model, cost, duration, git, tools, folder', async ($, on) => {
-    world(on)
-    on('tool.call', () => ({ result: {} }) as never)
-    await $.session.start(start as never)
-    await $.tool.call({ tool: 'Read', file_path: '/x' } as never).catch(() => undefined)
-    const ui = await $.ui.mount({ ...STATUS(), surface: 'terminal' } as never)
-    const line = (await ui.find({ type: 'Text', text: /Opus/ }))?.text ?? ''
-    expect(line).toContain('✦ Opus 5.5')
-    expect(line).toContain('~$3.47')
-    expect(line).toContain('◷ 1h23')
-    expect(line).toContain('⎇ feat/auth ↑2 ✚1 ?1')
-    expect(line).toContain('⚒ 1 outil')
-    expect(line).toContain('▸ …/code/app')
-    expect(await ui.keepsBeneath()).toBe(true)
-    await ui.unmount()
-  })
+describe('the details behind the arrow', () => {
+  for (const surface of ['terminal', 'desktop'] as const) {
+    test(`on ${surface}, the arrow at the band's start shows the details above the gauges`, async ($, on) => {
+      world(on)
+      on('tool.call', () => ({ result: {} }) as never)
+      await $.session.start({ ...start, surface } as never)
+      await $.tool.call({ tool: 'Read', file_path: '/x' } as never).catch(() => undefined)
+      const ui = await $.ui.mount({ ...BAND({ bodyColumns: 200 }), surface } as never)
+      expect(await ui.find({ type: 'Text', text: /Opus/ })).toBeUndefined()
+      expect((await ui.find({ key: 'details' }))?.props?.label).toBe('Détails')
+      expect((await ui.find({ type: 'Text', text: '▾' }))?.props?.size).toBe('caption')
+      await ui.press({ key: 'details' })
+      const line = (await ui.find({ type: 'Text', text: /Opus/ }))?.text ?? ''
+      expect(line).toContain('✦ Opus 5.5')
+      expect(line).toContain('~$3.47')
+      expect(line).toContain('◷ 1h23')
+      expect(line).toContain('▸ …/code/app')
+      expect((await ui.find({ key: 'details' }))?.props?.label).toBe('Masquer les détails')
+      expect(await ui.find({ type: 'Text', text: '▴' })).toBeDefined()
+      await ui.press({ key: 'details' })
+      expect(await ui.find({ type: 'Text', text: /Opus/ })).toBeUndefined()
+      await ui.unmount()
+    })
+  }
 
-  test('in the apps, which draw no status line, a Détails button in the band shows the details above it', async ($, on) => {
+  test('the status line and the hint line under the prompt stay the engine\'s', async ($, on) => {
     world(on)
-    await $.session.start({ ...start, surface: 'desktop' } as never)
-    const app = await $.ui.mount({ ...BAND(), surface: 'desktop' } as never)
-    expect(await app.find({ type: 'Text', text: /Opus/ })).toBeUndefined()
-    expect((await app.find({ key: 'details' }))?.props?.label).toBe('Détails')
-    expect((await app.find({ type: 'Text', text: '▾' }))?.props?.size).toBe('caption')
-    await app.press({ key: 'details' })
-    const line = (await app.find({ type: 'Text', text: /Opus/ }))?.text ?? ''
-    expect(line).toContain('✦ Opus 5.5')
-    expect(line).toContain('~$3.47')
-    expect(line).toContain('▸ …/code/app')
-    expect((await app.find({ key: 'details' }))?.props?.label).toBe('Masquer les détails')
-    expect(await app.find({ type: 'Text', text: '▴' })).toBeDefined()
-    await app.press({ key: 'details' })
-    expect(await app.find({ type: 'Text', text: /Opus/ })).toBeUndefined()
-    await app.unmount()
-    // The hint line under the prompt stays the engine's, and the terminal keeps its status line, with no button.
+    await $.session.start(start as never)
+    const status = await $.ui.mount({ ...STATUS(), surface: 'terminal' } as never)
+    expect(await status.find({ type: 'Text', text: /Opus/ })).toBeUndefined()
+    expect(await status.keepsBeneath()).toBe(true)
+    await status.unmount()
     const hint = await $.ui.mount({ ...HINT(), surface: 'desktop' } as never)
     expect(await hint.find({ type: 'Text', text: /Opus/ })).toBeUndefined()
     await hint.unmount()
-    const term = await $.ui.mount({ ...BAND(), surface: 'terminal' } as never)
-    expect(await term.find({ key: 'details' })).toBeUndefined()
-    await term.unmount()
   })
 
-  test('a narrow row drops the least useful segments first', async ($, on) => {
-    world(on)
+  test('bottom.mode "off" removes the arrow', async ($, on) => {
+    world(on, { files: { [CONFIG]: JSON.stringify({ bottom: { mode: 'off' } }) } } as never)
     await $.session.start(start as never)
-    const ui = await $.ui.mount({ ...STATUS(40), surface: 'terminal' } as never)
-    const line = (await ui.find({ type: 'Text', text: /Opus/ }))?.text ?? ''
-    expect(line).toContain('Opus 5.5')
-    expect(line).toContain('~$3.47')
-    expect(line).not.toContain('~/code/app')
-    expect(line.length).toBeLessThanOrEqual(40)
-    expect(await ui.keepsBeneath()).toBe(true)
-    await ui.unmount()
-  })
-
-  test('bottom.mode "below" keeps the statusLine command’s line above ours', async ($, on) => {
-    world(on, { files: { [CONFIG]: '{ "bottom": { "mode": "below" } }' } })
-    await $.session.start(start as never)
-    const ui = await $.ui.mount({ ...STATUS(140, 'their line'), surface: 'terminal' } as never)
-    const tree = JSON.stringify(await ui.drawn())
-    expect(tree).toContain('Opus 5.5')
-    expect(await ui.keepsBeneath()).toBe(true)
+    const ui = await $.ui.mount({ ...BAND({ bodyColumns: 200 }), surface: 'desktop' } as never)
+    expect(await ui.find({ key: 'details' })).toBeUndefined()
     await ui.unmount()
   })
 })

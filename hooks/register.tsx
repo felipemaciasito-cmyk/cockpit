@@ -388,8 +388,8 @@ export const register: Register = on => {
     const b = bar(ctx, 10, ascii)
     const rewriting = await read($, isRewritingAtom)
     const draft = await read($, lastDraftAtom)
-    // The apps draw no status line: there its details sit behind an arrow, shown above the gauges.
-    const d = !isTerminal && cfg.bottom.mode !== 'off' ? await details($, cfg) : null
+    // The details sit behind an arrow at the band's start, shown above the gauges.
+    const d = cfg.bottom.mode !== 'off' ? await details($, cfg) : null
     const hasDetails = !!d && d.shown.length > 0
     const detailsOpen = hasDetails && (await read($, detailsOpenAtom))
     const detailsLine = detailsOpen && d ? (
@@ -454,6 +454,7 @@ export const register: Register = on => {
     const row = isTerminal ? (
       <Box justifyContent="space-between" flexWrap="wrap" columnGap={2}>
         <Box columnGap={2} flexWrap="wrap" alignItems="center">
+          {arrow}
           {gauge}
           {limit(s.five, g.fiveHour, g.fiveHourResetsAt)}
           {limit(s.seven, g.sevenDay, g.sevenDayResetsAt)}
@@ -489,43 +490,10 @@ export const register: Register = on => {
   })
 
   // ----------------------------------------------------- the line under it
+  // The details live behind the band's arrow now: the status line stays the engine's.
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
     if (e.props.text !== null) sawStatusCommand = true
-    const cfg = await read($, configAtom)
-    if (cfg.bottom.mode === 'off' || e.props.maxRows < 1) return next(e)
-    const { Box, Text } = $.ui.resolve(e)
-    const d = await details($, cfg)
-
-    // In the configured order, dropping the least useful until it fits the row.
-    let shown = d.shown
-    const width = (list: typeof shown) => list.reduce((n, x) => n + x.parts.reduce((m, p) => m + p[0].length, 0), 0) + 3 * Math.max(0, list.length - 1)
-    while (shown.length > 1 && width(shown) > e.props.columns - 1) {
-      const lowest = shown.reduce((a, x) => (x.prio < a.prio ? x : a))
-      shown = shown.filter(x => x !== lowest)
-    }
-    const children = shown.flatMap((x, i) => [
-      ...(i > 0 ? [<Text color={d.sepColor}> {d.sep} </Text>] : []),
-      ...x.parts.map(([text, color, bold]) => (
-        <Text color={color} bold={bold}>
-          {text}
-        </Text>
-      )),
-    ])
-    const ours = (
-      <Box>
-        <Text wrap="truncate-end">{children}</Text>
-      </Box>
-    )
-    // "below" keeps the statusLine command's line above ours; "replace" drops it.
-    // Either way what other mods draw beneath stays in the tree.
-    const keepCommand = cfg.bottom.mode === 'below' && e.props.maxRows >= 2
-    const beneath = await next(keepCommand ? e : { ...e, props: { ...e.props, text: null } })
-    return (
-      <Box flexDirection="column">
-        {beneath}
-        {ours}
-      </Box>
-    )
+    return next(e)
   })
 }
 
@@ -612,7 +580,8 @@ async function fullWidth($: $, cfg: Config, g: Gauges, ctx: number | undefined, 
     .filter(Boolean)
     .reduce((n, label) => n + label.length + 5, 0)
   // two columns between items and two before the buttons (bodyColumns already leaves out the [-])
-  return parts.reduce((n, w) => n + w, 0) + 2 * (parts.length - 1) + 2 + buttons
+  const arrow = cfg.bottom.mode !== 'off' ? 3 : 0
+  return parts.reduce((n, w) => n + w, 0) + 2 * (parts.length - 1) + 2 + buttons + arrow
 }
 
 /** Alerts: compaction reminder, budget, limits, cache expiry. Each fires once per crossing. */
@@ -745,6 +714,6 @@ async function doctor($: $): Promise<string> {
     `${ok(await runs(['gh', '--version']))} gh (PR)`,
     `  ${en ? 'pins' : 'épingles'} : ${pins.length} (${pins.reduce((n, p) => n + p.text.length, 0)} car.) · ${en ? 'repo notes' : 'notes dépôt'} : ${getRepoNotes().length}`,
     `  ${s.tools(c.tools)} · ${s.errors(c.errors)}`,
-    `  statusLine : ${sawStatusCommand ? (en ? 'a command is set (cockpit replaces its line unless bottom.mode is "below" or "off")' : 'une commande est réglée (cockpit remplace sa ligne sauf si bottom.mode vaut "below" ou "off")') : en ? 'no command' : 'aucune commande'}`,
+    `  statusLine : ${sawStatusCommand ? (en ? 'a command is set (cockpit leaves it as is)' : 'une commande est réglée (cockpit la laisse telle quelle)') : en ? 'no command' : 'aucune commande'}`,
   ].join('\n')
 }

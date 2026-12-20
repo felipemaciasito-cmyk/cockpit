@@ -3,17 +3,18 @@
 Mod d'interface pour Claude Code qui remplace master-bar. Il ajoute :
 
 - **une barre au-dessus de la saisie** : jauge du contexte, anneaux des limites 5 h et 7 j, état du cache, boutons **Compacter** et **Réécrire** ;
-- **une ligne de détails** : modèle, coût estimé, durée, git, PR, outils et erreurs, dossier. Dans le terminal, elle est sous la saisie. Dans les apps, elle est derrière la petite flèche ▾ de la barre du haut ;
+- **une ligne de détails** : modèle, coût estimé, durée, git, PR, outils et erreurs, dossier. Elle est derrière la petite flèche ▾ au début de la barre, et s'affiche au-dessus des jauges ;
 - **une revue avant compaction** : tu choisis ce qui doit survivre, mot pour mot, à la compaction ;
 - **des alertes** : rappel avant la compaction automatique, budget, limite proche, cache qui expire, fin de tâche.
 
 ```
-Contexte █████▌░░░░ 55%  ◑ 5 h 47%  ◔ 7 j 34%  cache chaud 41 min   [Compacter] [Réécrire]
+✦ Opus 5.5 │ ~$3.47 ▁▂▃▅ │ ◷ 1h23 │ ⎇ feat/auth ↑2 ✚1 ?1 │ ⚒ 42 outils · 3 erreurs │ ▸ …/code/app
+▴ Contexte █████▌░░░░ 55%  ◑ 5 h 47%  ◔ 7 j 34%  cache chaud 41 min   [Compacter] [Réécrire]
 ───────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ ta saisie
-───────────────────────────────────────────────────────────────────────────────────────────────────────
-✦ Opus 5.5 │ ~$3.47 ▁▂▃▅ │ ◷ 1h23 │ ⎇ feat/auth ↑2 ✚1 ?1 │ ⚒ 42 outils · 3 erreurs │ ▸ …/code/app
 ```
+
+(Ici les détails sont ouverts : la flèche ▴ les masque.)
 
 Testé avec Claude Code 2.1.353. Le mod utilise l'API des mods (hooks `ui.render`, `session.compact`, `command.run`…), qui peut changer d'une version à l'autre.
 
@@ -115,8 +116,8 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 | `alerts.taskMinSeconds` | `60` | Durée minimale d'une tâche pour signaler sa fin. |
 | `alerts.taskToast` | `true` | Fin de tâche : notification. |
 | `alerts.taskBeep` | `false` | Fin de tâche : bip. |
-| `bottom.mode` | `"replace"` | `replace` (remplace la ligne d'une éventuelle `statusLine`), `below` (s'affiche sous elle) ou `off`. |
-| `bottom.segments` | `["model", "cost", "duration", "git", "pr", "tools", "cwd"]` | Segments de la ligne du bas, dans l'ordre. Les moins prioritaires disparaissent quand le terminal est étroit. Dans les applications, ce sont les détails de la flèche ▾. |
+| `bottom.mode` | `"replace"` | `off` retire la flèche ▾ et les détails. Toute autre valeur les garde. |
+| `bottom.segments` | `["model", "cost", "duration", "git", "pr", "tools", "cwd"]` | Segments de la ligne de détails (flèche ▾), dans l'ordre. |
 
 ### Thèmes à toi
 
@@ -129,8 +130,8 @@ Dépose un fichier JSON dans `~/.claude/cockpit/themes/` (exemple : [`themes/exe
 - **Icônes Nerd Font** : leurs points de code n'ont pas été vérifiés sur toutes les polices. L'Unicode est utilisé par défaut.
 - **Langue** : les descriptions des commandes dans l'autocomplétion et les messages d'erreur des réglages restent en français.
 - **PR** : il faut la CLI `gh`, connectée à GitHub.
-- **Barre du bas** : elle remplace la ligne d'une `statusLine` déjà réglée, sauf avec `bottom.mode` à `below` ou `off`.
-- **Surfaces** : les applications (web, bureau, mobile) n'affichent pas de `statusLine`. Dans ces applications, les détails sont derrière une petite flèche ▾ au début de la barre du haut, à gauche de « Contexte ». Un appui les affiche au-dessus des jauges (la flèche devient ▴), un autre les masque. Dans les apps, la barre tient sur une seule ligne : s'il manque de la place, la fin du texte des limites et du cache est coupée (« … »), et les boutons restent visibles. La barre du haut a été vérifiée dans l'app web en session réelle. La revue n'a été vérifiée qu'en tests.
+- **Ligne sous la saisie** : cockpit n'y touche plus. Une `statusLine` déjà réglée reste affichée telle quelle.
+- **Surfaces** : dans le terminal comme dans les apps, les détails sont derrière la petite flèche ▾, à gauche de « Contexte ». Un appui les affiche au-dessus des jauges (la flèche devient ▴), un autre les masque. Dans les apps, la barre tient sur une seule ligne : s'il manque de la place, la fin du texte des limites et du cache est coupée (« … »), et les boutons restent visibles. La barre du haut a été vérifiée dans l'app web en session réelle. La revue n'a été vérifiée qu'en tests.
 
 ## Développement
 
