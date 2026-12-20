@@ -2,7 +2,7 @@
 
 import { describe, expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
-import { CONFIG, T0, world } from './helpers'
+import { BAND, CONFIG, T0, world } from './helpers'
 
 const start = { cwd: '/home/me/code/app', surface: 'terminal', isInteractive: true }
 
@@ -201,5 +201,31 @@ describe('alerts', () => {
 
     expect(toasts.filter(x => x.startsWith('Budget')).length).toBe(1)
     expect(toasts.filter(x => x.startsWith('Limite')).length).toBe(1)
+  })
+})
+
+describe('the handoff', () => {
+  test('the Transférer button sends the handoff prompt (the /cockpit:transfert command holds the same words), which keeps one TRANSFERT.md', async ($, on) => {
+    world(on)
+    const sent: string[] = []
+    on('prompt.submit', (_, e) => {
+      sent.push(e.text)
+      return { text: e.text } as never
+    })
+    await $.session.start(start as never)
+    for (const surface of ['terminal', 'desktop'] as const) {
+      const ui = await $.ui.mount({ ...BAND({ bodyColumns: 200 }), surface } as never)
+      expect((await ui.find({ key: 'transfer' }))?.props?.label).toBe('Transférer')
+      await ui.press({ key: 'transfer' })
+      await ui.unmount()
+    }
+    expect(sent).toHaveLength(2)
+    for (const text of sent) {
+      expect(text).toContain('TRANSFERT.md')
+      expect(text).toContain('ne crée jamais un autre fichier de transfert')
+      expect(text).toContain('## Prompt à envoyer')
+      expect(text).toContain('## Paramètres de la nouvelle conversation')
+      expect(text).toContain('Ne la lance qu’après mon accord')
+    }
   })
 })

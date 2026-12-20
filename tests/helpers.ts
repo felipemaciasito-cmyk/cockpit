@@ -83,7 +83,7 @@ export const BAND = (over: Partial<{ isWorking: boolean; bodyColumns: number }> 
       isCollapsed: false,
       isWorking: over.isWorking ?? false,
       maxRows: 10,
-      bodyColumns: over.bodyColumns ?? 120,
+      bodyColumns: over.bodyColumns ?? 160,
       scroll: { offset: 0, bodyRows: 10 },
       view: {},
       rows: [],

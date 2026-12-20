@@ -266,6 +266,7 @@ export const register: Register = on => {
 
   on('command.run', { command: CMD.doctor }, async $ => ({ text: await doctor($), ...display }))
 
+
   // ------------------------------------------- the draft row in the conversation
   on('ui.render', { plugin: 'cockpit', component: 'draft' }, async ($, e) => {
     const { Box, Text } = $.ui.resolve(e)
@@ -445,6 +446,7 @@ export const register: Register = on => {
     const buttons = (
       <Box gap="sm" flexShrink={0}>
         {compactButton}
+        <Button key="transfer" label={s.transfer} onPress={() => void $.prompt.submit({ text: s.transferPrompt, consent: 'Pressed Transférer' })} />
         <Button key="rewrite" label={rewriting ? s.rewriting : s.rewrite} onPress={() => void rewriteDraft($)} />
         {draft ? <Button key="draft" label={s.draft} onPress={() => void showDraftRow($, draft)} /> : null}
       </Box>
@@ -576,7 +578,7 @@ async function fullWidth($: $, cfg: Config, g: Gauges, ctx: number | undefined, 
     limit(s.seven, g.sevenDay, g.sevenDayResetsAt),
     `${left > 0 ? s.cacheWarm(left) : s.cacheCold}${cold}`.length,
   ]
-  const buttons = [isNum(ctx) && ctx >= cfg.compact.buttonAt ? s.compact : '', s.rewrite, (await read($, lastDraftAtom)) ? s.draft : '']
+  const buttons = [isNum(ctx) && ctx >= cfg.compact.buttonAt ? s.compact : '', s.transfer, s.rewrite, (await read($, lastDraftAtom)) ? s.draft : '']
     .filter(Boolean)
     .reduce((n, label) => n + label.length + 5, 0)
   // two columns between items and two before the buttons (bodyColumns already leaves out the [-])

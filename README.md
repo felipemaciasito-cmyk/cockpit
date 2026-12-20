@@ -64,6 +64,18 @@ Une notification te propose de compacter vers 75 % (`compact.remindAt`), avant q
 - **`/cockpit:prompt <brouillon>`** : Claude réécrit ton brouillon avec tout le contexte de la conversation, puis cockpit met le résultat dans la zone de saisie.
 - **Garde-fou du cache froid** : si ton message va relire plus de 100 000 tokens sans cache, cockpit demande d'abord : « Envoyer quand même », « Compacter d'abord » ou « Annuler » (ton message reste alors dans la saisie).
 
+## Transfert de conversation
+
+Le bouton **Transférer** (toujours dans la barre) et la commande `/cockpit:transfert` demandent à Claude de préparer un transfert vers une nouvelle conversation :
+
+1. Claude rassemble l'objectif, l'état actuel, les décisions et leurs raisons, les fichiers, ce qui reste à faire et les pièges déjà rencontrés.
+2. S'il y a un dépôt, il réécrit **un seul document, `TRANSFERT.md`** à la racine. Ce document décrit l'état actuel, et sa section « Historique des transferts » reçoit une ligne par transfert. Claude fait un commit, puis te demande avant de pousser.
+3. Il vérifie les paramètres de la session (environnement, dépôt, branche, modèle, effort, mode de permissions) sans les deviner.
+4. Il répond en quatre parties : ce qu'il a fait, les étapes à suivre, le prompt à envoyer (dans un bloc à copier) et les paramètres de la nouvelle conversation, chacun avec la raison du choix.
+5. S'il peut créer une session cloud, il te propose de lancer la nouvelle conversation. Il ne la lance qu'après ton accord.
+
+Cette demande passe par un tour du modèle : elle consomme ta limite d'utilisation comme un message normal.
+
 ## Commandes
 
 | Commande | Rôle |
@@ -72,12 +84,13 @@ Une notification te propose de compacter vers 75 % (`compact.remindAt`), avant q
 | `/cockpit:compacter` | Ouvre la revue avant compaction. |
 | `/cockpit:epingles [retirer N\|vider]` | Liste ou retire les épingles. |
 | `/cockpit:prompt <brouillon>` | Réécriture du brouillon par Claude, avec le contexte. |
+| `/cockpit:transfert` | Préparation du transfert de conversation (voir plus haut). |
 | `/cockpit:brouillon` | Réaffiche ton brouillon d'origine et le remet dans la saisie si elle est vide. |
 | `/cockpit:theme [nom]` | Liste les thèmes ou en applique un. |
 | `/cockpit:config [réglage valeur \| reset réglage]` | Affiche ou modifie un réglage. |
 | `/cockpit:doctor` | Diagnostic : réglages, seuil de compaction, git, gh, épingles. |
 
-Sauf `/cockpit:prompt`, ces commandes sont traitées par le mod sans tour du modèle : elles ne coûtent rien.
+Sauf `/cockpit:prompt` et `/cockpit:transfert`, ces commandes sont traitées par le mod sans tour du modèle : elles ne coûtent rien.
 
 ## Réglages
 
