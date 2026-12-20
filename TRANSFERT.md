@@ -19,6 +19,8 @@ Dernière mise à jour : 20 décembre 2026.
 - **Transférer et `/cockpit:transfert` :** la consigne de transfert est dans `hooks/lib/i18n.ts` (`transferPrompt`) et recopiée dans `commands/transfert.md`.
 - **Alertes :** rappel avant la compaction automatique (75 %), budget (5 $ par défaut), limite proche (85 %), cache qui expire, fin de tâche.
 - **Installation :** cockpit est enregistré dans le compte claude.ai de l'utilisateur (Plug-ins, « Mes téléversements ») et se charge tout seul à chaque session. Le script de démarrage de l'environnement « Par défaut » a été supprimé, et la commande `/cockpit-install` avec lui.
+- **Où la barre s'affiche :** claude.ai dans un navigateur (Safari), l'app sur ordinateur et le terminal. **Pas dans l'app iPad** : le mod y tourne (`/cockpit:doctor` répond), mais l'app ne connecte aucune surface d'affichage (« surfaces : — »), donc elle ne demande jamais la barre. Ce n'est pas réglable depuis cockpit. Dans une conversation Claude classique (hors Code), seul le texte des commandes existe.
+- **Hors des sessions cloud (ex. GitHub Codespace, terminal local) :** la copie du compte n'arrive pas. Installer depuis GitHub : `/plugin marketplace add felipemaciasito-cmyk/cockpit`, `/plugin install cockpit@cockpit`, puis `/reload-plugins` ou relancer `claude`. Pour un dépôt, on peut le rendre automatique avec un `.claude/settings.json` (`extraKnownMarketplaces` et `enabledPlugins`). Vérifié dans le Codespace du projet Swolty : barre et flèche fonctionnent.
 - **`/cockpit:doctor` affiche la bonne version** depuis la 0.1.10 (avant, il affichait toujours 0.1.0).
 
 ## Décisions prises (et pourquoi)
@@ -62,9 +64,11 @@ Détail : changer la version avec `scripts/version.sh X.Y.Z` : il met le même n
 
 ## Reste à faire (dans l'ordre)
 
-1. Dans une nouvelle session, vérifier que la barre apparaît depuis la copie du compte et que `/cockpit:doctor` affiche 0.1.10 (pas encore vu).
-2. Vérifier en vrai la flèche ▾ dans un **terminal** : clic ou clavier, avec la barre sélectionnée.
-3. Vérifier que la revue avant compaction s'affiche bien dans l'app avec `/cockpit:compacter` (elle n'a été vérifiée qu'en tests et dans le terminal).
+Déjà vérifié en vrai : Transférer, la flèche ▾ dans l'app et dans le terminal, la copie du compte (0.1.10 dans `/cockpit:doctor`).
+
+1. Vérifier que la revue avant compaction s'affiche bien dans l'app (Safari) avec `/cockpit:compacter` (elle n'a été vérifiée qu'en tests et dans le terminal).
+2. Idée mise de côté par l'utilisateur : quand « surfaces : — », `/cockpit:doctor` pourrait expliquer que la barre ne peut pas s'afficher ici (app iPad).
+3. Le seuil de compaction auto varie d'une session à l'autre (367k ou 967k pour 1M) : il vient de Claude Code, pas de cockpit ; cause non identifiée.
 4. Optionnel : retirer l'ancien plugin `vigie@vigie`, encore installé dans le conteneur de la session précédente, et son dossier `/home/user/vigie`. Il n'est pas dans le dépôt cockpit.
 
 ## Pièges connus
@@ -74,7 +78,7 @@ Détail : changer la version avec `scripts/version.sh X.Y.Z` : il met le même n
 - Dans un hook, les fonctions qui reçoivent `$` et viennent d'un autre fichier doivent être des déclarations `function`, et les atomes doivent être déclarés dans le même fichier (règle du validateur).
 - Le proxy GitHub de la session refuse de modifier les réglages du dépôt, comme sa visibilité : l'utilisateur le fait sur github.com.
 - Un `prompt.submit` lancé depuis un hook `command.run` reste bloqué : voir les décisions.
-- `/reload-plugins` n'existe pas en connexion distante (app, navigateur) : ouvrir une nouvelle session à la place.
+- `/reload-plugins` n'existe pas en connexion distante (app, navigateur) : ouvrir une nouvelle session à la place. Il marche dans un terminal local ou un Codespace.
 - Les tests ne peuvent pas importer `plugin.json` (fichier non-code refusé) : la cohérence des versions repose sur `scripts/version.sh`.
 - Depuis une session cloud, `SavePlugin` refuse l'envoi direct : il faut envoyer un fichier `cockpit.plugin` à l'utilisateur.
 
@@ -89,3 +93,4 @@ Détail : changer la version avec `scripts/version.sh X.Y.Z` : il met le même n
 
 - 20 décembre 2026 : premier transfert ; cockpit 0.1.9 terminé et poussé, il reste à vérifier en vrai Transférer, la flèche dans le terminal et la revue dans l'app.
 - 20 décembre 2026 (2e session) : flèche ▾ et Transférer vérifiés dans l'app ; 0.1.10 (bonne version dans `/cockpit:doctor`, `scripts/version.sh`) ; cockpit enregistré dans le compte claude.ai, script de démarrage supprimé.
+- 21 décembre 2026 : flèche ▾ vérifiée dans le terminal (Codespace) ; barre absente de l'app iPad (pas de surface d'affichage) ; installation dans un Codespace documentée.
