@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 
-import { BAND, CONFIG, STATUS, T0, world } from './helpers'
+import { BAND, CONFIG, HINT, STATUS, T0, world } from './helpers'
 
 const start = { cwd: '/home/me/code/app', surface: 'terminal', isInteractive: true } as const
 
@@ -102,6 +102,22 @@ describe('the line under the prompt', () => {
     expect(line).toContain('▸ …/code/app')
     expect(await ui.keepsBeneath()).toBe(true)
     await ui.unmount()
+  })
+
+  test('in the apps, which draw no status line, the details go under the prompt on the hint line', async ($, on) => {
+    world(on)
+    await $.session.start({ ...start, surface: 'desktop' } as never)
+    const app = await $.ui.mount({ ...HINT(), surface: 'desktop' } as never)
+    const line = (await app.find({ type: 'Text', text: /Opus/ }))?.text ?? ''
+    expect(line).toContain('✦ Opus 5.5')
+    expect(line).toContain('~$3.47')
+    expect(line).toContain('▸ …/code/app')
+    expect(await app.keepsBeneath()).toBe(true)
+    await app.unmount()
+    // On the terminal the hint line stays the engine's: the details are on the status line there.
+    const term = await $.ui.mount({ ...HINT(), surface: 'terminal' } as never)
+    expect(await term.find({ type: 'Text', text: /Opus/ })).toBeUndefined()
+    await term.unmount()
   })
 
   test('a narrow row drops the least useful segments first', async ($, on) => {

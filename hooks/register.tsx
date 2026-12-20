@@ -435,58 +435,17 @@ export const register: Register = on => {
     const cfg = await read($, configAtom)
     if (cfg.bottom.mode === 'off' || e.props.maxRows < 1) return next(e)
     const { Box, Text } = $.ui.resolve(e)
-    const th = themeOf(cfg.theme)
-    const s = t(cfg.lang)
-    const set = await read($, iconsAtom)
-    const gl = GLYPHS[set]
-    const ascii = set === 'ascii'
-    const g = await read($, gaugesAtom)
-    const at = (await read($, nowAtom)) || (await $.clock.now())
-
-    type Part = [text: string, color: string, bold?: boolean]
-    const built: { name: string; prio: number; parts: Part[] }[] = []
-    const add = (name: string, prio: number, parts: (Part | null | false | '')[]) => {
-      const kept = parts.filter((p): p is Part => !!p && p[0] !== '')
-      if (kept.length) built.push({ name, prio, parts: kept })
-    }
-
-    const modelName = await read($, modelAtom)
-    if (modelName) add('model', 9, [[`${gl.model} ${prettyModel(modelName)}`, th.colors.model, true]])
-    if (isNum(g.usd)) {
-      const history = await read($, costsAtom)
-      const buckets = costBuckets(history, at)
-      const spark = history.length >= 2 && buckets.some(x => x > 0) ? sparkline(buckets, ascii) : ''
-      add('cost', 8, [[`${gl.cost ? `${gl.cost} ` : ''}${fmtUsd(g.usd)}`, th.colors.cost], spark !== '' && [` ${spark}`, th.colors.muted]])
-    }
-    if (isNum(g.startedAt)) add('duration', 6, [[`${gl.time} ${fmtDuration(at - g.startedAt)}`, th.colors.time]])
-    const gi = await read($, gitAtom)
-    if (gi) {
-      add('git', 7, [
-        [`${gl.branch} ${gi.branch ?? gi.detached ?? '?'}`, th.colors.git],
-        gi.ahead > 0 && [` ${gl.ahead}${gi.ahead}`, th.colors.muted],
-        gi.behind > 0 && [` ${gl.behind}${gi.behind}`, th.colors.warn],
-        gi.conflicts > 0 && [` ${gl.conflict}${gi.conflicts}`, th.colors.crit, true],
-        gi.staged > 0 && [` ${gl.staged}${gi.staged}`, th.colors.ok],
-        gi.modified > 0 && [` ${gl.modified}${gi.modified}`, th.colors.warn],
-        gi.untracked > 0 && [` ${gl.untracked}${gi.untracked}`, th.colors.muted],
-      ])
-    }
-    const prLabel = await read($, prAtom)
-    if (prLabel) add('pr', 4, [[`${gl.pr} ${prLabel}`, th.colors.accent]])
-    const c = await read($, countersAtom)
-    if (c.tools > 0) add('tools', 5, [[`${gl.tools} ${s.tools(c.tools)}`, th.colors.muted], c.errors > 0 && [` · ${s.errors(c.errors)}`, th.colors.crit]])
-    const dir = await read($, cwdAtom)
-    if (dir) add('cwd', 3, [[`${gl.dir} ${shortPath(dir, await read($, homeAtom))}`, th.colors.muted]])
+    const d = await details($, cfg)
 
     // In the configured order, dropping the least useful until it fits the row.
-    let shown = cfg.bottom.segments.flatMap(name => built.filter(x => x.name === name))
+    let shown = d.shown
     const width = (list: typeof shown) => list.reduce((n, x) => n + x.parts.reduce((m, p) => m + p[0].length, 0), 0) + 3 * Math.max(0, list.length - 1)
     while (shown.length > 1 && width(shown) > e.props.columns - 1) {
       const lowest = shown.reduce((a, x) => (x.prio < a.prio ? x : a))
       shown = shown.filter(x => x !== lowest)
     }
     const children = shown.flatMap((x, i) => [
-      ...(i > 0 ? [<Text color={th.colors.sep}> {gl.sep} </Text>] : []),
+      ...(i > 0 ? [<Text color={d.sepColor}> {d.sep} </Text>] : []),
       ...x.parts.map(([text, color, bold]) => (
         <Text color={color} bold={bold}>
           {text}
@@ -509,6 +468,87 @@ export const register: Register = on => {
       </Box>
     )
   })
+
+  // The apps raise no StatusLine: there the same details go on the hint line under the prompt.
+  on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
+    if (e.surface === 'terminal') return next(e)
+    const cfg = await read($, configAtom)
+    if (cfg.bottom.mode === 'off') return next(e)
+    const d = await details($, cfg)
+    if (d.shown.length === 0) return next(e)
+    const { Box, Text } = $.ui.resolve(e)
+    const children = d.shown.flatMap((x, i) => [
+      ...(i > 0 ? [<Text color={d.sepColor}> {d.sep} </Text>] : []),
+      ...x.parts.map(([text, color, bold]) => (
+        <Text color={color} bold={bold}>
+          {text}
+        </Text>
+      )),
+    ])
+    const beneath = await next(e)
+    return (
+      <Box flexDirection="column">
+        {beneath}
+        <Box flexWrap="wrap">
+          <Text>{children}</Text>
+        </Box>
+      </Box>
+    )
+  })
+}
+
+type Part = [text: string, color: string, bold?: boolean]
+type Detail = { name: string; prio: number; parts: Part[] }
+
+/** The bottom line's segments with something to say, in the configured order. */
+async function details($: $, cfg: Config): Promise<{ shown: Detail[]; sep: string; sepColor: string }> {
+  const th = themeOf(cfg.theme)
+  const s = t(cfg.lang)
+  const set = await read($, iconsAtom)
+  const gl = GLYPHS[set]
+  const ascii = set === 'ascii'
+  const g = await read($, gaugesAtom)
+  const at = (await read($, nowAtom)) || (await $.clock.now())
+
+  const built: Detail[] = []
+  const add = (name: string, prio: number, parts: (Part | null | false | '')[]) => {
+    const kept = parts.filter((p): p is Part => !!p && p[0] !== '')
+    if (kept.length) built.push({ name, prio, parts: kept })
+  }
+
+  const modelName = await read($, modelAtom)
+  if (modelName) add('model', 9, [[`${gl.model} ${prettyModel(modelName)}`, th.colors.model, true]])
+  if (isNum(g.usd)) {
+    const history = await read($, costsAtom)
+    const buckets = costBuckets(history, at)
+    const spark = history.length >= 2 && buckets.some(x => x > 0) ? sparkline(buckets, ascii) : ''
+    add('cost', 8, [[`${gl.cost ? `${gl.cost} ` : ''}${fmtUsd(g.usd)}`, th.colors.cost], spark !== '' && [` ${spark}`, th.colors.muted]])
+  }
+  if (isNum(g.startedAt)) add('duration', 6, [[`${gl.time} ${fmtDuration(at - g.startedAt)}`, th.colors.time]])
+  const gi = await read($, gitAtom)
+  if (gi) {
+    add('git', 7, [
+      [`${gl.branch} ${gi.branch ?? gi.detached ?? '?'}`, th.colors.git],
+      gi.ahead > 0 && [` ${gl.ahead}${gi.ahead}`, th.colors.muted],
+      gi.behind > 0 && [` ${gl.behind}${gi.behind}`, th.colors.warn],
+      gi.conflicts > 0 && [` ${gl.conflict}${gi.conflicts}`, th.colors.crit, true],
+      gi.staged > 0 && [` ${gl.staged}${gi.staged}`, th.colors.ok],
+      gi.modified > 0 && [` ${gl.modified}${gi.modified}`, th.colors.warn],
+      gi.untracked > 0 && [` ${gl.untracked}${gi.untracked}`, th.colors.muted],
+    ])
+  }
+  const prLabel = await read($, prAtom)
+  if (prLabel) add('pr', 4, [[`${gl.pr} ${prLabel}`, th.colors.accent]])
+  const c = await read($, countersAtom)
+  if (c.tools > 0) add('tools', 5, [[`${gl.tools} ${s.tools(c.tools)}`, th.colors.muted], c.errors > 0 && [` · ${s.errors(c.errors)}`, th.colors.crit]])
+  const dir = await read($, cwdAtom)
+  if (dir) add('cwd', 3, [[`${gl.dir} ${shortPath(dir, await read($, homeAtom))}`, th.colors.muted]])
+
+  return {
+    shown: cfg.bottom.segments.flatMap(name => built.filter(x => x.name === name)),
+    sep: gl.sep,
+    sepColor: th.colors.sep,
+  }
 }
 
 /** "2h10", "4d3h" or "" until an ISO time. */

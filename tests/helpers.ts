@@ -97,3 +97,11 @@ export const STATUS = (columns = 140, text: string | null = null) =>
     requestId: 'status',
     props: { text, isManaged: false, isWorking: false, maxRows: 3, columns },
   }) as const
+
+export const HINT = (isWorking = false) =>
+  ({
+    plugin: 'cockpit',
+    component: 'PromptHint',
+    requestId: 'hint',
+    props: { isDraft: false, isWorking, hint: '' },
+  }) as const

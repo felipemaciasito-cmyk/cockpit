@@ -116,7 +116,7 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 | `alerts.taskToast` | `true` | Fin de tâche : notification. |
 | `alerts.taskBeep` | `false` | Fin de tâche : bip. |
 | `bottom.mode` | `"replace"` | `replace` (remplace la ligne d'une éventuelle `statusLine`), `below` (s'affiche sous elle) ou `off`. |
-| `bottom.segments` | `["model", "cost", "duration", "git", "pr", "tools", "cwd"]` | Segments de la ligne du bas, dans l'ordre. Les moins prioritaires disparaissent quand le terminal est étroit. |
+| `bottom.segments` | `["model", "cost", "duration", "git", "pr", "tools", "cwd"]` | Segments de la ligne du bas, dans l'ordre. Les moins prioritaires disparaissent quand le terminal est étroit. Dans les applications, la ligne passe à la ligne au lieu d'être coupée. |
 
 ### Thèmes à toi
 
@@ -130,7 +130,7 @@ Dépose un fichier JSON dans `~/.claude/cockpit/themes/` (exemple : [`themes/exe
 - **Langue** : les descriptions des commandes dans l'autocomplétion et les messages d'erreur des réglages restent en français.
 - **PR** : il faut la CLI `gh`, connectée à GitHub.
 - **Barre du bas** : elle remplace la ligne d'une `statusLine` déjà réglée, sauf avec `bottom.mode` à `below` ou `off`.
-- **Surfaces** : la ligne du bas n'existe que dans le terminal. La barre du haut et la revue s'affichent aussi dans les applications, mais seul leur rendu en tests a été vérifié.
+- **Surfaces** : les applications (web, bureau, mobile) n'affichent pas de `statusLine`. Dans ces applications, cockpit écrit les détails sur la ligne d'aide sous la saisie. On ne sait pas encore si toutes les applications l'affichent. La barre du haut s'affiche bien dans l'app web (vérifié en session réelle). La revue n'a été vérifiée qu'en tests.
 
 ## Développement
 
