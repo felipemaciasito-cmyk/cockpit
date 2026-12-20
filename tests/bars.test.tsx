@@ -10,8 +10,12 @@ describe('the band above the prompt', () => {
     await $.session.start(start as never)
     for (const surface of ['terminal', 'desktop'] as const) {
       const ui = await $.ui.mount({ ...BAND(), surface } as never)
-      const gauge = await ui.find({ type: 'Text', text: /^Contexte/ })
-      expect(gauge?.text).toBe('Contexte █████▌░░░░ 55% 88k/160k')
+      if (surface === 'terminal') {
+        expect((await ui.find({ type: 'Text', text: /^Contexte/ }))?.text).toBe('Contexte █████▌░░░░ 55% 88k/160k')
+      } else {
+        expect((await ui.find({ type: 'Text', text: /^55%/ }))?.text).toBe('55% 88k/160k')
+        expect(await ui.find({ type: 'Text', text: '█' })).toBeUndefined()
+      }
       expect((await ui.find({ type: 'Text', text: /5 h/ }))?.text).toBe('◑ 5 h 47%')
       expect((await ui.find({ type: 'Text', text: /7 j/ }))?.text).toBe('◔ 7 j 34%')
       expect((await ui.find({ type: 'Text', text: /cache/ }))?.text).toBe('cache chaud 41 min')
@@ -134,6 +138,11 @@ describe('the band in less room, and the Rewrite button', () => {
     const narrow = await $.ui.mount({ ...BAND({ bodyColumns: 80 }), surface: 'terminal' } as never)
     expect((await narrow.find({ type: 'Text', text: /^ctx/ }))?.text).toBe('ctx 55%')
     await narrow.unmount()
+    // In the apps the band wraps by itself: it stays full whatever bodyColumns says.
+    const app = await $.ui.mount({ ...BAND({ bodyColumns: 60 }), surface: 'desktop' } as never)
+    expect(await app.find({ type: 'Text', text: /^ctx/ })).toBeUndefined()
+    expect(await app.find({ key: 'rewrite' })).toBeDefined()
+    await app.unmount()
   })
 
   test('Rewrite puts the rewritten prompt in the box and shows the draft as a note Claude does not read', async ($, on) => {

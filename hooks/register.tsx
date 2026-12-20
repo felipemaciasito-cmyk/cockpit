@@ -329,7 +329,9 @@ export const register: Register = on => {
     const g = await read($, gaugesAtom)
     const at = (await read($, nowAtom)) || (await $.clock.now())
     const ctx = contextPercent(g.tokens, g.threshold, g.windowPct)
-    const narrow = e.props.bodyColumns < (await fullWidth($, cfg, g, ctx, at, ascii))
+    // Counting cells means something only on the terminal; app surfaces wrap the band themselves.
+    const isTerminal = e.surface === 'terminal'
+    const narrow = isTerminal && e.props.bodyColumns < (await fullWidth($, cfg, g, ctx, at, ascii))
     const reduced = state === 'reduced' || narrow || (cfg.top.autoReduce && e.props.isWorking)
     const ctxLevel = level(ctx, cfg.thresholds.context)
     const isMono = cfg.theme === 'mono'
@@ -383,24 +385,34 @@ export const register: Register = on => {
     }
 
     const b = bar(ctx, 10, ascii)
+    const tokensText = isNum(g.tokens) ? `${fmtTokens(g.tokens)}/${fmtTokens(g.threshold ?? g.window)}` : ''
     const rewriting = await read($, isRewritingAtom)
     const draft = await read($, lastDraftAtom)
     return (
       <Box justifyContent="space-between" flexWrap="wrap" columnGap={2}>
-        <Box columnGap={2} flexWrap="wrap">
-          <Text color={th.colors.text}>
-            {s.context} <Text color={levelColor(th, ctxLevel)}>{b.filled}</Text>
-            <Text color={th.colors.muted}>{b.empty}</Text>{' '}
-            <Text color={levelColor(th, ctxLevel)} bold={ctxLevel === 'crit' || strong(ctxLevel)}>
-              {fmtPct(ctx)}
-            </Text>
-            {isNum(g.tokens) ? (
-              <Text color={th.colors.muted}>
-                {' '}
-                {fmtTokens(g.tokens)}/{fmtTokens(g.threshold ?? g.window)}
+        <Box columnGap={2} flexWrap="wrap" alignItems="center">
+          {isTerminal ? (
+            <Text color={th.colors.text}>
+              {s.context} <Text color={levelColor(th, ctxLevel)}>{b.filled}</Text>
+              <Text color={th.colors.muted}>{b.empty}</Text>{' '}
+              <Text color={levelColor(th, ctxLevel)} bold={ctxLevel === 'crit' || strong(ctxLevel)}>
+                {fmtPct(ctx)}
               </Text>
-            ) : null}
-          </Text>
+              {tokensText ? <Text color={th.colors.muted}> {tokensText}</Text> : null}
+            </Text>
+          ) : (
+            // App surfaces: a drawn level rather than block characters in a proportional font.
+            <Box columnGap={1} alignItems="center">
+              <Text color={th.colors.text}>{s.context}</Text>
+              <Box width={12} height={0.3} backgroundColor="promptBorder">
+                {isNum(ctx) && ctx > 0 ? <Box width={`${Math.max(1, Math.min(100, Math.round(ctx)))}%`} height={0.3} backgroundColor={levelColor(th, ctxLevel)} /> : null}
+              </Box>
+              <Text color={levelColor(th, ctxLevel)} bold={ctxLevel === 'crit' || strong(ctxLevel)}>
+                {fmtPct(ctx)}
+                {tokensText ? <Text color={th.colors.muted}> {tokensText}</Text> : null}
+              </Text>
+            </Box>
+          )}
           {limit(s.five, g.fiveHour, g.fiveHourResetsAt)}
           {limit(s.seven, g.sevenDay, g.sevenDayResetsAt)}
           <Text color={cacheColor}>
@@ -528,8 +540,8 @@ async function fullWidth($: $, cfg: Config, g: Gauges, ctx: number | undefined, 
   const buttons = [isNum(ctx) && ctx >= cfg.compact.buttonAt ? s.compact : '', s.rewrite, (await read($, lastDraftAtom)) ? s.draft : '']
     .filter(Boolean)
     .reduce((n, label) => n + label.length + 5, 0)
-  // two columns between items, two before the buttons, five for Claude Code's own [-]
-  return parts.reduce((n, w) => n + w, 0) + 2 * (parts.length - 1) + 2 + buttons + 5
+  // two columns between items and two before the buttons (bodyColumns already leaves out the [-])
+  return parts.reduce((n, w) => n + w, 0) + 2 * (parts.length - 1) + 2 + buttons
 }
 
 /** Alerts: compaction reminder, budget, limits, cache expiry. Each fires once per crossing. */
