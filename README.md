@@ -1,0 +1,146 @@
+# cockpit
+
+Mod d'interface pour Claude Code qui remplace master-bar. Il ajoute :
+
+- **une barre au-dessus de la saisie** : jauge du contexte, anneaux des limites 5 h et 7 j, état du cache, boutons **Compacter** et **Réécrire** ;
+- **une ligne de détails sous la saisie** : modèle, coût estimé, durée, git, PR, outils et erreurs, dossier ;
+- **une revue avant compaction** : tu choisis ce qui doit survivre, mot pour mot, à la compaction ;
+- **des alertes** : rappel avant la compaction automatique, budget, limite proche, cache qui expire, fin de tâche.
+
+```
+Contexte █████▌░░░░ 55% 88k/160k  ◑ 5 h 47%  ◔ 7 j 34%  cache chaud 41 min   [Compacter] [Réécrire]
+───────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ ta saisie
+───────────────────────────────────────────────────────────────────────────────────────────────────────
+✦ Opus 5.5 │ ~$3.47 ▁▂▃▅ │ ◷ 1h23 │ ⎇ feat/auth ↑2 ✚1 ?1 │ ⚒ 42 outils · 3 erreurs │ ▸ …/code/app
+```
+
+Testé avec Claude Code 2.1.353. Le mod utilise l'API des mods (hooks `ui.render`, `session.compact`, `command.run`…), qui peut changer d'une version à l'autre.
+
+## Installation
+
+Le dépôt est privé : il faut que GitHub soit configuré sur ta machine (par exemple avec `gh auth login`). Dans Claude Code, tape :
+
+```
+/plugin install cockpit --marketplace felipemaciasito-cmyk/cockpit
+```
+
+Réponds `y` pour ajouter le marketplace, puis choisis la portée. Si master-bar est encore installé sur ta machine, retire-le pour ne pas avoir deux barres :
+
+```
+/plugin uninstall master-bar@context-bar
+```
+
+Pour vérifier l'installation, lance `/cockpit:doctor`.
+
+## La barre du haut
+
+| Élément | Ce qu'il montre |
+| --- | --- |
+| Contexte | Remplissage par rapport au **seuil de compaction automatique** (100 % = Claude Code va compacter). Orange à 50 %, rouge à 80 %. |
+| 5 h, 7 j | Limites d'usage. Orange à 50 %, rouge à 85 %. Le compte à rebours avant la remise à zéro apparaît dès l'orange. |
+| Cache | « cache chaud 41 min » en vert, en orange dans les 5 dernières minutes, puis « cache froid · 146k à relire ». |
+| Compacter | Apparaît à partir de 70 % de contexte, caché pendant que Claude travaille. |
+| Réécrire | Réécrit ton brouillon dans la zone de saisie (modèle opus par défaut) pour que tu le relises avant d'envoyer. |
+| Brouillon | Apparaît après une réécriture et réaffiche ton texte d'origine. |
+
+La barre a trois états : **complète**, **réduite** (une ligne) ou **masquée**. On passe de l'un à l'autre avec `/cockpit:toggle`. Elle se réduit seule pendant que Claude travaille (`top.autoReduce`).
+
+## Compaction
+
+1. Le bouton **Compacter** (ou `/cockpit:compacter`) ouvre une revue. cockpit repère les éléments longs de la conversation (tes longs messages, les longues réponses de Claude, les fichiers écrits) et propose déjà une action pour chacun : **garder mot pour mot**, **écrire dans le dépôt** ou **laisser résumer**. Un modèle (sonnet par défaut) affine cette proposition en arrière-plan. La touche Entrée sur « Compacter » suffit.
+2. Les éléments gardés deviennent des **épingles** : elles sont réinjectées mot pour mot après **chaque** compaction, manuelle ou automatique, dans la limite de 24 000 caractères (`compact.pinMaxChars`). Gère-les avec `/cockpit:epingles`.
+3. Les éléments « dépôt » sont écrits dans `docs/cockpit/` du dépôt de la session et commités seuls (`git commit --only`). cockpit propose ensuite un `git push`, qui ne part qu'avec ta confirmation.
+4. Après la compaction, Claude reçoit un rappel : épingles, notes écrites dans le dépôt, fichiers modifiés, dernières erreurs et tes dernières demandes.
+
+Une notification te propose de compacter vers 75 % (`compact.remindAt`), avant que la compaction automatique ne survienne au milieu d'une tâche.
+
+**Limite** : dans le résumé lui-même, « garder tel quel » n'est qu'une consigne donnée au modèle. C'est la réinjection des épingles qui garantit le mot pour mot.
+
+## Prompts
+
+- **Réécrire** (bouton) : la réécriture ne voit que ton brouillon. Ton texte d'origine s'affiche dans la conversation comme une note que **Claude ne lit pas** (réglage `prompt.preview`).
+- **`/cockpit:prompt <brouillon>`** : Claude réécrit ton brouillon avec tout le contexte de la conversation, puis cockpit met le résultat dans la zone de saisie.
+- **Garde-fou du cache froid** : si ton message va relire plus de 100 000 tokens sans cache, cockpit demande d'abord : « Envoyer quand même », « Compacter d'abord » ou « Annuler » (ton message reste alors dans la saisie).
+
+## Commandes
+
+| Commande | Rôle |
+| --- | --- |
+| `/cockpit:toggle [complète\|réduite\|masquée]` | Change l'état de la barre du haut (sans argument : état suivant). |
+| `/cockpit:compacter` | Ouvre la revue avant compaction. |
+| `/cockpit:epingles [retirer N\|vider]` | Liste ou retire les épingles. |
+| `/cockpit:prompt <brouillon>` | Réécriture du brouillon par Claude, avec le contexte. |
+| `/cockpit:brouillon` | Réaffiche ton brouillon d'origine et le remet dans la saisie si elle est vide. |
+| `/cockpit:theme [nom]` | Liste les thèmes ou en applique un. |
+| `/cockpit:config [réglage valeur \| reset réglage]` | Affiche ou modifie un réglage. |
+| `/cockpit:doctor` | Diagnostic : réglages, seuil de compaction, git, gh, épingles. |
+
+Sauf `/cockpit:prompt`, ces commandes sont traitées par le mod sans tour du modèle : elles ne coûtent rien.
+
+## Réglages
+
+Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple est de passer par `/cockpit:config`, qui vérifie chaque valeur :
+
+```
+/cockpit:config lang en
+/cockpit:config thresholds.context.warn 60
+/cockpit:config alerts.budgetUsd 10
+/cockpit:config reset thresholds.context.warn
+```
+
+| Réglage | Défaut | Rôle |
+| --- | --- | --- |
+| `lang` | `"fr"` | `"fr"` ou `"en"` : textes de la barre, des notifications et des commandes. |
+| `theme` | `"auto"` | `auto` (couleurs de Claude Code), `aurora`, `nord`, `gruvbox`, `daylight`, `mono`, ou un thème à toi. |
+| `icons` | `"auto"` | `unicode`, `nerd` ou `ascii` ; `auto` passe en ASCII si le terminal ne gère pas l'Unicode. |
+| `top.state` | `"full"` | État de départ de la barre : `full`, `reduced`, `hidden`. |
+| `top.autoReduce` | `true` | Réduit la barre pendant que Claude travaille. |
+| `thresholds.context` | `{ warn: 50, crit: 80 }` | Seuils de couleur du contexte, en %. |
+| `thresholds.limits` | `{ warn: 50, crit: 85 }` | Seuils de couleur des limites 5 h et 7 j. |
+| `compact.buttonAt` | `70` | % de contexte à partir duquel le bouton Compacter apparaît. |
+| `compact.remindAt` | `75` | % de contexte du rappel de compaction. |
+| `compact.review` | `"model"` | `model` (proposition affinée par un modèle), `local` (sans modèle) ou `off` (compacte tout de suite). |
+| `compact.model` | `"sonnet"` | Modèle qui affine la revue. |
+| `compact.pinMaxChars` | `24000` | Taille maximale des épingles réinjectées. |
+| `compact.continuity` | `true` | Rappel des fichiers, erreurs et demandes après compaction. |
+| `compact.repoDir` | `"docs/cockpit"` | Dossier des notes dans le dépôt. |
+| `prompt.model` | `"opus"` | Modèle du bouton Réécrire. |
+| `prompt.preview` | `true` | Affiche ton texte d'origine dans la conversation (non lu par Claude). |
+| `guard.coldCacheTokens` | `100000` | Seuil du garde-fou du cache froid (`0` pour le couper). |
+| `alerts.budgetUsd` | `5` | Notification à chaque tranche de N $ de coût estimé (`0` pour couper). |
+| `alerts.limits` | `true` | Notification quand une limite passe au rouge, avec l'heure de remise à zéro. |
+| `alerts.cacheExpiry` | `true` | Notification avant l'expiration du cache, si tu es en train d'écrire. |
+| `alerts.cacheLeadMinutes` | `2` | Avance de cette notification, en minutes. |
+| `alerts.taskMinSeconds` | `60` | Durée minimale d'une tâche pour signaler sa fin. |
+| `alerts.taskToast` | `true` | Fin de tâche : notification. |
+| `alerts.taskBeep` | `false` | Fin de tâche : bip. |
+| `bottom.mode` | `"replace"` | `replace` (remplace la ligne d'une éventuelle `statusLine`), `below` (s'affiche sous elle) ou `off`. |
+| `bottom.segments` | `["model", "cost", "duration", "git", "pr", "tools", "cwd"]` | Segments de la ligne du bas, dans l'ordre. Les moins prioritaires disparaissent quand le terminal est étroit. |
+
+### Thèmes à toi
+
+Dépose un fichier JSON dans `~/.claude/cockpit/themes/` (exemple : [`themes/exemple.json`](themes/exemple.json)), puis lance `/cockpit:theme <nom>`. Rôles de couleur : `text`, `muted`, `sep`, `ok`, `warn`, `crit`, `accent`, `model`, `git`, `cost`, `time`, `cache`.
+
+## Limites connues
+
+- **Coût** : c'est une estimation de Claude Code, pas une facture.
+- **Seuil de compaction** : il vient d'une estimation locale de Claude Code. S'il est inconnu, la jauge se rapporte à la fenêtre entière (voir `/cockpit:doctor`).
+- **Icônes Nerd Font** : leurs points de code n'ont pas été vérifiés sur toutes les polices. L'Unicode est utilisé par défaut.
+- **Langue** : les descriptions des commandes dans l'autocomplétion et les messages d'erreur des réglages restent en français.
+- **PR** : il faut la CLI `gh`, connectée à GitHub.
+- **Barre du bas** : elle remplace la ligne d'une `statusLine` déjà réglée, sauf avec `bottom.mode` à `below` ou `off`.
+- **Surfaces** : la ligne du bas n'existe que dans le terminal. La barre du haut et la revue s'affichent aussi dans les applications, mais seul leur rendu en tests a été vérifié.
+
+## Développement
+
+```
+claude plugin validate .
+claude plugin test .
+```
+
+Les tests (`tests/`) couvrent les calculs, les réglages, le rendu des deux barres, les commandes, le garde-fou, la revue et la compaction.
+
+## Licence
+
+[Elastic License 2.0](LICENSE).

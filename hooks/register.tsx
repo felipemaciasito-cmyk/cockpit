@@ -1,0 +1,667 @@
+// cockpit: the band above the prompt (gauges and buttons), the line under it
+// (model, cost, time, git, PR, tools), the review before compaction, pins,
+// the recap after it, the cold-cache guard and the alerts.
+
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+
+import type { Config, CostSample, Counters, Gauges, GitInfo, IconSet, Level, Pin, Review, TopState } from '../types'
+import {
+  allThemes,
+  applyMeasure,
+  beep,
+  cancelReview,
+  compactionInstructions,
+  configFile,
+  confirmReview,
+  fillFromAnswer,
+  getRepoNotes,
+  loadConfig,
+  loadSessionData,
+  openReview,
+  recapAfterCompaction,
+  refreshGit,
+  refreshThreshold,
+  REVIEW_PANE,
+  rewriteDraft,
+  savePins,
+  setItemAction,
+  showDraftRow,
+  themeOf,
+  themesDir,
+  toMsgs,
+} from './lib/actions'
+import { DEFAULTS, GLYPHS, levelColor, parseValue, setInFile } from './lib/config'
+import { bar, clockTime, contextPercent, costBuckets, fmtDuration, fmtPct, fmtTokens, fmtUsd, isNum, level, minutesLeft, prettyModel, ring, shortPath, sparkline } from './lib/core'
+import { STATE_WORDS, t } from './lib/i18n'
+
+// The values the drawings read (types/index.d.ts), declared where they are used so the checker can read them.
+const configAtom = atom({ plugin: 'cockpit', key: 'config' } as const, DEFAULTS as Config)
+const costsAtom = atom({ plugin: 'cockpit', key: 'costs' } as const, [] as CostSample[])
+const countersAtom = atom({ plugin: 'cockpit', key: 'counters' } as const, { tools: 0, errors: 0 } as Counters)
+const cwdAtom = atom({ plugin: 'cockpit', key: 'cwd' } as const, '')
+const gaugesAtom = atom({ plugin: 'cockpit', key: 'gauges' } as const, {} as Gauges)
+const gitAtom = atom({ plugin: 'cockpit', key: 'git' } as const, null as GitInfo | null)
+const homeAtom = atom({ plugin: 'cockpit', key: 'home' } as const, '')
+const iconsAtom = atom({ plugin: 'cockpit', key: 'icons' } as const, 'unicode' as IconSet)
+const isCompactingAtom = atom({ plugin: 'cockpit', key: 'isCompacting' } as const, false)
+const isRewritingAtom = atom({ plugin: 'cockpit', key: 'isRewriting' } as const, false)
+const lastDraftAtom = atom({ plugin: 'cockpit', key: 'lastDraft' } as const, null as string | null)
+const modelAtom = atom({ plugin: 'cockpit', key: 'model' } as const, '')
+const nowAtom = atom({ plugin: 'cockpit', key: 'now' } as const, 0)
+const pinsAtom = atom({ plugin: 'cockpit', key: 'pins' } as const, [] as Pin[])
+const prAtom = atom({ plugin: 'cockpit', key: 'pr' } as const, null as string | null)
+const problemsAtom = atom({ plugin: 'cockpit', key: 'problems' } as const, [] as string[])
+const reviewAtom = atom({ plugin: 'cockpit', key: 'review' } as const, { status: 'idle', items: [] } as Review)
+const topStateAtom = atom({ plugin: 'cockpit', key: 'topState' } as const, 'full' as TopState)
+
+type $ = EngineInterface
+
+const VERSION = '0.1.0'
+const NEXT_STATE: Record<TopState, TopState> = { full: 'reduced', reduced: 'hidden', hidden: 'full' }
+
+/** The plugin's markdown commands. All but `prompt` are answered here, so no model turn runs. */
+const CMD = {
+  toggle: 'cockpit:toggle',
+  draft: 'cockpit:brouillon',
+  theme: 'cockpit:theme',
+  config: 'cockpit:config',
+  doctor: 'cockpit:doctor',
+  pins: 'cockpit:epingles',
+  compact: 'cockpit:compacter',
+  prompt: 'cockpit:prompt',
+} as const
+
+// Module values: they start over at each reload, which session.start refills.
+let working = false
+let reminded = false
+let budgetStep = 0
+const limitAlerted = new Set<string>()
+let cacheTimer: { cancel: () => void } | undefined
+let pendingFill = false
+let sawStatusCommand = false
+
+/** Runs work in the background; a failure there (the session ended) is dropped. */
+const bg = (p: Promise<unknown>) => void p.catch(() => undefined)
+
+/** Command output the person sees and the model never reads. */
+const display = { isTextDisplayOnly: true } as const
+
+export const register: Register = on => {
+  // ------------------------------------------------------------------ start
+  on('session.start', async ($, e, next) => {
+    const result = await next(e)
+    const cfg = await loadConfig($)
+    await loadSessionData($)
+    const stored = await $.store.get('topState')
+    await update($, topStateAtom, () => (stored === 'full' || stored === 'reduced' || stored === 'hidden' ? stored : cfg.top.state))
+    const home = (await $.env.get('HOME')) ?? ''
+    await update($, homeAtom, () => home)
+    const dir = await $.session.cwd()
+    await update($, cwdAtom, () => dir)
+    await applyMeasure($, await $.session.usage())
+    await refreshThreshold($)
+    bg(refreshGit($, true))
+    $.clock.every(30_000, () => {
+      bg(
+        (async () => {
+          const at = await $.clock.now()
+          await update($, nowAtom, () => at)
+          if (!working) await refreshGit($)
+        })(),
+      )
+    })
+    return result
+  })
+
+  // --------------------------------------------------------------- measures
+  on('session.measure', async ($, e, next) => {
+    const before = await read($, gaugesAtom)
+    await applyMeasure($, e)
+    if (e.changed.includes('context') && before.threshold === undefined) await refreshThreshold($)
+    await alerts($, e.changed.includes('promptCache'))
+    return next(e)
+  })
+
+  // ---------------------------------------------------------------- prompts
+  on('prompt.submit', async ($, e, next) => {
+    if (e.command?.name === CMD.prompt) pendingFill = true
+    const kind = e.origin?.kind
+    if (e.command || e.isMeta || !(kind === undefined || kind === 'composer' || kind === 'sdk' || kind === 'bridge')) return next(e)
+    return coldCacheGuard($, e.text, () => next(e))
+  })
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) working = true
+    return next(e)
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    const result = await next(e)
+    if (e.agentId !== undefined) return result
+    working = false
+    const cfg = await read($, configAtom)
+    if (pendingFill) {
+      pendingFill = false
+      if (!e.isAborted) await fillFromAnswer($, e.answer)
+    }
+    if (!e.isAborted && e.durationMs >= cfg.alerts.taskMinSeconds * 1000) {
+      if (cfg.alerts.taskToast) $.ui.toast(t(cfg.lang).taskDone(fmtDuration(e.durationMs)))
+      if (cfg.alerts.taskBeep) bg(beep($))
+    }
+    bg(refreshGit($, true))
+    return result
+  })
+
+  // ------------------------------------------------------------------ tools
+  on('tool.call', async ($, e, next) => {
+    const r = await next(e)
+    const isError = 'deny' in r || r.isError === true
+    await update($, countersAtom, c => ({ tools: c.tools + 1, errors: c.errors + (isError ? 1 : 0) }))
+    if (['Bash', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(String(e.tool))) bg(refreshGit($))
+    return r
+  })
+
+  // ------------------------------------------------------------- compaction
+  on('session.compact', async ($, e, next) => {
+    if (e.trigger === 'precompute' || e.agentId !== undefined) return next(e)
+    let rows = Array.isArray(e.messages) ? e.messages : []
+    if (rows.length === 0) {
+      const got = await $.session.messages({ last: 150 }).catch(() => [])
+      rows = 'deny' in got ? [] : got
+    }
+    const before = toMsgs(rows)
+    const instructions = await compactionInstructions($, e.instructions)
+    const r = await next(instructions === e.instructions ? e : { ...e, instructions })
+    if (!r.skip) {
+      reminded = false
+      await update($, gaugesAtom, g => ({ ...g, threshold: undefined }))
+      await recapAfterCompaction($, before)
+    }
+    return r
+  })
+
+  // --------------------------------------------------------------- commands
+  on('command.run', { command: CMD.toggle }, async ($, e) => {
+    const s = t((await read($, configAtom)).lang)
+    const word = (e.args ?? '').trim().toLowerCase()
+    const current = await read($, topStateAtom)
+    const target = word === '' ? NEXT_STATE[current] : STATE_WORDS[word]
+    if (!target) return { text: s.stateUsage, ...display }
+    await update($, topStateAtom, () => target)
+    await $.store.set('topState', target)
+    return { text: s.stateSet(s.stateNames[target]), ...display }
+  })
+
+  on('command.run', { command: CMD.draft }, async $ => {
+    const s = t((await read($, configAtom)).lang)
+    const draft = await read($, lastDraftAtom)
+    if (!draft) return { text: s.noDraft, ...display }
+    let isBack = false
+    try {
+      if (!(await $.prompt.read()).text.trim()) isBack = (await $.prompt.fill({ text: draft, mode: 'replace' })).isFilled
+    } catch {
+      // no prompt box: the output still shows it
+    }
+    return { text: `${s.draftTitle}\n\n${draft}${isBack ? `\n\n${s.draftBack}` : ''}`, ...display }
+  })
+
+  on('command.run', { command: CMD.theme }, async ($, e) => {
+    const cfg = await read($, configAtom)
+    const s = t(cfg.lang)
+    const name = (e.args ?? '').trim()
+    if (name) {
+      if (!allThemes()[name]) return { text: `${s.themeUnknown(name)}\n${Object.keys(allThemes()).join(', ')}`, ...display }
+      const problem = await writeSetting($, 'theme', name)
+      return { text: problem ?? s.themeSet(name), ...display }
+    }
+    const lines = Object.values(allThemes()).map(th => `${th.name === cfg.theme ? '●' : '○'} ${th.name.padEnd(10)} ${th.description[cfg.lang]}`)
+    return { text: [s.themesHead, ...lines, '', s.themeFilesHint(await themesDir($))].join('\n'), ...display }
+  })
+
+  on('command.run', { command: CMD.config }, async ($, e) => {
+    const cfg = await read($, configAtom)
+    const s = t(cfg.lang)
+    const args = (e.args ?? '').trim()
+    if (!args) {
+      const problems = await read($, problemsAtom)
+      const tail = problems.length ? ['', s.configProblems, ...problems.map(p => `- ${p}`)] : []
+      return { text: [s.configPath(await configFile($)), '', JSON.stringify(cfg, null, 2), ...tail].join('\n'), ...display }
+    }
+    const [first = '', ...rest] = args.split(/\s+/)
+    if (first === 'reset' && rest[0]) {
+      const problem = await writeSetting($, rest[0], undefined)
+      return { text: problem ?? s.configRemoved(rest[0]), ...display }
+    }
+    if (!rest.length) return { text: s.configUsage, ...display }
+    const value = parseValue(rest.join(' '))
+    const problem = await writeSetting($, first, value)
+    return { text: problem ?? s.configSet(first, JSON.stringify(value)), ...display }
+  })
+
+  on('command.run', { command: CMD.pins }, async ($, e) => {
+    const s = t((await read($, configAtom)).lang)
+    const list = await read($, pinsAtom)
+    const [word = '', n] = (e.args ?? '').trim().toLowerCase().split(/\s+/)
+    if (word === 'vider' || word === 'clear') {
+      await savePins($, [])
+      return { text: s.pinsCleared, ...display }
+    }
+    if (word === 'retirer' || word === 'remove') {
+      const i = Number(n) - 1
+      if (!Number.isInteger(i) || i < 0 || i >= list.length) return { text: s.pinsUsage, ...display }
+      await savePins($, list.filter((_, k) => k !== i))
+      return { text: s.pinRemoved(i + 1), ...display }
+    }
+    if (word) return { text: s.pinsUsage, ...display }
+    if (list.length === 0) return { text: s.pinsNone, ...display }
+    return { text: [s.pinsHeadCmd, ...list.map((p, i) => `${i + 1}. ${p.title} (${p.text.length} car., ${p.source})`)].join('\n'), ...display }
+  })
+
+  on('command.run', { command: CMD.compact }, async $ => {
+    await openReview($)
+    return { ...display }
+  })
+
+  on('command.run', { command: CMD.doctor }, async $ => ({ text: await doctor($), ...display }))
+
+  // ------------------------------------------- the draft row in the conversation
+  on('ui.render', { plugin: 'cockpit', component: 'draft' }, async ($, e) => {
+    const { Box, Text } = $.ui.resolve(e)
+    const s = t((await read($, configAtom)).lang)
+    const text = typeof e.props.text === 'string' ? e.props.text : ''
+    const body = text.startsWith(`${s.draftTitle}\n\n`) ? text.slice(s.draftTitle.length + 2) : text
+    return (
+      <Box flexDirection="column">
+        <Text bold color="warning">
+          {s.draftTitle}
+        </Text>
+        <Text dimColor>{body}</Text>
+      </Box>
+    )
+  })
+
+  // --------------------------------------------------------- the review pane
+  on('ui.render', { component: 'Pane', requestId: REVIEW_PANE }, async ($, e) => {
+    const { Box, Button, Progress, Select, Text } = $.ui.resolve(e)
+    const s = t((await read($, configAtom)).lang)
+    const v = await read($, reviewAtom)
+    const kind = { file: s.reviewFile, message: s.reviewMessage, answer: s.reviewAnswer }
+    const options = [
+      { value: 'keep', label: s.reviewKeep },
+      { value: 'repo', label: s.reviewRepo },
+      { value: 'summary', label: s.reviewSummary },
+    ]
+    const room = Math.max(20, e.props.bodyColumns - 34)
+    const cut = (x: string) => (x.length > room ? `${x.slice(0, room - 1)}…` : x)
+    return (
+      <Box flexDirection="column" gap="sm">
+        <Text dimColor>{s.reviewIntro}</Text>
+        {v.status === 'refining' ? <Progress label={s.reviewRefining} /> : null}
+        {v.status === 'working' ? <Progress label={s.reviewWorking} /> : null}
+        {v.items.length === 0 ? <Text>{s.reviewEmpty}</Text> : null}
+        {v.items.map(item => (
+          <Select
+            key={`item-${item.id}`}
+            label={`${kind[item.kind]} · ${cut(item.title)} :`}
+            options={options}
+            value={item.action}
+            onSelect={value => void setItemAction($, item.id, value === 'keep' || value === 'repo' ? value : 'summary')}
+          />
+        ))}
+        <Box gap="sm">
+          <Button key="go" variant="primary" hotkey="c" autoFocus label={s.reviewGo} onPress={() => void confirmReview($)} />
+          <Button key="cancel" hotkey="x" label={s.reviewCancel} onPress={() => void cancelReview($)} />
+        </Box>
+      </Box>
+    )
+  })
+
+  // ---------------------------------------------------- the band above prompt
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const state = await read($, topStateAtom)
+    if (e.props.hasSurvey || state === 'hidden') return next(e)
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const cfg = await read($, configAtom)
+    const s = t(cfg.lang)
+    const th = themeOf(cfg.theme)
+    const ascii = (await read($, iconsAtom)) === 'ascii'
+    const g = await read($, gaugesAtom)
+    const at = (await read($, nowAtom)) || (await $.clock.now())
+    const ctx = contextPercent(g.tokens, g.threshold, g.windowPct)
+    const narrow = e.props.bodyColumns < (await fullWidth($, cfg, g, ctx, at, ascii))
+    const reduced = state === 'reduced' || narrow || (cfg.top.autoReduce && e.props.isWorking)
+    const ctxLevel = level(ctx, cfg.thresholds.context)
+    const isMono = cfg.theme === 'mono'
+    const strong = (l: Level) => isMono && (l === 'warn' || l === 'crit')
+
+    // Cache: green while warm, orange in its last five minutes, grey when cold.
+    const left = g.isWarm ? minutesLeft(g.cacheExpiresAt, at) : 0
+    const cacheColor = left === 0 ? th.colors.muted : left <= 5 ? th.colors.warn : th.colors.cache
+    const cacheText = left > 0 ? (reduced ? s.cacheWarmShort(left) : s.cacheWarm(left)) : s.cacheCold
+    const cold = left === 0 && isNum(g.recacheTokens) && g.recacheTokens > 0 ? ` · ${s.toReread(fmtTokens(g.recacheTokens))}` : ''
+
+    const limit = (label: string, pct: number | undefined, resetsAt: string | undefined) => {
+      const l = level(pct, cfg.thresholds.limits)
+      const reset = l === 'warn' || l === 'crit' ? untilReset(resetsAt, at) : ''
+      return (
+        <Text color={levelColor(th, l)} bold={strong(l)}>
+          {ring(pct, ascii)} {label} {fmtPct(pct)}
+          {reset ? <Text color={th.colors.muted}> {GLYPHS[ascii ? 'ascii' : 'unicode'].reset}{reset}</Text> : null}
+        </Text>
+      )
+    }
+
+    const compacting = (await read($, isCompactingAtom)) || (await read($, reviewAtom)).status !== 'idle'
+    const showCompact = isNum(ctx) && ctx >= cfg.compact.buttonAt && !e.props.isWorking
+    const compactButton = showCompact ? (
+      <Button key="compact" variant={ctxLevel === 'crit' ? 'primary' : undefined} label={compacting ? s.compacting : s.compact} onPress={() => void openReview($)} />
+    ) : null
+
+    if (reduced) {
+      const sep = <Text color={th.colors.sep}> · </Text>
+      return (
+        <Box justifyContent="space-between" flexWrap="wrap">
+          <Box>
+            <Text color={levelColor(th, ctxLevel)} bold={strong(ctxLevel)}>
+              {s.contextShort} {fmtPct(ctx)}
+            </Text>
+            {sep}
+            <Text color={levelColor(th, level(g.fiveHour, cfg.thresholds.limits))}>
+              {s.five} {fmtPct(g.fiveHour)}
+            </Text>
+            {sep}
+            <Text color={levelColor(th, level(g.sevenDay, cfg.thresholds.limits))}>
+              {s.seven} {fmtPct(g.sevenDay)}
+            </Text>
+            {sep}
+            <Text color={cacheColor}>{cacheText}</Text>
+          </Box>
+          {compactButton}
+        </Box>
+      )
+    }
+
+    const b = bar(ctx, 10, ascii)
+    const rewriting = await read($, isRewritingAtom)
+    const draft = await read($, lastDraftAtom)
+    return (
+      <Box justifyContent="space-between" flexWrap="wrap" columnGap={2}>
+        <Box columnGap={2} flexWrap="wrap">
+          <Text color={th.colors.text}>
+            {s.context} <Text color={levelColor(th, ctxLevel)}>{b.filled}</Text>
+            <Text color={th.colors.muted}>{b.empty}</Text>{' '}
+            <Text color={levelColor(th, ctxLevel)} bold={ctxLevel === 'crit' || strong(ctxLevel)}>
+              {fmtPct(ctx)}
+            </Text>
+            {isNum(g.tokens) ? (
+              <Text color={th.colors.muted}>
+                {' '}
+                {fmtTokens(g.tokens)}/{fmtTokens(g.threshold ?? g.window)}
+              </Text>
+            ) : null}
+          </Text>
+          {limit(s.five, g.fiveHour, g.fiveHourResetsAt)}
+          {limit(s.seven, g.sevenDay, g.sevenDayResetsAt)}
+          <Text color={cacheColor}>
+            {cacheText}
+            {cold}
+          </Text>
+        </Box>
+        <Box gap="sm">
+          {compactButton}
+          <Button key="rewrite" label={rewriting ? s.rewriting : s.rewrite} onPress={() => void rewriteDraft($)} />
+          {draft ? <Button key="draft" label={s.draft} onPress={() => void showDraftRow($, draft)} /> : null}
+        </Box>
+      </Box>
+    )
+  })
+
+  // ----------------------------------------------------- the line under it
+  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
+    if (e.props.text !== null) sawStatusCommand = true
+    const cfg = await read($, configAtom)
+    if (cfg.bottom.mode === 'off' || e.props.maxRows < 1) return next(e)
+    const { Box, Text } = $.ui.resolve(e)
+    const th = themeOf(cfg.theme)
+    const s = t(cfg.lang)
+    const set = await read($, iconsAtom)
+    const gl = GLYPHS[set]
+    const ascii = set === 'ascii'
+    const g = await read($, gaugesAtom)
+    const at = (await read($, nowAtom)) || (await $.clock.now())
+
+    type Part = [text: string, color: string, bold?: boolean]
+    const built: { name: string; prio: number; parts: Part[] }[] = []
+    const add = (name: string, prio: number, parts: (Part | null | false | '')[]) => {
+      const kept = parts.filter((p): p is Part => !!p && p[0] !== '')
+      if (kept.length) built.push({ name, prio, parts: kept })
+    }
+
+    const modelName = await read($, modelAtom)
+    if (modelName) add('model', 9, [[`${gl.model} ${prettyModel(modelName)}`, th.colors.model, true]])
+    if (isNum(g.usd)) {
+      const history = await read($, costsAtom)
+      const buckets = costBuckets(history, at)
+      const spark = history.length >= 2 && buckets.some(x => x > 0) ? sparkline(buckets, ascii) : ''
+      add('cost', 8, [[`${gl.cost ? `${gl.cost} ` : ''}${fmtUsd(g.usd)}`, th.colors.cost], spark !== '' && [` ${spark}`, th.colors.muted]])
+    }
+    if (isNum(g.startedAt)) add('duration', 6, [[`${gl.time} ${fmtDuration(at - g.startedAt)}`, th.colors.time]])
+    const gi = await read($, gitAtom)
+    if (gi) {
+      add('git', 7, [
+        [`${gl.branch} ${gi.branch ?? gi.detached ?? '?'}`, th.colors.git],
+        gi.ahead > 0 && [` ${gl.ahead}${gi.ahead}`, th.colors.muted],
+        gi.behind > 0 && [` ${gl.behind}${gi.behind}`, th.colors.warn],
+        gi.conflicts > 0 && [` ${gl.conflict}${gi.conflicts}`, th.colors.crit, true],
+        gi.staged > 0 && [` ${gl.staged}${gi.staged}`, th.colors.ok],
+        gi.modified > 0 && [` ${gl.modified}${gi.modified}`, th.colors.warn],
+        gi.untracked > 0 && [` ${gl.untracked}${gi.untracked}`, th.colors.muted],
+      ])
+    }
+    const prLabel = await read($, prAtom)
+    if (prLabel) add('pr', 4, [[`${gl.pr} ${prLabel}`, th.colors.accent]])
+    const c = await read($, countersAtom)
+    if (c.tools > 0) add('tools', 5, [[`${gl.tools} ${s.tools(c.tools)}`, th.colors.muted], c.errors > 0 && [` · ${s.errors(c.errors)}`, th.colors.crit]])
+    const dir = await read($, cwdAtom)
+    if (dir) add('cwd', 3, [[`${gl.dir} ${shortPath(dir, await read($, homeAtom))}`, th.colors.muted]])
+
+    // In the configured order, dropping the least useful until it fits the row.
+    let shown = cfg.bottom.segments.flatMap(name => built.filter(x => x.name === name))
+    const width = (list: typeof shown) => list.reduce((n, x) => n + x.parts.reduce((m, p) => m + p[0].length, 0), 0) + 3 * Math.max(0, list.length - 1)
+    while (shown.length > 1 && width(shown) > e.props.columns - 1) {
+      const lowest = shown.reduce((a, x) => (x.prio < a.prio ? x : a))
+      shown = shown.filter(x => x !== lowest)
+    }
+    const children = shown.flatMap((x, i) => [
+      ...(i > 0 ? [<Text color={th.colors.sep}> {gl.sep} </Text>] : []),
+      ...x.parts.map(([text, color, bold]) => (
+        <Text color={color} bold={bold}>
+          {text}
+        </Text>
+      )),
+    ])
+    const ours = (
+      <Box>
+        <Text wrap="truncate-end">{children}</Text>
+      </Box>
+    )
+    // "below" keeps the statusLine command's line above ours; "replace" drops it.
+    // Either way what other mods draw beneath stays in the tree.
+    const keepCommand = cfg.bottom.mode === 'below' && e.props.maxRows >= 2
+    const beneath = await next(keepCommand ? e : { ...e, props: { ...e.props, text: null } })
+    return (
+      <Box flexDirection="column">
+        {beneath}
+        {ours}
+      </Box>
+    )
+  })
+}
+
+/** "2h10", "4d3h" or "" until an ISO time. */
+function untilReset(iso: string | undefined, at: number): string {
+  if (!iso) return ''
+  const ms = Date.parse(iso) - at
+  if (!Number.isFinite(ms) || ms <= 0) return ''
+  return fmtDuration(ms)
+}
+
+/** Columns the full band needs on one line; narrower than that, it draws reduced. */
+async function fullWidth($: $, cfg: Config, g: Gauges, ctx: number | undefined, at: number, ascii: boolean): Promise<number> {
+  const s = t(cfg.lang)
+  const b = bar(ctx, 10, ascii)
+  const tokens = isNum(g.tokens) ? ` ${fmtTokens(g.tokens)}/${fmtTokens(g.threshold ?? g.window)}` : ''
+  const limit = (label: string, pct: number | undefined, resetsAt: string | undefined) => {
+    const l = level(pct, cfg.thresholds.limits)
+    const reset = l === 'warn' || l === 'crit' ? untilReset(resetsAt, at) : ''
+    return `${ring(pct, ascii)} ${label} ${fmtPct(pct)}${reset ? ` ${GLYPHS[ascii ? 'ascii' : 'unicode'].reset}${reset}` : ''}`.length
+  }
+  const left = g.isWarm ? minutesLeft(g.cacheExpiresAt, at) : 0
+  const cold = left === 0 && isNum(g.recacheTokens) && g.recacheTokens > 0 ? ` · ${s.toReread(fmtTokens(g.recacheTokens))}` : ''
+  const parts = [
+    `${s.context} ${b.filled}${b.empty} ${fmtPct(ctx)}${tokens}`.length,
+    limit(s.five, g.fiveHour, g.fiveHourResetsAt),
+    limit(s.seven, g.sevenDay, g.sevenDayResetsAt),
+    `${left > 0 ? s.cacheWarm(left) : s.cacheCold}${cold}`.length,
+  ]
+  const buttons = [isNum(ctx) && ctx >= cfg.compact.buttonAt ? s.compact : '', s.rewrite, (await read($, lastDraftAtom)) ? s.draft : '']
+    .filter(Boolean)
+    .reduce((n, label) => n + label.length + 5, 0)
+  // two columns between items, two before the buttons, five for Claude Code's own [-]
+  return parts.reduce((n, w) => n + w, 0) + 2 * (parts.length - 1) + 2 + buttons + 5
+}
+
+/** Alerts: compaction reminder, budget, limits, cache expiry. Each fires once per crossing. */
+async function alerts($: $, cacheMoved: boolean): Promise<void> {
+  const cfg = await read($, configAtom)
+  const s = t(cfg.lang)
+  const g = await read($, gaugesAtom)
+  const ctx = contextPercent(g.tokens, g.threshold, g.windowPct)
+  if (isNum(ctx)) {
+    if (ctx >= cfg.compact.remindAt && !reminded) {
+      reminded = true
+      $.ui.toast(s.remindCompact(Math.round(ctx)))
+    } else if (ctx < cfg.compact.remindAt - 5) reminded = false
+  }
+  if (cfg.alerts.budgetUsd > 0 && isNum(g.usd)) {
+    const step = Math.floor(g.usd / cfg.alerts.budgetUsd)
+    if (step > budgetStep) {
+      budgetStep = step
+      $.ui.toast(s.budget(fmtUsd(g.usd)))
+    }
+  }
+  if (cfg.alerts.limits) {
+    const windows: [string, number | undefined, string | undefined][] = [
+      [s.five, g.fiveHour, g.fiveHourResetsAt],
+      [s.seven, g.sevenDay, g.sevenDayResetsAt],
+    ]
+    for (const [label, pct, resetsAt] of windows) {
+      const key = `${label}:${resetsAt ?? ''}`
+      if (isNum(pct) && pct >= cfg.thresholds.limits.crit && !limitAlerted.has(key)) {
+        limitAlerted.add(key)
+        $.ui.toast(s.limitNear(label, Math.round(pct), clockTime(resetsAt)))
+      }
+    }
+  }
+  if (cacheMoved && cfg.alerts.cacheExpiry) await armCacheReminder($)
+}
+
+/** Schedules the reminder for `cacheLeadMinutes` before the cache expires. */
+async function armCacheReminder($: $): Promise<void> {
+  cacheTimer?.cancel()
+  cacheTimer = undefined
+  const cfg = await read($, configAtom)
+  const lead = cfg.alerts.cacheLeadMinutes * 60_000
+  const g = await read($, gaugesAtom)
+  if (!g.isWarm || !isNum(g.cacheExpiresAt)) return
+  const wait = g.cacheExpiresAt - (await $.clock.now()) - lead
+  if (wait <= 0) return
+  const expected = g.cacheExpiresAt
+  cacheTimer = $.clock.after(wait, () => {
+    void (async () => {
+      const latest = await read($, gaugesAtom)
+      if (working || !latest.isWarm || latest.cacheExpiresAt !== expected) return
+      const typed = (await $.prompt.read().catch(() => ({ text: '' }))).text.trim()
+      if (typed) $.ui.toast(t(cfg.lang).cacheSoon(cfg.alerts.cacheLeadMinutes))
+    })()
+  })
+}
+
+/** The cold-cache guard: asks before a send that would re-read many tokens uncached. */
+async function coldCacheGuard<R>($: $, text: string, send: () => Promise<R>): Promise<R | { drop: string }> {
+  const cfg = await read($, configAtom)
+  if (cfg.guard.coldCacheTokens <= 0) return send()
+  const cache = (await $.session.usage()).promptCache
+  const tokens = cache?.recacheTokens
+  if (!cache || cache.isWarm || tokens === undefined || tokens < cfg.guard.coldCacheTokens) return send()
+  const s = t(cfg.lang)
+  let choice: string
+  try {
+    choice = await $.ui.ask(s.guardAsk(fmtTokens(tokens)), { options: [s.guardSend, s.guardCompact, s.guardCancel] })
+  } catch {
+    return send() // nobody to ask (headless) or the dialog went away: let it through
+  }
+  if (choice === s.guardSend) return send()
+  void (async () => {
+    try {
+      await $.clock.sleep(300)
+      if (!(await $.prompt.read()).text.trim()) await $.prompt.fill({ text, mode: 'replace' })
+      if (choice === s.guardCompact) await openReview($)
+    } catch {
+      // the session ended meanwhile
+    }
+  })()
+  return { drop: choice === s.guardCompact ? s.guardDropCompact : s.guardDropCancel }
+}
+
+/** Writes one setting to the file and reloads; a problem text, or undefined when done. */
+async function writeSetting($: $, path: string, value: ReturnType<typeof parseValue> | undefined): Promise<string | undefined> {
+  const file = await configFile($)
+  let text: string | null = null
+  try {
+    text = await $.fs.read(file)
+  } catch {
+    // no file yet
+  }
+  const r = setInFile(text, path, value)
+  if (r.problem !== undefined || r.text === undefined) return r.problem ?? '?'
+  await $.fs.write(file, r.text)
+  await loadConfig($)
+  return undefined
+}
+
+async function doctor($: $): Promise<string> {
+  const cfg = await read($, configAtom)
+  const en = cfg.lang === 'en'
+  const s = t(cfg.lang)
+  const g = await read($, gaugesAtom)
+  const problems = await read($, problemsAtom)
+  const pins = await read($, pinsAtom)
+  const c = await read($, countersAtom)
+  const ok = (b: boolean) => (b ? '✔' : '✘')
+  const runs = async (argv: string[]) => {
+    try {
+      return (await $.process.run(argv, { timeoutMs: 3000 })).exitCode === 0
+    } catch {
+      return false
+    }
+  }
+  const version = await $.session.version().catch(() => ({ version: '?' }))
+  const repo = await $.session.repo().catch(() => null)
+  const surfaces = await $.session.surfaces().catch(() => [] as readonly string[])
+  return [
+    `cockpit ${VERSION} · Claude Code ${version.version}`,
+    `${ok(problems.length === 0)} ${s.configPath(await configFile($))}`,
+    ...problems.map(p => `   - ${p}`),
+    `  theme ${cfg.theme} · lang ${cfg.lang} · icons ${await read($, iconsAtom)} · ${en ? 'bar' : 'barre'} ${s.stateNames[await read($, topStateAtom)]} · bottom ${cfg.bottom.mode}`,
+    `  surfaces : ${surfaces.join(', ') || '—'}`,
+    `${ok(g.threshold !== undefined)} ${en ? 'auto-compaction threshold' : 'seuil de compaction auto'} : ${g.threshold ? fmtTokens(g.threshold) : en ? 'unknown (the gauge uses the whole window)' : 'inconnu (la jauge utilise la fenêtre entière)'} · ${en ? 'window' : 'fenêtre'} ${fmtTokens(g.window)}`,
+    `  ${en ? 'model' : 'modèle'} : ${(await read($, modelAtom)) || '?'}`,
+    `${ok(await runs(['git', '--version']))} git · ${repo ? `${en ? 'repo' : 'dépôt'} ${repo.root}` : en ? 'not in a repository' : 'hors dépôt'}`,
+    `${ok(await runs(['gh', '--version']))} gh (PR)`,
+    `  ${en ? 'pins' : 'épingles'} : ${pins.length} (${pins.reduce((n, p) => n + p.text.length, 0)} car.) · ${en ? 'repo notes' : 'notes dépôt'} : ${getRepoNotes().length}`,
+    `  ${s.tools(c.tools)} · ${s.errors(c.errors)}`,
+    `  statusLine : ${sawStatusCommand ? (en ? 'a command is set (cockpit replaces its line unless bottom.mode is "below" or "off")' : 'une commande est réglée (cockpit remplace sa ligne sauf si bottom.mode vaut "below" ou "off")') : en ? 'no command' : 'aucune commande'}`,
+  ].join('\n')
+}

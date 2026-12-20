@@ -1,0 +1,16 @@
+{
+  "name": "cockpit",
+  "owner": {
+    "name": "felipemaciasito-cmyk"
+  },
+  "metadata": {
+    "description": "cockpit : barre de pilotage pour Claude Code (jauges, compaction avec épingles, alertes)."
+  },
+  "plugins": [
+    {
+      "name": "cockpit",
+      "source": "./",
+      "description": "Barre au-dessus de la saisie (contexte, limites, cache, Compacter, Réécrire) et détails en dessous, avec revue avant compaction, épingles et alertes."
+    }
+  ]
+}
