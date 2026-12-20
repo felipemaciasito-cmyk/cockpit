@@ -103,6 +103,7 @@ declare module 'claude-code' {
       cwd: string
       home: string
       icons: IconSet
+      detailsOpen: boolean
     }
   }
 }

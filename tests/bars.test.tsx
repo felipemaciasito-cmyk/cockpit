@@ -104,19 +104,27 @@ describe('the line under the prompt', () => {
     await ui.unmount()
   })
 
-  test('in the apps, which draw no status line, the details go under the prompt on the hint line', async ($, on) => {
+  test('in the apps, which draw no status line, a Détails button in the band shows the details above it', async ($, on) => {
     world(on)
     await $.session.start({ ...start, surface: 'desktop' } as never)
-    const app = await $.ui.mount({ ...HINT(), surface: 'desktop' } as never)
+    const app = await $.ui.mount({ ...BAND(), surface: 'desktop' } as never)
+    expect(await app.find({ type: 'Text', text: /Opus/ })).toBeUndefined()
+    expect((await app.find({ key: 'details' }))?.props?.label).toBe('Détails')
+    await app.press({ key: 'details' })
     const line = (await app.find({ type: 'Text', text: /Opus/ }))?.text ?? ''
     expect(line).toContain('✦ Opus 5.5')
     expect(line).toContain('~$3.47')
     expect(line).toContain('▸ …/code/app')
-    expect(await app.keepsBeneath()).toBe(true)
+    expect((await app.find({ key: 'details' }))?.props?.label).toBe('Masquer les détails')
+    await app.press({ key: 'details' })
+    expect(await app.find({ type: 'Text', text: /Opus/ })).toBeUndefined()
     await app.unmount()
-    // On the terminal the hint line stays the engine's: the details are on the status line there.
-    const term = await $.ui.mount({ ...HINT(), surface: 'terminal' } as never)
-    expect(await term.find({ type: 'Text', text: /Opus/ })).toBeUndefined()
+    // The hint line under the prompt stays the engine's, and the terminal keeps its status line, with no button.
+    const hint = await $.ui.mount({ ...HINT(), surface: 'desktop' } as never)
+    expect(await hint.find({ type: 'Text', text: /Opus/ })).toBeUndefined()
+    await hint.unmount()
+    const term = await $.ui.mount({ ...BAND(), surface: 'terminal' } as never)
+    expect(await term.find({ key: 'details' })).toBeUndefined()
     await term.unmount()
   })
 

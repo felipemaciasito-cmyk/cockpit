@@ -37,6 +37,7 @@ import { STATE_WORDS, t } from './lib/i18n'
 
 // The values the drawings read (types/index.d.ts), declared where they are used so the checker can read them.
 const configAtom = atom({ plugin: 'cockpit', key: 'config' } as const, DEFAULTS as Config)
+const detailsOpenAtom = atom({ plugin: 'cockpit', key: 'detailsOpen' } as const, false)
 const costsAtom = atom({ plugin: 'cockpit', key: 'costs' } as const, [] as CostSample[])
 const countersAtom = atom({ plugin: 'cockpit', key: 'counters' } as const, { tools: 0, errors: 0 } as Counters)
 const cwdAtom = atom({ plugin: 'cockpit', key: 'cwd' } as const, '')
@@ -388,7 +389,25 @@ export const register: Register = on => {
     const tokensText = isNum(g.tokens) ? `${fmtTokens(g.tokens)}/${fmtTokens(g.threshold ?? g.window)}` : ''
     const rewriting = await read($, isRewritingAtom)
     const draft = await read($, lastDraftAtom)
-    return (
+    // The apps draw no status line: there its details sit behind a button, shown above the gauges.
+    const d = !isTerminal && cfg.bottom.mode !== 'off' ? await details($, cfg) : null
+    const hasDetails = !!d && d.shown.length > 0
+    const detailsOpen = hasDetails && (await read($, detailsOpenAtom))
+    const detailsLine = detailsOpen && d ? (
+      <Box flexWrap="wrap">
+        <Text>
+          {d.shown.flatMap((x, i) => [
+            ...(i > 0 ? [<Text color={d.sepColor}> {d.sep} </Text>] : []),
+            ...x.parts.map(([text, color, bold]) => (
+              <Text color={color} bold={bold}>
+                {text}
+              </Text>
+            )),
+          ])}
+        </Text>
+      </Box>
+    ) : null
+    const row = (
       <Box justifyContent="space-between" flexWrap="wrap" columnGap={2}>
         <Box columnGap={2} flexWrap="wrap" alignItems="center">
           {isTerminal ? (
@@ -419,12 +438,26 @@ export const register: Register = on => {
             {cacheText}
             {cold}
           </Text>
+          {hasDetails ? (
+            <Button
+              key="details"
+              label={detailsOpen ? s.hideDetails : s.details}
+              onPress={() => void update($, detailsOpenAtom, open => !open)}
+            />
+          ) : null}
         </Box>
         <Box gap="sm">
           {compactButton}
           <Button key="rewrite" label={rewriting ? s.rewriting : s.rewrite} onPress={() => void rewriteDraft($)} />
           {draft ? <Button key="draft" label={s.draft} onPress={() => void showDraftRow($, draft)} /> : null}
         </Box>
+      </Box>
+    )
+    if (!detailsLine) return row
+    return (
+      <Box flexDirection="column" rowGap={1}>
+        {detailsLine}
+        {row}
       </Box>
     )
   })
@@ -465,33 +498,6 @@ export const register: Register = on => {
       <Box flexDirection="column">
         {beneath}
         {ours}
-      </Box>
-    )
-  })
-
-  // The apps raise no StatusLine: there the same details go on the hint line under the prompt.
-  on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
-    if (e.surface === 'terminal') return next(e)
-    const cfg = await read($, configAtom)
-    if (cfg.bottom.mode === 'off') return next(e)
-    const d = await details($, cfg)
-    if (d.shown.length === 0) return next(e)
-    const { Box, Text } = $.ui.resolve(e)
-    const children = d.shown.flatMap((x, i) => [
-      ...(i > 0 ? [<Text color={d.sepColor}> {d.sep} </Text>] : []),
-      ...x.parts.map(([text, color, bold]) => (
-        <Text color={color} bold={bold}>
-          {text}
-        </Text>
-      )),
-    ])
-    const beneath = await next(e)
-    return (
-      <Box flexDirection="column">
-        {beneath}
-        <Box flexWrap="wrap">
-          <Text>{children}</Text>
-        </Box>
       </Box>
     )
   })
