@@ -110,6 +110,7 @@ describe('the line under the prompt', () => {
     const app = await $.ui.mount({ ...BAND(), surface: 'desktop' } as never)
     expect(await app.find({ type: 'Text', text: /Opus/ })).toBeUndefined()
     expect((await app.find({ key: 'details' }))?.props?.label).toBe('Détails')
+    expect((await app.find({ type: 'Text', text: 'Détails ▾' }))?.props?.size).toBe('caption')
     await app.press({ key: 'details' })
     const line = (await app.find({ type: 'Text', text: /Opus/ }))?.text ?? ''
     expect(line).toContain('✦ Opus 5.5')

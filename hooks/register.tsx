@@ -439,11 +439,14 @@ export const register: Register = on => {
             {cold}
           </Text>
           {hasDetails ? (
-            <Button
-              key="details"
-              label={detailsOpen ? s.hideDetails : s.details}
-              onPress={() => void update($, detailsOpenAtom, open => !open)}
-            />
+            // A small chip rather than a native button: plain card, caption-size text.
+            <Button key="details" plain label={detailsOpen ? s.hideDetails : s.details} onPress={() => void update($, detailsOpenAtom, open => !open)}>
+              <Box paddingX={1}>
+                <Text size="caption" color={th.colors.muted}>
+                  {s.details} {detailsOpen ? (ascii ? '^' : '▴') : ascii ? 'v' : '▾'}
+                </Text>
+              </Box>
+            </Button>
           ) : null}
         </Box>
         <Box gap="sm">
