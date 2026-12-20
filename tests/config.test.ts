@@ -11,7 +11,7 @@ describe('settings file', () => {
   test('the decided defaults', () => {
     expect(DEFAULTS.lang).toBe('fr')
     expect(DEFAULTS.thresholds).toEqual({ context: { warn: 50, crit: 80 }, limits: { warn: 50, crit: 85 } })
-    expect(DEFAULTS.compact.buttonAt).toBe(70)
+    expect(DEFAULTS.compact.buttonAt).toBe(0)
     expect(DEFAULTS.compact.remindAt).toBe(75)
     expect(DEFAULTS.guard.coldCacheTokens).toBe(100_000)
     expect(DEFAULTS.alerts.cacheLeadMinutes).toBe(2)
@@ -27,7 +27,7 @@ describe('settings file', () => {
     }`)
     expect(config.lang).toBe('en')
     expect(config.thresholds.context).toEqual({ warn: 60, crit: 80 })
-    expect(config.compact.buttonAt).toBe(70)
+    expect(config.compact.buttonAt).toBe(0)
     expect(problems).toEqual(['colour : réglage inconnu', 'compact.buttonAt : nombre attendu'])
   })
 

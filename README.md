@@ -112,7 +112,7 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 | `top.autoReduce` | `true` | Réduit la barre pendant que Claude travaille. |
 | `thresholds.context` | `{ warn: 50, crit: 80 }` | Seuils de couleur du contexte, en %. |
 | `thresholds.limits` | `{ warn: 50, crit: 85 }` | Seuils de couleur des limites 5 h et 7 j. |
-| `compact.buttonAt` | `70` | % de contexte à partir duquel le bouton Compacter apparaît. |
+| `compact.buttonAt` | `0` | % de contexte à partir duquel le bouton Compacter apparaît (`0` : toujours). |
 | `compact.remindAt` | `75` | % de contexte du rappel de compaction. |
 | `compact.review` | `"model"` | `model` (proposition affinée par un modèle), `local` (sans modèle) ou `off` (compacte tout de suite). |
 | `compact.model` | `"sonnet"` | Modèle qui affine la revue. |

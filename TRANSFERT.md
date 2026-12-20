@@ -11,7 +11,7 @@ Dernière mise à jour : 20 décembre 2026.
 - **Barre du haut, sur une seule ligne :**
   - flèche ▾ (détails), puis « Contexte », la jauge et le % (le % est rapporté au seuil de compaction automatique) ;
   - ensuite les limites ● 5 h et ● 7 j (avec ⟳ le temps avant remise à zéro dès l'orange), puis le cache ;
-  - boutons à droite : Compacter (dès 70 %), Transférer (toujours), Réécrire (toujours) et Brouillon (si un brouillon existe).
+  - boutons à droite : Compacter (toujours, depuis la 0.1.11 ; réglable avec `compact.buttonAt`), Transférer (toujours), Réécrire (toujours) et Brouillon (si un brouillon existe).
   - Dans les apps, la jauge est une barre dessinée. Si la place manque, le texte des limites et du cache est coupé avec « … ».
 - **Flèche ▾ :** affiche au-dessus des jauges la ligne de détails (modèle, coût estimé, durée, git, PR, outils et erreurs, dossier). C'est une petite flèche sans contour, en petit texte, qui devient ▴ une fois ouverte. Elle existe dans le terminal et dans les apps. cockpit ne dessine plus rien sous la saisie.
 - **Compaction :** revue avant compaction (garder mot pour mot, écrire dans le dépôt ou laisser résumer), épingles réinjectées après chaque compaction, rappel de continuité.

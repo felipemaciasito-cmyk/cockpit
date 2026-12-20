@@ -10,7 +10,7 @@ export const DEFAULTS: Config = {
   top: { state: 'full', autoReduce: true },
   thresholds: { context: { warn: 50, crit: 80 }, limits: { warn: 50, crit: 85 } },
   compact: {
-    buttonAt: 70,
+    buttonAt: 0, // 0 : toujours visible
     remindAt: 75,
     review: 'model',
     model: 'sonnet',
@@ -131,8 +131,9 @@ function check(c: Config, problems: string[]): Config {
   }
   const pct = (path: 'buttonAt' | 'remindAt') => {
     const v = out.compact[path]
-    if (!(v >= 1 && v <= 100)) {
-      problems.push(`compact.${path} : entre 1 et 100`)
+    const min = path === 'buttonAt' ? 0 : 1
+    if (!(v >= min && v <= 100)) {
+      problems.push(`compact.${path} : entre ${min} et 100`)
       out.compact[path] = DEFAULTS.compact[path]
     }
   }

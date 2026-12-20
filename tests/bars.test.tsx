@@ -24,12 +24,12 @@ describe('the band above the prompt', () => {
         expect(line?.props?.wrap).toBe('truncate-end')
       }
       expect(await ui.find({ key: 'rewrite' })).toBeDefined()
-      expect(await ui.find({ key: 'compact' })).toBeUndefined()
+      expect(await ui.find({ key: 'compact' })).toBeDefined() // always, by default
       await ui.unmount()
     }
   })
 
-  test('Compacter appears at 70 %, hides while Claude works, the band shrinks then', async ($, on) => {
+  test('Compacter hides while Claude works, the band shrinks then', async ($, on) => {
     world(on, { tokens: 115_000, threshold: 160_000 })
     await $.session.start(start as never)
     const idle = await $.ui.mount({ ...BAND(), surface: 'terminal' } as never)

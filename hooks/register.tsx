@@ -59,6 +59,11 @@ const topStateAtom = atom({ plugin: 'cockpit', key: 'topState' } as const, 'full
 
 type $ = EngineInterface
 
+/** Compacter: always at 0, else from that share of the context. */
+function compactShown(ctx: number | undefined, cfg: Config): boolean {
+  return cfg.compact.buttonAt === 0 || (isNum(ctx) && ctx >= cfg.compact.buttonAt)
+}
+
 const NEXT_STATE: Record<TopState, TopState> = { full: 'reduced', reduced: 'hidden', hidden: 'full' }
 
 /** The plugin's markdown commands. All but `prompt` are answered here, so no model turn runs. */
@@ -357,7 +362,7 @@ export const register: Register = on => {
     }
 
     const compacting = (await read($, isCompactingAtom)) || (await read($, reviewAtom)).status !== 'idle'
-    const showCompact = isNum(ctx) && ctx >= cfg.compact.buttonAt && !e.props.isWorking
+    const showCompact = compactShown(ctx, cfg) && !e.props.isWorking
     const compactButton = showCompact ? (
       <Button key="compact" variant={ctxLevel === 'crit' ? 'primary' : undefined} label={compacting ? s.compacting : s.compact} onPress={() => void openReview($)} />
     ) : null
@@ -578,7 +583,7 @@ async function fullWidth($: $, cfg: Config, g: Gauges, ctx: number | undefined, 
     limit(s.seven, g.sevenDay, g.sevenDayResetsAt),
     `${left > 0 ? s.cacheWarm(left) : s.cacheCold}${cold}`.length,
   ]
-  const buttons = [isNum(ctx) && ctx >= cfg.compact.buttonAt ? s.compact : '', s.transfer, s.rewrite, (await read($, lastDraftAtom)) ? s.draft : '']
+  const buttons = [compactShown(ctx, cfg) ? s.compact : '', s.transfer, s.rewrite, (await read($, lastDraftAtom)) ? s.draft : '']
     .filter(Boolean)
     .reduce((n, label) => n + label.length + 5, 0)
   // two columns between items and two before the buttons (bodyColumns already leaves out the [-])
