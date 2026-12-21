@@ -640,7 +640,7 @@ export const register: Register = on => {
     const detailsOpen = hasDetails && (await read($, detailsOpenAtom))
     // Every piece the same: one mark with one space each side; tools and errors open their list.
     const detailsLine = detailsOpen && d ? (
-      <Box flexWrap="nowrap" minWidth={0} overflow="hidden" alignItems="center">
+      <Box key="details-row" flexWrap="nowrap" alignItems="center" {...(isTerminal ? { minWidth: 0, overflow: 'hidden' as const } : { overflowX: 'scroll' as const })}>
         {d.shown.flatMap((x, i) => {
           const body = (
             <Text wrap="truncate-end">
@@ -797,8 +797,9 @@ export const register: Register = on => {
         {fmtPct(pct)}
       </Text>
     )
+    // In the apps the band scrolls sideways when it does not fit: a swipe shows the rest, nothing is cut.
     const row = figures ? (
-      <Box justifyContent="space-between" flexWrap="nowrap" columnGap={2} alignItems="center">
+      <Box key="band-row" justifyContent="space-between" flexWrap="nowrap" columnGap={2} alignItems="center" overflowX="scroll">
         <Box flexWrap="nowrap" alignItems="center" flexShrink={0}>
           {arrow}
           {arrow ? <Text> </Text> : null}
@@ -828,13 +829,13 @@ export const register: Register = on => {
         {buttons}
       </Box>
     ) : (
-      <Box justifyContent="space-between" flexWrap="nowrap" columnGap={2} alignItems="center">
-        <Box flexWrap="nowrap" alignItems="center" flexShrink={1} minWidth={0}>
+      <Box key="band-row" justifyContent="space-between" flexWrap="nowrap" columnGap={2} alignItems="center" overflowX="scroll">
+        <Box flexWrap="nowrap" alignItems="center" flexShrink={0}>
           {arrow}
           {arrow ? <Text> </Text> : null}
           {gauge}
-          <Box flexShrink={1} minWidth={0} overflow="hidden">
-            <Text wrap="truncate-end">
+          <Box flexShrink={0}>
+            <Text>
               <Text color={th.colors.sep}>{bandSep}</Text>
               {limit(s.five, g.fiveHour, g.fiveHourResetsAt)}
               <Text color={th.colors.sep}>{bandSep}</Text>

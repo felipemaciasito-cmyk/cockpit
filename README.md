@@ -110,6 +110,7 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 | `icons` | `"auto"` | `unicode`, `nerd` ou `ascii` ; `auto` passe en ASCII si le terminal ne gère pas l'Unicode. |
 | `top.state` | `"full"` | État de départ de la barre : `full`, `reduced`, `hidden`. |
 | `top.autoReduce` | `true` | Réduit la barre pendant que Claude travaille. |
+| (défilement) | — | Dans les apps, la barre et la ligne de détails défilent latéralement quand tout ne tient pas. |
 | `top.numbersBelow` | `50` | Dans les apps, sous cette largeur (en colonnes), la barre ne garde que les chiffres. `/cockpit:doctor` affiche la largeur actuelle. |
 | `thresholds.context` | `{ warn: 50, crit: 80 }` | Seuils de couleur du contexte, en %. |
 | `thresholds.limits` | `{ warn: 50, crit: 85 }` | Seuils de couleur des limites 5 h et 7 j. |

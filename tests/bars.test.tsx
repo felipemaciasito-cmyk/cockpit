@@ -21,7 +21,8 @@ describe('the band above the prompt', () => {
         expect(await ui.find({ type: 'Text', text: '█' })).toBeUndefined()
         const line = await ui.find({ type: 'Text', text: /5 h/ })
         expect(line?.text).toBe(' ‖ ◑ 5 h 47% ‖ ◔ 7 j 34% ‖ chaud 41 min')
-        expect(line?.props?.wrap).toBe('truncate-end')
+        // Nothing cut: the row scrolls sideways when it does not fit.
+        expect((await ui.find({ key: 'band-row' }))?.props?.overflowX).toBe('scroll')
       }
       expect(await ui.find({ key: 'rewrite' })).toBeDefined()
       expect(await ui.find({ key: 'compact' })).toBeDefined() // always, by default
