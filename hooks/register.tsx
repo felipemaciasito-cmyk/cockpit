@@ -237,6 +237,8 @@ const limitAlerted = new Set<string>()
 let cacheTimer: { cancel: () => void } | undefined
 let pendingFill = false
 let sawStatusCommand = false
+/** Where the scene was last drawn, for the diagnosis. */
+let lastBackdrop: { scene: string; surface: string; isShader: boolean } | undefined
 
 /** Runs work in the background; a failure there (the session ended) is dropped. */
 const bg = (p: Promise<unknown>) => void p.catch(() => undefined)
@@ -608,7 +610,10 @@ export const register: Register = on => {
     if (svg === undefined) return next(e)
     lastScene = { key, svg }
     const { Svg, Shader } = $.ui.resolve(e)
-    if (e.props.scene === 'thermique') {
+    // Only the desktop app plays shaders (mobile shows the Svg alone, still): elsewhere, the animated Svg.
+    const isShader = e.props.scene === 'thermique' && e.surface === 'desktop'
+    lastBackdrop = { scene: e.props.scene, surface: e.surface, isShader }
+    if (isShader) {
       // Played on the GPU where the app can, over its still picture; the values ease, the shader runs on.
       const values = { ctx: data.ctx, speed: data.isWorking ? 1 : 0, flare: data.errAge !== undefined ? 1 : 0 }
       return (
@@ -1144,7 +1149,8 @@ function lookLine(cfg: Config, en: boolean): string {
   if (!cfg.look) return `${head} : ${en ? 'off (look false)' : 'désactivée (look false)'}`
   if (r.name !== th.look) return `${head} : ${th.look} · ${en ? 'not set yet' : 'pas encore appliquée'}`
   const drawn = r.isDrawn ? (en ? 'an app draws it' : 'une app la dessine') : `${en ? 'not drawn here' : 'non dessinée ici'}${r.reason ? ` (${r.reason})` : ''}`
-  return `${head} : ${th.look} · ${drawn}${r.refused ? ` · ${en ? 'refused part' : 'partie refusée'} : ${r.refused}` : ''}`
+  const where = lastBackdrop ? ` · ${en ? 'scene drawn for' : 'scène dessinée pour'} ${lastBackdrop.surface}${lastBackdrop.isShader ? ' (shader)' : ' (SVG)'}` : ''
+  return `${head} : ${th.look} · ${drawn}${where}${r.refused ? ` · ${en ? 'refused part' : 'partie refusée'} : ${r.refused}` : ''}`
 }
 
 async function doctor($: $): Promise<string> {

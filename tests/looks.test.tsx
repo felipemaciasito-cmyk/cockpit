@@ -34,9 +34,14 @@ describe('the living themes', () => {
     expect(sunY(90)).toBeGreaterThan(sunY(10)) // it sets as the context fills
     // The radar sweeps faster while Claude works.
     expect(sceneSvg('phosphore', { ...DATA, isWorking: true })).toMatch(/animation:sw 2\.5s/)
-    // The thermal still picture heats with the context, by tenths only (the shader eases between).
+    // The thermal scene heats with the context, by steps of 5 so that small changes keep it as it is.
     expect(sceneSvg('thermique', { ...DATA, ctx: 90 })).not.toBe(sceneSvg('thermique', { ...DATA, ctx: 10 }))
-    expect(sceneSvg('thermique', { ...DATA, ctx: 31 })).toBe(sceneSvg('thermique', { ...DATA, ctx: 29, tools: 99, errAge: undefined }))
+    expect(sceneSvg('thermique', { ...DATA, ctx: 31 })).toBe(sceneSvg('thermique', { ...DATA, ctx: 29, tools: 99 }))
+    // It drifts, faster while Claude works, and a fresh failure flares.
+    expect(sceneSvg('thermique', DATA)).toMatch(/animation:m0 17s/)
+    expect(sceneSvg('thermique', { ...DATA, isWorking: true })).toMatch(/animation:m0 8\.5s/)
+    expect(sceneSvg('thermique', DATA)).toMatch(/class="fl"/)
+    expect(sceneSvg('thermique', { ...DATA, errAge: undefined })).not.toMatch(/class="fl"/)
     // The board says whether Claude works.
     expect(sceneSvg('panneau', { ...DATA, isWorking: true })).toMatch(/class="bk"/)
   })

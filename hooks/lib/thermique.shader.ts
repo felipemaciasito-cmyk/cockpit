@@ -2,7 +2,7 @@
 // into the thermal ramp, as the preview showed it. `ctx` heats it, `speed`
 // (Claude at work) quickens the drift, `flare` lights a hot spot after a failure.
 
-import { buffer, clamp, cos, dt, exp, floor, fract, mix, mod, picture, shader, sin, size, smoothstep, step, table, values, vec2, vec3, vec4 } from 'claude-code/shader'
+import { abs, buffer, clamp, cos, dt, exp, floor, fract, mix, mod, picture, shader, sin, size, smoothstep, step, table, values, vec2, vec3, vec4 } from 'claude-code/shader'
 import type { Buffer } from 'claude-code/shader'
 
 const v = values({ ctx: [0, 100], speed: [0, 1], flare: [0, 1] })
@@ -40,8 +40,8 @@ function blob(q: vec2, cx: number, cy: number, r: number): number {
   return exp(-(d.x * d.x + d.y * d.y) / (r * r))
 }
 
-// One texel for each 5-point pixel of the picture: the field and its dithering, worked out once a cell.
-const CELL = 5
+// One texel for each 3-point pixel of the picture: the field and its dithering, worked out once a cell.
+const CELL = 3
 const heatmap: Buffer = buffer({ scale: 1 / CELL, filter: 'nearest' }, p => {
   const aspect = size.x / size.y
   const uv = vec2((p.cell + 0.5) / heatmap.size)
@@ -55,12 +55,15 @@ const heatmap: Buffer = buffer({ scale: 1 / CELL, filter: 'nearest' }, p => {
   heat += blob(q, aspect * (0.14 + 0.05 * sin(t * 0.16)), 0.22 + 0.07 * cos(t * 0.2), 0.15)
   heat += blob(q, aspect * (0.2 + 0.06 * cos(t * 0.12)), 0.78 + 0.05 * sin(t * 0.18), 0.12)
   const temp = 0.3 + (v.ctx / 100) * 0.7
-  let field = heat * 0.8 * temp + noise(vec2(q * 4 + vec2(t * 0.05, 0))) * 0.15
+  // Quieter behind the words, in the middle.
+  const edge = mix(0.45, 1, smoothstep(0.12, 0.38, abs(uv.x - 0.5)))
+  let field = heat * 0.8 * temp * edge + noise(vec2(q * 4 + vec2(t * 0.05, 0))) * 0.15
   field += blob(q, aspect * 0.9, 0.85, 0.08) * v.flare * 1.2
   const level = clamp(field, 0, 1) * 5
   const lo = floor(level)
   const th = (BAYER.at(mod(p.cell.x, 4) + mod(p.cell.y, 4) * 4) + 0.5) / 16
-  return vec4(vec3(RAMP.at(lo + step(th, level - lo))), 1)
+  // Subtle: the ramp's colors pulled toward the night.
+  return vec4(mix(vec3(RAMP.at(0)), vec3(RAMP.at(lo + step(th, level - lo))), 0.7), 1)
 })
 
 export default shader({
@@ -72,7 +75,7 @@ export default shader({
       // A faint sensor grid, as on the camera's screen.
       const gx = smoothstep(0.82, 1, fract(p.point.x / CELL))
       const gy = smoothstep(0.82, 1, fract(p.point.y / CELL))
-      return vec4(heatmap.sample(p.uv).rgb * (1 - 0.15 * gx - 0.15 * gy), 1)
+      return vec4(heatmap.sample(p.uv).rgb * (1 - 0.08 * gx - 0.08 * gy), 1)
     }),
   ],
 })

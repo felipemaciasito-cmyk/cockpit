@@ -224,65 +224,54 @@ function crepuscule(d: SceneData): string {
 
 const RAMP = ['#07060d', '#2a0f5a', '#7a1fa0', '#e0344f', '#fd9b3f', '#fff2a8']
 
-/** Heat at a point (x across 0..aspect, y down 0..1) at time t: the shader's sum, in JS. */
-export function heatField(x: number, y: number, t: number, ctx: number, aspect: number): number {
-  const fr = (v: number) => v - Math.floor(v)
-  const hash = (cx: number, cy: number) => fr(Math.sin(cx * 127.1 + cy * 311.7) * 43758.5453)
-  const noise = (qx: number, qy: number) => {
-    const ix = Math.floor(qx)
-    const iy = Math.floor(qy)
-    const fx = qx - ix
-    const fy = qy - iy
-    const ux = fx * fx * (3 - 2 * fx)
-    const uy = fy * fy * (3 - 2 * fy)
-    const a = hash(ix, iy)
-    const b = hash(ix + 1, iy)
-    const c = hash(ix, iy + 1)
-    const d = hash(ix + 1, iy + 1)
-    return (a + (b - a) * ux) * (1 - uy) + (c + (d - c) * ux) * uy
-  }
-  const blob = (cx: number, cy: number, r: number) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r))
-  let heat = 0
-  heat += blob(aspect * (0.78 + 0.08 * Math.sin(t * 0.21)), 0.42 + 0.1 * Math.cos(t * 0.17), 0.24)
-  heat += blob(aspect * (0.9 + 0.04 * Math.cos(t * 0.13)), 0.2 + 0.06 * Math.sin(t * 0.23), 0.14)
-  heat += blob(aspect * (0.62 + 0.06 * Math.cos(t * 0.19)), 0.24 + 0.08 * Math.sin(t * 0.11), 0.13)
-  heat += blob(aspect * (0.86 + 0.05 * Math.sin(t * 0.27)), 0.72 + 0.08 * Math.cos(t * 0.15), 0.17)
-  heat += blob(aspect * (0.14 + 0.05 * Math.sin(t * 0.16)), 0.22 + 0.07 * Math.cos(t * 0.2), 0.15)
-  heat += blob(aspect * (0.2 + 0.06 * Math.cos(t * 0.12)), 0.78 + 0.05 * Math.sin(t * 0.18), 0.12)
-  const temp = 0.3 + (clamp(ctx) / 100) * 0.7
-  return heat * 0.8 * temp + noise(x * 4 + t * 0.05, y * 4) * 0.15
+/** A color between two of the ramp's, `v` from 0 (the darkest) to 1 (the hottest). */
+function heatColor(v: number): string {
+  const x = clamp(v, 0, 1) * (RAMP.length - 1)
+  const i = Math.min(RAMP.length - 2, Math.floor(x))
+  const f = x - i
+  const a = RAMP[i] ?? '#000000'
+  const b = RAMP[i + 1] ?? '#000000'
+  const ch = (k: number) => Math.round(parseInt(a.slice(k, k + 2), 16) * (1 - f) + parseInt(b.slice(k, k + 2), 16) * f)
+  return `#${[1, 3, 5].map(k => ch(k).toString(16).padStart(2, '0')).join('')}`
 }
 
 /**
- * Thermique's still picture: the shader's field at one moment, dithered into the ramp,
- * one path a color. The shader plays over it where an app can; it shows alone elsewhere.
- * It changes by tenths of the context only, so the shader runs on between them.
+ * Soft heat that drifts and breathes at the edges, under a fine dither and a slow
+ * sensor sweep: the context warms it, Claude at work quickens it, a failure flares.
+ * Only transforms and opacity move, so an app can play it lightly.
  */
 function thermique(d: SceneData): string {
-  const cols = 96
-  const rows = 60
-  const aspect = cols / rows
-  const ctx = Math.round(clamp(d.ctx) / 10) * 10
-  const paths: string[] = RAMP.map(() => '')
-  for (let r = 0; r < rows; r++) {
-    let runStart = 0
-    let runColor = -1
-    for (let c = 0; c <= cols; c++) {
-      let idx = -1
-      if (c < cols) {
-        const level = clamp(heatField(((c + 0.5) / cols) * aspect, (r + 0.5) / rows, 7, ctx, aspect), 0, 1) * 5
-        const lo = Math.floor(level)
-        idx = Math.min(5, lo + (level - lo > ((B4[r % 4]?.[c % 4] ?? 0) + 0.5) / 16 ? 1 : 0))
-      }
-      if (idx !== runColor) {
-        if (runColor > 0) paths[runColor] += `M${runStart} ${r}h${c - runStart}v1h-${c - runStart}z`
-        runStart = c
-        runColor = idx
-      }
-    }
+  const T = 0.42 + ((Math.round(clamp(d.ctx) / 5) * 5) / 100) * 0.58
+  const pace = d.isWorking ? 0.5 : 1
+  // x, y, radius, strength, seconds, drift x, drift y: at the edges, where the words are not.
+  const blobs: [number, number, number, number, number, number, number][] = [
+    [304, 52, 74, 1, 17, -34, 22],
+    [292, 166, 62, 0.85, 21, -26, -28],
+    [236, 4, 46, 0.7, 15, 28, 16],
+    [14, 62, 58, 0.75, 19, 30, 22],
+    [30, 178, 52, 0.65, 23, 24, -24],
+    [160, -8, 40, 0.55, 18, -30, 14],
+    [168, 210, 44, 0.6, 20, 32, -12],
+  ]
+  let defs =
+    `<pattern id="dz" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M0 0h.5v.5h-.5zM.5 .5h.5v.5h-.5z" fill="#07060d"/></pattern>` +
+    `<linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2a8" stop-opacity="0"/><stop offset=".5" stop-color="#fff2a8" stop-opacity=".05"/><stop offset="1" stop-color="#fff2a8" stop-opacity="0"/></linearGradient>`
+  let style = '.b{transform-box:fill-box;transform-origin:center}'
+  let body = `<rect width="${W}" height="${H}" fill="#07060d"/>`
+  blobs.forEach(([x, y, r, k, s, dx, dy], i) => {
+    const h = T * k
+    defs += `<radialGradient id="h${i}"><stop offset="0" stop-color="${heatColor(h)}" stop-opacity=".95"/><stop offset=".4" stop-color="${heatColor(h - 0.3)}" stop-opacity=".6"/><stop offset=".75" stop-color="${heatColor(h - 0.6)}" stop-opacity=".22"/><stop offset="1" stop-color="${RAMP[1]}" stop-opacity="0"/></radialGradient>`
+    style += `.b${i}{animation:m${i} ${r1(s * pace)}s ease-in-out infinite alternate;animation-delay:-${r1(s * (i % 3) * 0.3)}s}@keyframes m${i}{from{transform:translate(0,0) scale(.92);opacity:.7}to{transform:translate(${dx}px,${dy}px) scale(1.1);opacity:1}}`
+    body += `<circle class="b b${i}" cx="${x}" cy="${y}" r="${Math.round(r * 1.15)}" fill="url(#h${i})" opacity=".7"/>`
+  })
+  if (d.errAge !== undefined && d.errAge < 3000) {
+    defs += `<radialGradient id="fl"><stop offset="0" stop-color="#fff2a8"/><stop offset=".45" stop-color="#e0344f" stop-opacity=".7"/><stop offset="1" stop-color="#e0344f" stop-opacity="0"/></radialGradient>`
+    body += `<circle class="fl" cx="296" cy="150" r="34" fill="url(#fl)"/>`
+    style += `.fl{animation:fl 3s ease-out forwards}@keyframes fl{to{opacity:0}}`
   }
-  const body = `<rect width="${cols}" height="${rows}" fill="${RAMP[0]}"/>` + paths.map((p, i) => (i > 0 && p ? `<path d="${p}" fill="${RAMP[i]}"/>` : '')).join('')
-  return svg(body, '', '', `0 0 ${cols} ${rows}`)
+  style += `.sw{animation:sw ${r1(11 * pace)}s linear infinite}@keyframes sw{from{transform:translateY(-40px)}to{transform:translateY(${H + 40}px)}}`
+  body += `<rect class="sw" y="0" width="${W}" height="40" fill="url(#sg)"/>` + `<rect width="${W}" height="${H}" fill="url(#dz)" opacity=".42"/>`
+  return svg(body, style, defs).replace(' shape-rendering="crispEdges"', '')
 }
 
 /** An amber LED board: the context large, the limits and the cache scrolling, “EN COURS” while Claude works. */
