@@ -49,14 +49,14 @@ La barre a trois états : **complète**, **réduite** (une ligne) ou **masquée*
 
 ## Compaction
 
-1. Le bouton **Compacter** (ou `/cockpit:compacter`) ouvre une revue. cockpit repère les éléments longs de la conversation (tes longs messages, les longues réponses de Claude, les fichiers écrits) et propose déjà une action pour chacun : **garder mot pour mot**, **écrire dans le dépôt** ou **laisser résumer**. Un modèle (sonnet par défaut) affine cette proposition en arrière-plan. La touche Entrée sur « Compacter » suffit.
+1. Le bouton **Compacter** (ou `/cockpit:compacter`) ouvre une revue. cockpit repère les éléments longs de la conversation (tes longs messages, les longues réponses de Claude, les fichiers écrits) et les présente groupés par type (› tes messages, ✦ réponses de Claude, ▤ fichiers). Pour chacun, une action est déjà proposée : **garder** (mot pour mot), **dépôt** (écrit dans un fichier du dépôt) ou **résumer**. Un modèle (sonnet par défaut) affine cette proposition en arrière-plan. La touche Entrée sur « Compacter » suffit.
 2. Les éléments gardés deviennent des **épingles** : elles sont réinjectées mot pour mot après **chaque** compaction, manuelle ou automatique, dans la limite de 24 000 caractères (`compact.pinMaxChars`). Gère-les avec `/cockpit:epingles`.
 3. Les éléments « dépôt » sont écrits dans `docs/cockpit/` du dépôt de la session et commités seuls (`git commit --only`). cockpit propose ensuite un `git push`, qui ne part qu'avec ta confirmation.
 4. Après la compaction, Claude reçoit un rappel : épingles, notes écrites dans le dépôt, fichiers modifiés, dernières erreurs et tes dernières demandes.
 
 Une notification te propose de compacter vers 75 % (`compact.remindAt`), avant que la compaction automatique ne survienne au milieu d'une tâche.
 
-**Limite** : dans le résumé lui-même, « garder tel quel » n'est qu'une consigne donnée au modèle. C'est la réinjection des épingles qui garantit le mot pour mot.
+**Limite** : dans le résumé lui-même, « garder » n'est qu'une consigne donnée au modèle. C'est la réinjection des épingles qui garantit le mot pour mot.
 
 ## Prompts
 
