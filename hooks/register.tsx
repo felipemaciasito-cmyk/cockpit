@@ -79,6 +79,33 @@ function toolLabel(input: unknown): string {
   return ''
 }
 
+/** The models offered on a press of the model's name: their `/model` alias. */
+const MODELS = [
+  { label: 'Opus', alias: 'opus' },
+  { label: 'Sonnet', alias: 'sonnet' },
+  { label: 'Haiku', alias: 'haiku' },
+] as const
+
+/** Asks which model to use, then runs `/model <alias>`, as typing it would. */
+async function chooseModel($: $): Promise<void> {
+  const s = t((await read($, configAtom)).lang)
+  let choice: string
+  try {
+    choice = String(await $.ui.ask(s.modelAsk, { options: MODELS.map(m => m.label), header: 'cockpit' }))
+  } catch {
+    return
+  }
+  const picked = MODELS.find(m => m.label === choice)
+  if (!picked) return
+  try {
+    await $.command.run({ command: 'model', args: picked.alias })
+  } catch {
+    $.ui.toast(s.modelFailed(picked.alias))
+    return
+  }
+  await refreshThreshold($)
+}
+
 /** Opens the small window that lists the tool calls, or only the failed ones. */
 async function openToolsPane($: $, which: 'all' | 'errors'): Promise<void> {
   const s = t((await read($, configAtom)).lang)
@@ -461,7 +488,12 @@ export const register: Register = on => {
             <Box key={`piece-${x.name}`} flexShrink={0} alignItems="center">
               {i > 0 ? <Text color={d.sepColor}>{bandSep}</Text> : null}
               {open ? (
-                <Button key={`seg-${x.name}`} plain label={open === 'errors' ? s.errorsTitle : s.toolsTitle} onPress={() => void openToolsPane($, open)}>
+                <Button
+                  key={`seg-${x.name}`}
+                  plain
+                  label={open === 'model' ? s.modelChange : open === 'errors' ? s.errorsTitle : s.toolsTitle}
+                  onPress={() => void (open === 'model' ? chooseModel($) : openToolsPane($, open))}
+                >
                   {body}
                 </Button>
               ) : (
@@ -630,7 +662,7 @@ export const register: Register = on => {
 }
 
 type Part = [text: string, color: string, bold?: boolean]
-type Detail = { name: string; prio: number; parts: Part[]; opens?: 'all' | 'errors' }
+type Detail = { name: string; prio: number; parts: Part[]; opens?: 'all' | 'errors' | 'model' }
 
 /** The bottom line's segments with something to say, in the configured order. */
 async function details($: $, cfg: Config): Promise<{ shown: Detail[]; sep: string; sepColor: string }> {
@@ -643,13 +675,13 @@ async function details($: $, cfg: Config): Promise<{ shown: Detail[]; sep: strin
   const at = (await read($, nowAtom)) || (await $.clock.now())
 
   const built: Detail[] = []
-  const add = (name: string, prio: number, parts: (Part | null | false | '')[], opens?: 'all' | 'errors') => {
+  const add = (name: string, prio: number, parts: (Part | null | false | '')[], opens?: 'all' | 'errors' | 'model') => {
     const kept = parts.filter((p): p is Part => !!p && p[0] !== '')
     if (kept.length) built.push({ name, prio, parts: kept, ...(opens ? { opens } : {}) })
   }
 
   const modelName = await read($, modelAtom)
-  if (modelName) add('model', 9, [[`${gl.model} ${prettyModel(modelName)}`, th.colors.model, true]])
+  if (modelName) add('model', 9, [[`${gl.model} ${prettyModel(modelName)}`, th.colors.model, true]], 'model')
   if (isNum(g.usd)) {
     const history = await read($, costsAtom)
     const buckets = costBuckets(history, at)

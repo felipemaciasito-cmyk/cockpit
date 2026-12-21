@@ -207,6 +207,26 @@ describe('alerts', () => {
   })
 })
 
+describe('the model', () => {
+  test('pressing the model name asks which one, then switches with /model', async ($, on) => {
+    const { clock } = world(on)
+    const { asked } = people(on, () => 'Sonnet')
+    const ran: string[] = []
+    on('command.run', { command: 'model' }, (_, e) => {
+      ran.push(`/${e.command} ${e.args}`)
+      return { text: '' } as never
+    })
+    await $.session.start({ ...start, surface: 'desktop' } as never)
+    const ui = await $.ui.mount({ ...BAND({ bodyColumns: 200 }), surface: 'desktop' } as never)
+    await ui.press({ key: 'details' })
+    await ui.press({ key: 'seg-model' })
+    await clock.settle()
+    expect(asked).toEqual(['Quel modèle utiliser ?'])
+    expect(ran).toEqual(['/model sonnet'])
+    await ui.unmount()
+  })
+})
+
 describe('the handoff', () => {
   test('the Transférer button sends the handoff prompt (the /cockpit:transfert command holds the same words), which keeps one TRANSFERT.md', async ($, on) => {
     world(on)

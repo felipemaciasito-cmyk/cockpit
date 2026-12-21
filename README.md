@@ -131,7 +131,7 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 | `alerts.taskToast` | `true` | Fin de tâche : notification. |
 | `alerts.taskBeep` | `false` | Fin de tâche : bip. |
 | `bottom.mode` | `"replace"` | `off` retire la flèche ▾ et les détails. Toute autre valeur les garde. |
-| `bottom.segments` | `["model", "tools", "cost", "errors", "duration", "git", "pr", "cwd"]` | Segments de la ligne de détails (flèche ▾), dans l'ordre. Un clic sur les outils ou les erreurs ouvre leur liste. |
+| `bottom.segments` | `["model", "tools", "cost", "errors", "duration", "git", "pr", "cwd"]` | Segments de la ligne de détails (flèche ▾), dans l'ordre. Un clic sur le modèle permet d'en changer (Opus, Sonnet, Haiku) ; un clic sur les outils ou les erreurs ouvre leur liste. |
 
 ### Thèmes à toi
 
