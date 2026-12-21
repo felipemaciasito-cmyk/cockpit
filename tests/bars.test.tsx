@@ -40,6 +40,8 @@ describe('the band above the prompt', () => {
     expect(await busy.find({ key: 'compact' })).toBeUndefined()
     expect(await busy.find({ key: 'rewrite' })).toBeUndefined()
     expect((await busy.find({ type: 'Text', text: /^ctx/ }))?.text).toBe('ctx 72%')
+    // The arrow stays while Claude works, so the details can be read at any time.
+    expect(await busy.find({ key: 'details' })).toBeDefined()
     await busy.unmount()
   })
 

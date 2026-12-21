@@ -218,7 +218,7 @@ describe('the handoff', () => {
     await $.session.start(start as never)
     for (const surface of ['terminal', 'desktop'] as const) {
       const ui = await $.ui.mount({ ...BAND({ bodyColumns: 200 }), surface } as never)
-      expect((await ui.find({ key: 'transfer' }))?.props?.label).toBe('Transférer')
+      expect((await ui.find({ key: 'transfer' }))?.props?.label).toBe('transfert')
       await ui.press({ key: 'transfer' })
       await ui.unmount()
     }

@@ -11,12 +11,13 @@ Dernière mise à jour : 20 décembre 2026.
 - **Barre du haut, sur une seule ligne :**
   - flèche ▾ (détails), puis « Contexte », la jauge et le % (le % est rapporté au seuil de compaction automatique) ;
   - ensuite les limites ● 5 h et ● 7 j (avec ⟳ le temps avant remise à zéro dès l'orange), puis le cache ;
-  - boutons à droite : Compacter (toujours, depuis la 0.1.11 ; réglable avec `compact.buttonAt`), Transférer (toujours), Réécrire (toujours) et Brouillon (si un brouillon existe).
+  - boutons à droite, nommés court depuis la 0.1.13 pour laisser la place aux infos : **compact** (toujours, depuis la 0.1.11 ; réglable avec `compact.buttonAt`), **transfert** (toujours), **prompt** (réécriture, toujours) et Brouillon (si un brouillon existe).
+  - pendant que Claude travaille, la barre se réduit mais garde la flèche ▾ (depuis la 0.1.13) : les détails restent consultables.
   - Dans les apps, la jauge est une barre dessinée. Si la place manque, le texte des limites et du cache est coupé avec « … ».
 - **Flèche ▾ :** affiche au-dessus des jauges la ligne de détails (modèle, coût estimé, durée, git, PR, outils et erreurs, dossier). C'est une petite flèche sans contour, en petit texte, qui devient ▴ une fois ouverte. Elle existe dans le terminal et dans les apps. cockpit ne dessine plus rien sous la saisie.
 - **Compaction :** revue avant compaction, groupée par type (› tes messages, ✦ réponses de Claude, ▤ fichiers), avec un choix court par ligne (garder, dépôt, résumer), épingles réinjectées après chaque compaction, rappel de continuité.
-- **Réécrire et `/cockpit:prompt` :** réécriture du brouillon. Le brouillon d'origine est noté dans la conversation sans être lu par Claude.
-- **Transférer et `/cockpit:transfert` :** la consigne de transfert est dans `hooks/lib/i18n.ts` (`transferPrompt`) et recopiée dans `commands/transfert.md`.
+- **prompt (bouton) et `/cockpit:prompt` :** réécriture du brouillon. Le brouillon d'origine est noté dans la conversation sans être lu par Claude.
+- **transfert (bouton) et `/cockpit:transfert` :** la consigne de transfert est dans `hooks/lib/i18n.ts` (`transferPrompt`) et recopiée dans `commands/transfert.md`.
 - **Alertes :** rappel avant la compaction automatique (75 %), budget (5 $ par défaut), limite proche (85 %), cache qui expire, fin de tâche.
 - **Installation :** cockpit est enregistré dans le compte claude.ai de l'utilisateur (Plug-ins, « Mes téléversements ») et se charge tout seul à chaque session. Le script de démarrage de l'environnement « Par défaut » a été supprimé, et la commande `/cockpit-install` avec lui.
 - **Où la barre s'affiche :** claude.ai dans un navigateur (Safari), l'app sur ordinateur et le terminal. **Pas dans l'app iPad** : le mod y tourne (`/cockpit:doctor` répond), mais l'app ne connecte aucune surface d'affichage (« surfaces : — »), donc elle ne demande jamais la barre. Ce n'est pas réglable depuis cockpit. Dans une conversation Claude classique (hors Code), seul le texte des commandes existe.

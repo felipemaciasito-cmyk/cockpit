@@ -376,33 +376,6 @@ export const register: Register = on => {
       <Button key="compact" variant={ctxLevel === 'crit' ? 'primary' : undefined} label={compacting ? s.compacting : s.compact} onPress={() => void openReview($)} />
     ) : null
 
-    if (reduced) {
-      const sep = <Text color={th.colors.sep}> · </Text>
-      return (
-        <Box justifyContent="space-between" flexWrap="wrap">
-          <Box>
-            <Text color={levelColor(th, ctxLevel)} bold={strong(ctxLevel)}>
-              {s.contextShort} {fmtPct(ctx)}
-            </Text>
-            {sep}
-            <Text color={levelColor(th, level(g.fiveHour, cfg.thresholds.limits))}>
-              {s.five} {fmtPct(g.fiveHour)}
-            </Text>
-            {sep}
-            <Text color={levelColor(th, level(g.sevenDay, cfg.thresholds.limits))}>
-              {s.seven} {fmtPct(g.sevenDay)}
-            </Text>
-            {sep}
-            <Text color={cacheColor}>{cacheText}</Text>
-          </Box>
-          {compactButton}
-        </Box>
-      )
-    }
-
-    const b = bar(ctx, 10, ascii)
-    const rewriting = await read($, isRewritingAtom)
-    const draft = await read($, lastDraftAtom)
     // The details sit behind an arrow at the band's start, shown above the gauges.
     const d = cfg.bottom.mode !== 'off' ? await details($, cfg) : null
     const hasDetails = !!d && d.shown.length > 0
@@ -421,6 +394,51 @@ export const register: Register = on => {
         </Text>
       </Box>
     ) : null
+    const arrow = hasDetails ? (
+      // Just an arrow, no chrome: the label stays the control's accessible name.
+      <Button key="details" plain label={detailsOpen ? s.hideDetails : s.details} onPress={() => void update($, detailsOpenAtom, open => !open)}>
+        <Box>
+          <Text size="caption" color={th.colors.muted}>
+            {detailsOpen ? (ascii ? '^' : '▴') : ascii ? 'v' : '▾'}
+          </Text>
+        </Box>
+      </Button>
+    ) : null
+    if (reduced) {
+      const sep = <Text color={th.colors.sep}> · </Text>
+      const small = (
+        <Box justifyContent="space-between" flexWrap="wrap">
+          <Box columnGap={1} alignItems="center">
+            {arrow}
+            <Text color={levelColor(th, ctxLevel)} bold={strong(ctxLevel)}>
+              {s.contextShort} {fmtPct(ctx)}
+            </Text>
+            {sep}
+            <Text color={levelColor(th, level(g.fiveHour, cfg.thresholds.limits))}>
+              {s.five} {fmtPct(g.fiveHour)}
+            </Text>
+            {sep}
+            <Text color={levelColor(th, level(g.sevenDay, cfg.thresholds.limits))}>
+              {s.seven} {fmtPct(g.sevenDay)}
+            </Text>
+            {sep}
+            <Text color={cacheColor}>{cacheText}</Text>
+          </Box>
+          {compactButton}
+        </Box>
+      )
+      if (!detailsLine) return small
+      return (
+        <Box flexDirection="column">
+          {detailsLine}
+          {small}
+        </Box>
+      )
+    }
+
+    const b = bar(ctx, 10, ascii)
+    const rewriting = await read($, isRewritingAtom)
+    const draft = await read($, lastDraftAtom)
     const pct = (
       <Text color={levelColor(th, ctxLevel)} bold={ctxLevel === 'crit' || strong(ctxLevel)}>
         {fmtPct(ctx)}
@@ -447,16 +465,6 @@ export const register: Register = on => {
         {cold}
       </Text>
     )
-    const arrow = hasDetails ? (
-      // Just an arrow, no chrome: the label stays the control's accessible name.
-      <Button key="details" plain label={detailsOpen ? s.hideDetails : s.details} onPress={() => void update($, detailsOpenAtom, open => !open)}>
-        <Box>
-          <Text size="caption" color={th.colors.muted}>
-            {detailsOpen ? (ascii ? '^' : '▴') : ascii ? 'v' : '▾'}
-          </Text>
-        </Box>
-      </Button>
-    ) : null
     const buttons = (
       <Box gap="sm" flexShrink={0}>
         {compactButton}

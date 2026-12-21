@@ -2,14 +2,14 @@
 
 Mod d'interface pour Claude Code qui remplace master-bar. Il ajoute :
 
-- **une barre au-dessus de la saisie** : jauge du contexte, anneaux des limites 5 h et 7 j, état du cache, boutons **Compacter** et **Réécrire** ;
+- **une barre au-dessus de la saisie** : jauge du contexte, anneaux des limites 5 h et 7 j, état du cache, boutons **compact**, **transfert** et **prompt** ;
 - **une ligne de détails** : modèle, coût estimé, durée, git, PR, outils et erreurs, dossier. Elle est derrière la petite flèche ▾ au début de la barre, et s'affiche au-dessus des jauges ;
 - **une revue avant compaction** : tu choisis ce qui doit survivre, mot pour mot, à la compaction ;
 - **des alertes** : rappel avant la compaction automatique, budget, limite proche, cache qui expire, fin de tâche.
 
 ```
 ✦ Opus 5.5 │ ~$3.47 ▁▂▃▅ │ ◷ 1h23 │ ⎇ feat/auth ↑2 ✚1 ?1 │ ⚒ 42 outils · 3 erreurs │ ▸ …/code/app
-▴ Contexte █████▌░░░░ 55%  ◑ 5 h 47%  ◔ 7 j 34%  cache chaud 41 min   [Compacter] [Réécrire]
+▴ Contexte █████▌░░░░ 55%  ◑ 5 h 47%  ◔ 7 j 34%  cache chaud 41 min   [compact] [transfert] [prompt]
 ───────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ ta saisie
 ```
@@ -42,14 +42,14 @@ Pour vérifier l'installation, lance `/cockpit:doctor`.
 | 5 h, 7 j | Limites d'usage. Orange à 50 %, rouge à 85 %. Le compte à rebours avant la remise à zéro apparaît dès l'orange. |
 | Cache | « cache chaud 41 min » en vert, en orange dans les 5 dernières minutes, puis « cache froid · 146k à relire ». |
 | Compacter | Apparaît à partir de 70 % de contexte, caché pendant que Claude travaille. |
-| Réécrire | Réécrit ton brouillon dans la zone de saisie (modèle opus par défaut) pour que tu le relises avant d'envoyer. |
+| prompt | Réécrit ton brouillon dans la zone de saisie (modèle opus par défaut) pour que tu le relises avant d'envoyer. |
 | Brouillon | Apparaît après une réécriture et réaffiche ton texte d'origine. |
 
 La barre a trois états : **complète**, **réduite** (une ligne) ou **masquée**. On passe de l'un à l'autre avec `/cockpit:toggle`. Elle se réduit seule pendant que Claude travaille (`top.autoReduce`).
 
 ## Compaction
 
-1. Le bouton **Compacter** (ou `/cockpit:compacter`) ouvre une revue. cockpit repère les éléments longs de la conversation (tes longs messages, les longues réponses de Claude, les fichiers écrits) et les présente groupés par type (› tes messages, ✦ réponses de Claude, ▤ fichiers). Pour chacun, une action est déjà proposée : **garder** (mot pour mot), **dépôt** (écrit dans un fichier du dépôt) ou **résumer**. Un modèle (sonnet par défaut) affine cette proposition en arrière-plan. La touche Entrée sur « Compacter » suffit.
+1. Le bouton **compact** (ou `/cockpit:compacter`) ouvre une revue. cockpit repère les éléments longs de la conversation (tes longs messages, les longues réponses de Claude, les fichiers écrits) et les présente groupés par type (› tes messages, ✦ réponses de Claude, ▤ fichiers). Pour chacun, une action est déjà proposée : **garder** (mot pour mot), **dépôt** (écrit dans un fichier du dépôt) ou **résumer**. Un modèle (sonnet par défaut) affine cette proposition en arrière-plan. La touche Entrée sur « Compacter » suffit.
 2. Les éléments gardés deviennent des **épingles** : elles sont réinjectées mot pour mot après **chaque** compaction, manuelle ou automatique, dans la limite de 24 000 caractères (`compact.pinMaxChars`). Gère-les avec `/cockpit:epingles`.
 3. Les éléments « dépôt » sont écrits dans `docs/cockpit/` du dépôt de la session et commités seuls (`git commit --only`). cockpit propose ensuite un `git push`, qui ne part qu'avec ta confirmation.
 4. Après la compaction, Claude reçoit un rappel : épingles, notes écrites dans le dépôt, fichiers modifiés, dernières erreurs et tes dernières demandes.
@@ -60,13 +60,13 @@ Une notification te propose de compacter vers 75 % (`compact.remindAt`), avant q
 
 ## Prompts
 
-- **Réécrire** (bouton) : la réécriture ne voit que ton brouillon. Ton texte d'origine s'affiche dans la conversation comme une note que **Claude ne lit pas** (réglage `prompt.preview`).
+- **prompt** (bouton) : la réécriture ne voit que ton brouillon. Ton texte d'origine s'affiche dans la conversation comme une note que **Claude ne lit pas** (réglage `prompt.preview`).
 - **`/cockpit:prompt <brouillon>`** : Claude réécrit ton brouillon avec tout le contexte de la conversation, puis cockpit met le résultat dans la zone de saisie.
 - **Garde-fou du cache froid** : si ton message va relire plus de 100 000 tokens sans cache, cockpit demande d'abord : « Envoyer quand même », « Compacter d'abord » ou « Annuler » (ton message reste alors dans la saisie).
 
 ## Transfert de conversation
 
-Le bouton **Transférer** (toujours dans la barre) et la commande `/cockpit:transfert` demandent à Claude de préparer un transfert vers une nouvelle conversation :
+Le bouton **transfert** (toujours dans la barre) et la commande `/cockpit:transfert` demandent à Claude de préparer un transfert vers une nouvelle conversation :
 
 1. Claude rassemble l'objectif, l'état actuel, les décisions et leurs raisons, les fichiers, ce qui reste à faire et les pièges déjà rencontrés.
 2. S'il y a un dépôt, il réécrit **un seul document, `TRANSFERT.md`** à la racine. Ce document décrit l'état actuel, et sa section « Historique des transferts » reçoit une ligne par transfert. Claude fait un commit, puis te demande avant de pousser.
@@ -112,14 +112,14 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 | `top.autoReduce` | `true` | Réduit la barre pendant que Claude travaille. |
 | `thresholds.context` | `{ warn: 50, crit: 80 }` | Seuils de couleur du contexte, en %. |
 | `thresholds.limits` | `{ warn: 50, crit: 85 }` | Seuils de couleur des limites 5 h et 7 j. |
-| `compact.buttonAt` | `0` | % de contexte à partir duquel le bouton Compacter apparaît (`0` : toujours). |
+| `compact.buttonAt` | `0` | % de contexte à partir duquel le bouton compact apparaît (`0` : toujours). |
 | `compact.remindAt` | `75` | % de contexte du rappel de compaction. |
 | `compact.review` | `"model"` | `model` (proposition affinée par un modèle), `local` (sans modèle) ou `off` (compacte tout de suite). |
 | `compact.model` | `"sonnet"` | Modèle qui affine la revue. |
 | `compact.pinMaxChars` | `24000` | Taille maximale des épingles réinjectées. |
 | `compact.continuity` | `true` | Rappel des fichiers, erreurs et demandes après compaction. |
 | `compact.repoDir` | `"docs/cockpit"` | Dossier des notes dans le dépôt. |
-| `prompt.model` | `"opus"` | Modèle du bouton Réécrire. |
+| `prompt.model` | `"opus"` | Modèle du bouton prompt. |
 | `prompt.preview` | `true` | Affiche ton texte d'origine dans la conversation (non lu par Claude). |
 | `guard.coldCacheTokens` | `100000` | Seuil du garde-fou du cache froid (`0` pour le couper). |
 | `alerts.budgetUsd` | `5` | Notification à chaque tranche de N $ de coût estimé (`0` pour couper). |
