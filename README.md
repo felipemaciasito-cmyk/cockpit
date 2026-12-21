@@ -9,7 +9,7 @@ Mod d'interface pour Claude Code qui remplace master-bar. Il ajoute :
 
 ```
 ✦ Opus 5.5 │ ~$3.47 ▁▂▃▅ │ ◷ 1h23 │ ⎇ feat/auth ↑2 ✚1 ?1 │ ⚒ 42 outils · 3 erreurs │ ▸ …/code/app
-▴ Contexte █████▌░░░░ 55%  ◑ 5 h 47%  ◔ 7 j 34%  cache chaud 41 min   [compact] [transfert] [prompt]
+▴ Contexte █████▌░░░░ 55%  ◑ 5 h 47%  ◔ 7 j 34%  chaud 41 min   [compact] [transfert] [prompt]
 ───────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ ta saisie
 ```
@@ -40,7 +40,7 @@ Pour vérifier l'installation, lance `/cockpit:doctor`.
 | --- | --- |
 | Contexte | Remplissage par rapport au **seuil de compaction automatique** (100 % = Claude Code va compacter). Orange à 50 %, rouge à 80 %. |
 | 5 h, 7 j | Limites d'usage. Orange à 50 %, rouge à 85 %. Le compte à rebours avant la remise à zéro apparaît dès l'orange. |
-| Cache | « cache chaud 41 min » en vert, en orange dans les 5 dernières minutes, puis « cache froid · 146k à relire ». |
+| Cache | « chaud 41 min » en vert, en orange dans les 5 dernières minutes, puis « froid · 146k à relire » en gris. |
 | Compacter | Apparaît à partir de 70 % de contexte, caché pendant que Claude travaille. |
 | prompt | Réécrit ton brouillon dans la zone de saisie (modèle opus par défaut) pour que tu le relises avant d'envoyer. |
 | Brouillon | Apparaît après une réécriture et réaffiche ton texte d'origine. |

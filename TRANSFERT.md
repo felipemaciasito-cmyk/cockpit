@@ -10,7 +10,7 @@ Dernière mise à jour : 20 décembre 2026.
 
 - **Barre du haut, sur une seule ligne :**
   - flèche ▾ (détails), puis « Contexte », la jauge et le % (le % est rapporté au seuil de compaction automatique) ;
-  - ensuite les limites ● 5 h et ● 7 j (avec ⟳ le temps avant remise à zéro dès l'orange), puis le cache ;
+  - ensuite les limites ● 5 h et ● 7 j (avec ⟳ le temps avant remise à zéro dès l'orange), puis le cache (« chaud 41 min » ou « froid », sans le mot « cache » depuis la 0.1.14) ;
   - boutons à droite, nommés court depuis la 0.1.13 pour laisser la place aux infos : **compact** (toujours, depuis la 0.1.11 ; réglable avec `compact.buttonAt`), **transfert** (toujours), **prompt** (réécriture, toujours) et Brouillon (si un brouillon existe).
   - pendant que Claude travaille, la barre se réduit mais garde la flèche ▾ (depuis la 0.1.13) : les détails restent consultables.
   - Dans les apps, la jauge est une barre dessinée. Si la place manque, le texte des limites et du cache est coupé avec « … ».
