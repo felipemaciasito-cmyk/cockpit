@@ -208,9 +208,8 @@ describe('alerts', () => {
 })
 
 describe('the model', () => {
-  test('pressing the model name asks which one, then switches with /model', async ($, on) => {
+  test('pressing the model name lists the others above it; a choice closes the list and switches with /model', async ($, on) => {
     const { clock } = world(on)
-    const { asked } = people(on, () => 'Sonnet')
     const ran: string[] = []
     on('command.run', { command: 'model' }, (_, e) => {
       ran.push(`/${e.command} ${e.args}`)
@@ -219,10 +218,21 @@ describe('the model', () => {
     await $.session.start({ ...start, surface: 'desktop' } as never)
     const ui = await $.ui.mount({ ...BAND({ bodyColumns: 200 }), surface: 'desktop' } as never)
     await ui.press({ key: 'details' })
+    // Closed until the name is pressed.
+    expect(await ui.find({ key: 'model-sonnet' })).toBeUndefined()
     await ui.press({ key: 'seg-model' })
+    // The other models, not the current one, each looking like the name (bold, the glyph); only the color differs.
+    expect(await ui.find({ key: 'model-opus' })).toBeUndefined()
+    const sonnet = await ui.find({ type: 'Text', text: '✦ Sonnet 5.5' })
+    const haiku = await ui.find({ type: 'Text', text: '✦ Haiku 5.5' })
+    expect(sonnet?.props.bold).toBe(true)
+    expect(haiku?.props.bold).toBe(true)
+    expect((await ui.findAll({ type: 'Text', text: '✦ Opus 5.5' })).some(x => x.props.bold === true)).toBe(true)
+    expect(sonnet?.props.color).not.toBe(haiku?.props.color)
+    await ui.press({ key: 'model-sonnet' })
     await clock.settle()
-    expect(asked).toEqual(['Quel modèle utiliser ?'])
     expect(ran).toEqual(['/model sonnet'])
+    expect(await ui.find({ key: 'model-sonnet' })).toBeUndefined()
     await ui.unmount()
   })
 })

@@ -106,6 +106,7 @@ declare module 'claude-code' {
       icons: IconSet
       detailsOpen: boolean
       toolsPane: 'all' | 'errors'
+      modelMenu: boolean
     }
   }
 }

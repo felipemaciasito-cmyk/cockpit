@@ -32,6 +32,7 @@ import {
   toMsgs,
 } from './lib/actions'
 import { DEFAULTS, GLYPHS, levelColor, parseValue, setInFile } from './lib/config'
+import type { Role } from './lib/config'
 import { bar, clockTime, contextPercent, costBuckets, fmtDuration, fmtPct, fmtTokens, fmtUsd, isNum, level, minutesLeft, prettyModel, ring, shortPath, sparkline } from './lib/core'
 import { STATE_WORDS, t } from './lib/i18n'
 import { VERSION } from './lib/version'
@@ -41,6 +42,7 @@ const configAtom = atom({ plugin: 'cockpit', key: 'config' } as const, DEFAULTS 
 const detailsOpenAtom = atom({ plugin: 'cockpit', key: 'detailsOpen' } as const, false)
 const costsAtom = atom({ plugin: 'cockpit', key: 'costs' } as const, [] as CostSample[])
 const countersAtom = atom({ plugin: 'cockpit', key: 'counters' } as const, { tools: 0, errors: 0, recent: [] } as Counters)
+const modelMenuAtom = atom({ plugin: 'cockpit', key: 'modelMenu' } as const, false)
 const toolsPaneAtom = atom({ plugin: 'cockpit', key: 'toolsPane' } as const, 'all' as 'all' | 'errors')
 const cwdAtom = atom({ plugin: 'cockpit', key: 'cwd' } as const, '')
 const gaugesAtom = atom({ plugin: 'cockpit', key: 'gauges' } as const, {} as Gauges)
@@ -79,28 +81,27 @@ function toolLabel(input: unknown): string {
   return ''
 }
 
-/** The models offered on a press of the model's name: their `/model` alias. */
+/** The models offered under the model's name: `/model` alias and the id the bar names them by (to update with the models). */
 const MODELS = [
-  { label: 'Opus', alias: 'opus' },
-  { label: 'Sonnet', alias: 'sonnet' },
-  { label: 'Haiku', alias: 'haiku' },
+  { alias: 'opus', id: 'claude-opus-5-5' },
+  { alias: 'sonnet', id: 'claude-sonnet-5-5' },
+  { alias: 'haiku', id: 'claude-haiku-5-5' },
 ] as const
 
-/** Asks which model to use, then runs `/model <alias>`, as typing it would. */
-async function chooseModel($: $): Promise<void> {
+/** One color a family, in the theme's own roles: the model's name and its choices share them. */
+function familyColor(th: { colors: Record<Role, string> }, id: string): string {
+  const family = /(opus|sonnet|haiku)/i.exec(id)?.[1]?.toLowerCase()
+  return family === 'sonnet' ? th.colors.git : family === 'haiku' ? th.colors.ok : th.colors.model
+}
+
+/** Closes the choices, then runs `/model <alias>`, as typing it would. */
+async function pickModel($: $, alias: string): Promise<void> {
   const s = t((await read($, configAtom)).lang)
-  let choice: string
+  await update($, modelMenuAtom, () => false)
   try {
-    choice = String(await $.ui.ask(s.modelAsk, { options: MODELS.map(m => m.label), header: 'cockpit' }))
+    await $.command.run({ command: 'model', args: alias })
   } catch {
-    return
-  }
-  const picked = MODELS.find(m => m.label === choice)
-  if (!picked) return
-  try {
-    await $.command.run({ command: 'model', args: picked.alias })
-  } catch {
-    $.ui.toast(s.modelFailed(picked.alias))
+    $.ui.toast(s.modelFailed(alias))
     return
   }
   await refreshThreshold($)
@@ -492,7 +493,7 @@ export const register: Register = on => {
                   key={`seg-${x.name}`}
                   plain
                   label={open === 'model' ? s.modelChange : open === 'errors' ? s.errorsTitle : s.toolsTitle}
-                  onPress={() => void (open === 'model' ? chooseModel($) : openToolsPane($, open))}
+                  onPress={() => void (open === 'model' ? update($, modelMenuAtom, o => !o) : openToolsPane($, open))}
                 >
                   {body}
                 </Button>
@@ -506,7 +507,15 @@ export const register: Register = on => {
     ) : null
     const arrow = hasDetails ? (
       // Just an arrow, no chrome: the label stays the control's accessible name.
-      <Button key="details" plain label={detailsOpen ? s.hideDetails : s.details} onPress={() => void update($, detailsOpenAtom, open => !open)}>
+      <Button
+        key="details"
+        plain
+        label={detailsOpen ? s.hideDetails : s.details}
+        onPress={() => {
+          void update($, modelMenuAtom, () => false)
+          void update($, detailsOpenAtom, open => !open)
+        }}
+      >
         <Box>
           <Text size="caption" color={th.colors.muted}>
             {detailsOpen ? (ascii ? '^' : '▴') : ascii ? 'v' : '▾'}
@@ -514,6 +523,29 @@ export const register: Register = on => {
         </Box>
       </Button>
     ) : null
+    // The other models, one above the other over the model's name, looking like it: only the color varies.
+    const menuOpen = detailsOpen && (await read($, modelMenuAtom))
+    const current = /(opus|sonnet|haiku)/i.exec(await read($, modelAtom))?.[1]?.toLowerCase()
+    const glyph = GLYPHS[ascii ? 'ascii' : 'unicode'].model
+    const menu = menuOpen ? (
+      <Box flexDirection="column">
+        {MODELS.filter(m => m.alias !== current).map(m => (
+          <Button key={`model-${m.alias}`} plain label={s.modelPick(prettyModel(m.id))} onPress={() => void pickModel($, m.alias)}>
+            <Text bold color={familyColor(th, m.id)}>
+              {glyph} {prettyModel(m.id)}
+            </Text>
+          </Button>
+        ))}
+      </Box>
+    ) : null
+    const above = detailsLine && menu ? (
+      <Box flexDirection="column">
+        {menu}
+        {detailsLine}
+      </Box>
+    ) : (
+      detailsLine
+    )
     if (reduced) {
       const sep = <Text color={th.colors.sep}>{bandSep}</Text>
       const small = (
@@ -540,7 +572,7 @@ export const register: Register = on => {
       if (!detailsLine) return small
       return (
         <Box flexDirection="column">
-          {detailsLine}
+          {above}
           {small}
         </Box>
       )
@@ -647,7 +679,7 @@ export const register: Register = on => {
     if (!detailsLine) return row
     return (
       <Box flexDirection="column" rowGap={1}>
-        {detailsLine}
+        {above}
         {row}
       </Box>
     )
@@ -681,7 +713,7 @@ async function details($: $, cfg: Config): Promise<{ shown: Detail[]; sep: strin
   }
 
   const modelName = await read($, modelAtom)
-  if (modelName) add('model', 9, [[`${gl.model} ${prettyModel(modelName)}`, th.colors.model, true]], 'model')
+  if (modelName) add('model', 9, [[`${gl.model} ${prettyModel(modelName)}`, familyColor(th, modelName), true]], 'model')
   if (isNum(g.usd)) {
     const history = await read($, costsAtom)
     const buckets = costBuckets(history, at)
