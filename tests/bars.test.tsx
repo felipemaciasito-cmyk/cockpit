@@ -29,6 +29,18 @@ describe('the band above the prompt', () => {
     }
   })
 
+  test('a narrow app band keeps only the figures, the buttons whole', async ($, on) => {
+    world(on, { tokens: 88_000, threshold: 160_000, five: 47, seven: 34, warmFor: 41 * 60_000 })
+    await $.session.start({ ...start, surface: 'desktop' } as never)
+    const ui = await $.ui.mount({ ...BAND({ bodyColumns: 60 }), surface: 'desktop' } as never)
+    expect(await ui.find({ type: 'Text', text: /Contexte/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: '47%' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: '34%' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: '41 min' })).toBeDefined()
+    expect(await ui.find({ key: 'rewrite' })).toBeDefined()
+    await ui.unmount()
+  })
+
   test('Compacter hides while Claude works, the band shrinks then', async ($, on) => {
     world(on, { tokens: 115_000, threshold: 160_000 })
     await $.session.start(start as never)

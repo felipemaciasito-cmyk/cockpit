@@ -7,7 +7,7 @@ export const DEFAULTS: Config = {
   lang: 'fr',
   theme: 'auto',
   icons: 'auto',
-  top: { state: 'full', autoReduce: true },
+  top: { state: 'full', autoReduce: true, numbersBelow: 80 },
   thresholds: { context: { warn: 50, crit: 80 }, limits: { warn: 50, crit: 85 } },
   compact: {
     buttonAt: 0, // 0 : toujours visible

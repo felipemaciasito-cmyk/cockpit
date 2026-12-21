@@ -61,6 +61,8 @@ const topStateAtom = atom({ plugin: 'cockpit', key: 'topState' } as const, 'full
 type $ = EngineInterface
 
 const TOOLS_PANE = 'cockpit-tools'
+/** The band's last width in the apps, for the doctor (helps set top.numbersBelow). */
+let lastAppColumns: number | undefined
 const RECENT_RUNS = 50
 
 /** A short reminder of what a tool call worked on: its command, file, pattern or address. */
@@ -330,9 +332,9 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" gap="sm">
         <Text dimColor>
-          {which === 'errors' ? s.errors(c.errors) : s.tools(c.tools)} {runs.length < (which === 'errors' ? c.errors : c.tools) ? s.toolsMore(runs.length) : ''}
+          {which === 'errors' ? s.errors(c.errors) : s.tools(c.tools)} {runs.length > 0 && runs.length < (which === 'errors' ? c.errors : c.tools) ? s.toolsMore(runs.length) : ''}
         </Text>
-        {runs.length === 0 ? <Text>{s.toolsEmpty}</Text> : null}
+        {runs.length === 0 ? <Text>{(which === 'errors' ? c.errors : c.tools) > 0 ? s.toolsBefore : s.toolsEmpty}</Text> : null}
         {runs.map((r, i) => (
           <Text key={`run-${i}`} wrap="truncate-end">
             <Text color={r.isError ? th.colors.crit : th.colors.ok}>{r.isError ? (ascii ? 'x' : '✘') : ascii ? 'v' : '✔'} </Text>
@@ -454,15 +456,18 @@ export const register: Register = on => {
             </Text>
           )
           const open = x.opens
+          // A piece and the mark before it never shrink apart: what does not fit is cut at the end.
           return [
-            ...(i > 0 ? [<Text color={d.sepColor}>{bandSep}</Text>] : []),
-            open ? (
-              <Button key={`seg-${x.name}`} plain label={open === 'errors' ? s.errorsTitle : s.toolsTitle} onPress={() => void openToolsPane($, open)}>
-                {body}
-              </Button>
-            ) : (
-              body
-            ),
+            <Box key={`piece-${x.name}`} flexShrink={0} alignItems="center">
+              {i > 0 ? <Text color={d.sepColor}>{bandSep}</Text> : null}
+              {open ? (
+                <Button key={`seg-${x.name}`} plain label={open === 'errors' ? s.errorsTitle : s.toolsTitle} onPress={() => void openToolsPane($, open)}>
+                  {body}
+                </Button>
+              ) : (
+                body
+              )}
+            </Box>,
           ]
         })}
       </Box>
@@ -549,7 +554,30 @@ export const register: Register = on => {
     // The terminal reduces the band before it would wrap; the apps keep one line and cut
     // the end of the limits and cache text instead, the buttons staying whole at the right.
     const sepText = <Text color={th.colors.sep}>{bandSep}</Text>
-    const row = isTerminal ? (
+    if (!isTerminal) lastAppColumns = e.props.bodyColumns
+    // Narrow app band: only the figures, in their colors, so nothing is cut or covered.
+    const figures = !isTerminal && e.props.bodyColumns < cfg.top.numbersBelow
+    const figure = (pct: number | undefined) => (
+      <Text color={levelColor(th, level(pct, cfg.thresholds.limits))} bold={strong(level(pct, cfg.thresholds.limits))}>
+        {fmtPct(pct)}
+      </Text>
+    )
+    const row = figures ? (
+      <Box justifyContent="space-between" flexWrap="nowrap" columnGap={2} alignItems="center">
+        <Box flexWrap="nowrap" alignItems="center" flexShrink={0}>
+          {arrow}
+          {arrow ? <Text> </Text> : null}
+          {pct}
+          {sepText}
+          {figure(g.fiveHour)}
+          {sepText}
+          {figure(g.sevenDay)}
+          {sepText}
+          <Text color={cacheColor}>{left > 0 ? s.minutes(left) : s.cacheCold}</Text>
+        </Box>
+        {buttons}
+      </Box>
+    ) : isTerminal ? (
       <Box justifyContent="space-between" flexWrap="wrap" columnGap={2}>
         <Box flexWrap="wrap" alignItems="center">
           {arrow}
@@ -814,7 +842,7 @@ async function doctor($: $): Promise<string> {
     `${ok(problems.length === 0)} ${s.configPath(await configFile($))}`,
     ...problems.map(p => `   - ${p}`),
     `  theme ${cfg.theme} · lang ${cfg.lang} · icons ${await read($, iconsAtom)} · ${en ? 'bar' : 'barre'} ${s.stateNames[await read($, topStateAtom)]} · bottom ${cfg.bottom.mode}`,
-    `  surfaces : ${surfaces.join(', ') || '—'}`,
+    `  surfaces : ${surfaces.join(', ') || '—'}${lastAppColumns !== undefined ? ` · ${en ? 'app band' : 'barre (app)'} : ${lastAppColumns} col. (${en ? 'figures only under' : 'chiffres seuls sous'} ${cfg.top.numbersBelow})` : ''}`,
     `${ok(g.threshold !== undefined)} ${en ? 'auto-compaction threshold' : 'seuil de compaction auto'} : ${g.threshold ? fmtTokens(g.threshold) : en ? 'unknown (the gauge uses the whole window)' : 'inconnu (la jauge utilise la fenêtre entière)'} · ${en ? 'window' : 'fenêtre'} ${fmtTokens(g.window)}`,
     `  ${en ? 'model' : 'modèle'} : ${(await read($, modelAtom)) || '?'}`,
     `${ok(await runs(['git', '--version']))} git · ${repo ? `${en ? 'repo' : 'dépôt'} ${repo.root}` : en ? 'not in a repository' : 'hors dépôt'}`,

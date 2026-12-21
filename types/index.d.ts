@@ -35,7 +35,7 @@ export type Config = {
   lang: Lang
   theme: string
   icons: 'auto' | IconSet
-  top: { state: TopState; autoReduce: boolean }
+  top: { state: TopState; autoReduce: boolean; numbersBelow: number }
   thresholds: { context: Thresholds; limits: Thresholds }
   compact: {
     buttonAt: number
