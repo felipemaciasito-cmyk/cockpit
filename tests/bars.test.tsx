@@ -151,8 +151,8 @@ describe('the details behind the arrow', () => {
     })
     on('ui.close', () => ({ value: undefined }) as never)
     await $.session.start({ ...start, surface: 'desktop' } as never)
-    await $.tool.call({ tool: 'Read', input: { file_path: '/x/a.ts' } } as never).catch(() => undefined)
-    await $.tool.call({ tool: 'Bash', input: { command: 'npm test' } } as never).catch(() => undefined)
+    await $.tool.call({ tool: 'Read', file_path: '/x/a.ts' } as never).catch(() => undefined)
+    await $.tool.call({ tool: 'Bash', command: 'npm test' } as never).catch(() => undefined)
     const ui = await $.ui.mount({ ...BAND({ bodyColumns: 200 }), surface: 'desktop' } as never)
     await ui.press({ key: 'details' })
     await ui.press({ key: 'seg-errors' })
@@ -165,6 +165,7 @@ describe('the details behind the arrow', () => {
       props: { title: 'cockpit', isFocused: true, bodyColumns: 100 },
     } as never)
     expect(await pane.find({ type: 'Text', text: 'Bash' })).toBeDefined()
+    expect(await pane.find({ type: 'Text', text: /npm test/ })).toBeDefined()
     expect(await pane.find({ type: 'Text', text: 'Read' })).toBeUndefined()
     expect(await pane.find({ key: 'close' })).toBeDefined()
     await pane.unmount()

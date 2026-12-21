@@ -65,7 +65,7 @@ const TOOLS_PANE = 'cockpit-tools'
 let lastAppColumns: number | undefined
 const RECENT_RUNS = 50
 
-/** A short reminder of what a tool call worked on: its command, file, pattern or address. */
+/** A short reminder of what a tool call worked on: its command, file, pattern or address (the arguments sit on the event itself). */
 function toolLabel(input: unknown): string {
   if (!input || typeof input !== 'object') return ''
   const o = input as Record<string, unknown>
@@ -191,7 +191,7 @@ export const register: Register = on => {
   on('tool.call', async ($, e, next) => {
     const r = await next(e)
     const isError = 'deny' in r || r.isError === true
-    const run: ToolRun = { tool: String(e.tool), label: toolLabel((e as { input?: unknown }).input), isError, at: await $.clock.now() }
+    const run: ToolRun = { tool: String(e.tool), label: toolLabel(e), isError, at: await $.clock.now() }
     await update($, countersAtom, c => ({ tools: c.tools + 1, errors: c.errors + (isError ? 1 : 0), recent: [...(c.recent ?? []), run].slice(-RECENT_RUNS) }))
     if (['Bash', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(String(e.tool))) bg(refreshGit($))
     return r
