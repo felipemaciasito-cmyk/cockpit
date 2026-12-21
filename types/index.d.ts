@@ -80,6 +80,9 @@ export type Gauges = {
 export type ReviewItem = { id: string; title: string; action: Action; kind: Candidate['kind'] }
 export type Review = { status: 'idle' | 'open' | 'refining' | 'working'; items: ReviewItem[]; note?: string }
 
+export type Connector = { key: string; name: string; state: 'on' | 'off' | 'auth' | 'failed'; tools: number; message?: string }
+export type PluginRow = { id: string; name: string; version: string; enabled: boolean; commands: number }
+export type Extensions = { connectors: Connector[]; plugins: PluginRow[]; calls: Record<string, number>; disabled: string[]; isLoaded: boolean }
 export type ToolRun = { tool: string; label: string; isError: boolean; at: number }
 export type Counters = { tools: number; errors: number; recent: ToolRun[] }
 
@@ -107,6 +110,7 @@ declare module 'claude-code' {
       detailsOpen: boolean
       toolsPane: 'all' | 'errors'
       modelMenu: boolean
+      extensions: Extensions
     }
   }
 }

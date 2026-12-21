@@ -5,7 +5,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Config, CostSample, Counters, Gauges, GitInfo, IconSet, Level, Pin, Review, ToolRun, TopState } from '../types'
+import type { Config, Connector, CostSample, Counters, Extensions, Gauges, GitInfo, IconSet, Level, Pin, PluginRow, Review, ToolRun, TopState } from '../types'
 import {
   allThemes,
   applyMeasure,
@@ -33,6 +33,7 @@ import {
 } from './lib/actions'
 import { DEFAULTS, GLYPHS, levelColor, parseValue, setInFile } from './lib/config'
 import type { Role } from './lib/config'
+import { mcpKey, parsePluginList, prettyServer, serverOfTool } from './lib/core'
 import { bar, clockTime, contextPercent, costBuckets, fmtDuration, fmtPct, fmtTokens, fmtUsd, isNum, level, minutesLeft, prettyModel, ring, shortPath, sparkline } from './lib/core'
 import { STATE_WORDS, t } from './lib/i18n'
 import { VERSION } from './lib/version'
@@ -42,6 +43,7 @@ const configAtom = atom({ plugin: 'cockpit', key: 'config' } as const, DEFAULTS 
 const detailsOpenAtom = atom({ plugin: 'cockpit', key: 'detailsOpen' } as const, false)
 const costsAtom = atom({ plugin: 'cockpit', key: 'costs' } as const, [] as CostSample[])
 const countersAtom = atom({ plugin: 'cockpit', key: 'counters' } as const, { tools: 0, errors: 0, recent: [] } as Counters)
+const extAtom = atom({ plugin: 'cockpit', key: 'extensions' } as const, { connectors: [], plugins: [], calls: {}, disabled: [], isLoaded: false } as Extensions)
 const modelMenuAtom = atom({ plugin: 'cockpit', key: 'modelMenu' } as const, false)
 const toolsPaneAtom = atom({ plugin: 'cockpit', key: 'toolsPane' } as const, 'all' as 'all' | 'errors')
 const cwdAtom = atom({ plugin: 'cockpit', key: 'cwd' } as const, '')
@@ -61,6 +63,90 @@ const reviewAtom = atom({ plugin: 'cockpit', key: 'review' } as const, { status:
 const topStateAtom = atom({ plugin: 'cockpit', key: 'topState' } as const, 'full' as TopState)
 
 type $ = EngineInterface
+
+const EXT_PANE = 'cockpit-extensions'
+const DISABLED_KEY = 'connectors:disabled'
+
+/** The connectors cockpit holds back at a session's start (their keys), kept across sessions. */
+async function disabledServers($: $): Promise<string[]> {
+  const v = await $.store.get(DISABLED_KEY).catch(() => undefined)
+  return Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string') : []
+}
+
+/** Records how a connector's connection went, by its key. */
+async function noteServer($: $, name: string, state: Connector['state'], message?: string): Promise<void> {
+  const key = mcpKey(name)
+  await update($, extAtom, x => ({
+    ...x,
+    connectors: [...x.connectors.filter(k => k.key !== key), { key, name, state, tools: x.connectors.find(k => k.key === key)?.tools ?? 0, ...(message ? { message } : {}) }],
+  }))
+}
+
+/** Reads the connected servers (from the tools), the plugins (the CLI, else the commands) and what cockpit holds back. */
+async function refreshExtensions($: $): Promise<void> {
+  const tools = await $.tool.list().catch(() => [])
+  const perServer: Record<string, number> = {}
+  for (const tool of tools) {
+    const key = tool.mcp ? serverOfTool(tool.name) : undefined
+    if (key) perServer[key] = (perServer[key] ?? 0) + 1
+  }
+  const commands = await $.command.list().catch(() => [])
+  const perPlugin: Record<string, number> = {}
+  for (const c of commands) if (c.plugin) perPlugin[c.plugin] = (perPlugin[c.plugin] ?? 0) + 1
+  let listed: ReturnType<typeof parsePluginList> = []
+  try {
+    const r = await $.process.run(['claude', 'plugin', 'list', '--json'], { timeoutMs: 10_000 })
+    if (r.exitCode === 0) listed = parsePluginList(r.stdout)
+  } catch {
+    // no CLI here: the commands name the plugins that are on
+  }
+  const plugins: PluginRow[] = listed.length
+    ? listed.map(p => ({ ...p, commands: perPlugin[p.name] ?? 0 }))
+    : Object.entries(perPlugin).map(([name, n]) => ({ id: name, name, version: '', enabled: true, commands: n }))
+  const disabled = await disabledServers($)
+  await update($, extAtom, x => {
+    const byKey = new Map(x.connectors.map(k => [k.key, k] as const))
+    for (const [key, n] of Object.entries(perServer)) byKey.set(key, { ...(byKey.get(key) ?? { key, name: key }), key, state: 'on', tools: n })
+    const connectors = [...byKey.values()].sort((a, b) => prettyServer(a.name).localeCompare(prettyServer(b.name)))
+    return { ...x, connectors, plugins: plugins.sort((a, b) => a.name.localeCompare(b.name)), disabled, isLoaded: true }
+  })
+}
+
+/** Opens the window of plugins and connectors, read afresh. */
+async function openExtPane($: $): Promise<void> {
+  const s = t((await read($, configAtom)).lang)
+  await $.ui.close({ id: EXT_PANE }).catch(() => undefined)
+  void $.ui.open({ id: EXT_PANE, title: s.extTitle, focus: true, closeOnEscape: true }).catch(() => undefined)
+  await refreshExtensions($)
+}
+
+/** Turns a connector off (held back from the next session) or on again (connected now when it can be). */
+async function toggleConnector($: $, k: Connector): Promise<void> {
+  const s = t((await read($, configAtom)).lang)
+  const disabled = await disabledServers($)
+  const isOff = disabled.includes(k.key)
+  const next = isOff ? disabled.filter(x => x !== k.key) : [...disabled, k.key]
+  await $.store.set(DISABLED_KEY, next)
+  await update($, extAtom, x => ({ ...x, disabled: next }))
+  if (!isOff || k.state === 'on') return
+  const r = await $.mcp.connect(k.name).catch(() => undefined)
+  if (r?.isConnected) {
+    await noteServer($, k.name, 'on')
+    $.ui.toast(s.extConnected(prettyServer(k.name)))
+  } else if (r) $.ui.toast(s.extToggleFailed(prettyServer(k.name), r.message))
+  await refreshExtensions($)
+}
+
+/** Turns a plugin on or off with the CLI; it changes at the next session. */
+async function togglePlugin($: $, p: PluginRow): Promise<void> {
+  const s = t((await read($, configAtom)).lang)
+  const r = await $.process.run(['claude', 'plugin', p.enabled ? 'disable' : 'enable', p.id], { timeoutMs: 20_000 }).catch(() => undefined)
+  if (!r || r.exitCode !== 0) {
+    $.ui.toast(s.extToggleFailed(p.name, (r?.stderr || r?.stdout || '?').trim().slice(0, 160)))
+    return
+  }
+  await update($, extAtom, x => ({ ...x, plugins: x.plugins.map(q => (q.id === p.id ? { ...q, enabled: !p.enabled } : q)) }))
+}
 
 const TOOLS_PANE = 'cockpit-tools'
 /** The band's last width in the apps, for the doctor (helps set top.numbersBelow). */
@@ -164,6 +250,7 @@ export const register: Register = on => {
     await applyMeasure($, await $.session.usage())
     await refreshThreshold($)
     bg(refreshGit($, true))
+    bg(refreshExtensions($))
     $.clock.every(30_000, () => {
       bg(
         (async () => {
@@ -219,6 +306,10 @@ export const register: Register = on => {
   on('tool.call', async ($, e, next) => {
     const r = await next(e)
     const isError = 'deny' in r || r.isError === true
+    const used = serverOfTool(String(e.tool))
+    const skill = e.tool === 'Skill' ? String((e as { skill?: unknown }).skill ?? '') : ''
+    const usedKey = used ? `mcp:${used}` : skill.includes(':') ? `plugin:${skill.split(':')[0]}` : ''
+    if (usedKey) await update($, extAtom, x => ({ ...x, calls: { ...x.calls, [usedKey]: (x.calls[usedKey] ?? 0) + 1 } }))
     const run: ToolRun = { tool: String(e.tool), label: toolLabel(e), isError, at: await $.clock.now() }
     await update($, countersAtom, c => ({ tools: c.tools + 1, errors: c.errors + (isError ? 1 : 0), recent: [...(c.recent ?? []), run].slice(-RECENT_RUNS) }))
     if (['Bash', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(String(e.tool))) bg(refreshGit($))
@@ -346,6 +437,73 @@ export const register: Register = on => {
   })
 
   // --------------------------------------------------------- the review pane
+  // A connector turned off in cockpit stays out of the session; the others are noted as they connect.
+  on('mcp.connect', async ($, e, next) => {
+    const s = t((await read($, configAtom)).lang)
+    if ((await disabledServers($)).includes(mcpKey(e.server))) {
+      await noteServer($, e.server, 'off')
+      return { value: { isConnected: false, reason: 'disabled', message: s.extDisabledMsg } } as never
+    }
+    const r = await next(e)
+    const v = (r as { value?: { isConnected: boolean; reason?: string; message?: string } }).value
+    if (v) await noteServer($, e.server, v.isConnected ? 'on' : v.reason === 'auth' ? 'auth' : v.reason === 'disabled' ? 'off' : 'failed', v.isConnected ? undefined : v.message)
+    return r
+  })
+
+  on('ui.render', { component: 'Pane', requestId: EXT_PANE }, async ($, e) => {
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const cfg = await read($, configAtom)
+    const s = t(cfg.lang)
+    const th = themeOf(cfg.theme)
+    const ascii = (await read($, iconsAtom)) === 'ascii'
+    const x = await read($, extAtom)
+    const dot = (isOn: boolean) => <Text color={isOn ? th.colors.ok : th.colors.muted}>{isOn ? (ascii ? '*' : '●') : ascii ? 'o' : '○'} </Text>
+    const facts = (parts: string[]) => <Text color={th.colors.muted}>  {parts.filter(Boolean).join(' · ')}</Text>
+    const row = (key: string, left: unknown[], button: unknown) => (
+      <Box key={key} justifyContent="space-between" alignItems="center" columnGap={2}>
+        <Text wrap="truncate-end">{left as never}</Text>
+        {button as never}
+      </Box>
+    )
+    return (
+      <Box flexDirection="column" gap="sm">
+        {x.isLoaded ? null : <Text dimColor>{s.extLoading}</Text>}
+        <Text bold>{s.extConnectors}</Text>
+        {x.connectors.length === 0 ? <Text dimColor>{s.extEmpty}</Text> : null}
+        {x.connectors.map(k => {
+          const off = x.disabled.includes(k.key)
+          const calls = x.calls[`mcp:${k.key}`] ?? 0
+          const state = off ? (k.state === 'on' ? s.extOffNext : s.extOff) : k.state === 'auth' ? s.extAuth : k.state === 'failed' ? s.extFailed : k.state === 'off' ? s.extOff : ''
+          const canToggle = k.state !== 'auth'
+          return row(
+            `con-${k.key}`,
+            [dot(k.state === 'on' && !off), <Text>{prettyServer(k.name)}</Text>, facts([state, k.state === 'on' ? s.extCalls(calls) : '', k.tools ? s.extTools(k.tools) : ''])],
+            canToggle ? <Button key={`con-btn-${k.key}`} label={off ? s.extEnable : s.extDisable} onPress={() => void toggleConnector($, k)} /> : null,
+          )
+        })}
+        <Text bold>{s.extPlugins}</Text>
+        {x.plugins.length === 0 ? <Text dimColor>{s.extEmpty}</Text> : null}
+        {x.plugins.map(p => {
+          const isSelf = p.name === 'cockpit'
+          const calls = x.calls[`plugin:${p.name}`] ?? 0
+          return row(
+            `plug-${p.id}`,
+            [
+              dot(p.enabled),
+              <Text>{p.version ? `${p.name} ${p.version}` : p.name}</Text>,
+              facts([p.enabled ? '' : s.extOff, p.commands ? s.extCommands(p.commands) : '', calls ? s.extCalls(calls) : '', isSelf ? s.extSelf : '']),
+            ],
+            isSelf ? null : <Button key={`plug-btn-${p.id}`} label={p.enabled ? s.extDisable : s.extEnable} onPress={() => void togglePlugin($, p)} />,
+          )
+        })}
+        <Text dimColor>{s.extNote}</Text>
+        <Box>
+          <Button key="close" hotkey="x" autoFocus label={s.close} onPress={() => void $.ui.close({ id: EXT_PANE })} />
+        </Box>
+      </Box>
+    )
+  })
+
   on('ui.render', { component: 'Pane', requestId: TOOLS_PANE }, async ($, e) => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const cfg = await read($, configAtom)
@@ -492,8 +650,8 @@ export const register: Register = on => {
                 <Button
                   key={`seg-${x.name}`}
                   plain
-                  label={open === 'model' ? s.modelChange : open === 'errors' ? s.errorsTitle : s.toolsTitle}
-                  onPress={() => void (open === 'model' ? update($, modelMenuAtom, o => !o) : openToolsPane($, open))}
+                  label={open === 'model' ? s.modelChange : open === 'ext' ? s.extTitle : open === 'errors' ? s.errorsTitle : s.toolsTitle}
+                  onPress={() => void (open === 'model' ? update($, modelMenuAtom, o => !o) : open === 'ext' ? openExtPane($) : openToolsPane($, open))}
                 >
                   {body}
                 </Button>
@@ -694,7 +852,7 @@ export const register: Register = on => {
 }
 
 type Part = [text: string, color: string, bold?: boolean]
-type Detail = { name: string; prio: number; parts: Part[]; opens?: 'all' | 'errors' | 'model' }
+type Detail = { name: string; prio: number; parts: Part[]; opens?: 'all' | 'errors' | 'model' | 'ext' }
 
 /** The bottom line's segments with something to say, in the configured order. */
 async function details($: $, cfg: Config): Promise<{ shown: Detail[]; sep: string; sepColor: string }> {
@@ -707,7 +865,7 @@ async function details($: $, cfg: Config): Promise<{ shown: Detail[]; sep: strin
   const at = (await read($, nowAtom)) || (await $.clock.now())
 
   const built: Detail[] = []
-  const add = (name: string, prio: number, parts: (Part | null | false | '')[], opens?: 'all' | 'errors' | 'model') => {
+  const add = (name: string, prio: number, parts: (Part | null | false | '')[], opens?: 'all' | 'errors' | 'model' | 'ext') => {
     const kept = parts.filter((p): p is Part => !!p && p[0] !== '')
     if (kept.length) built.push({ name, prio, parts: kept, ...(opens ? { opens } : {}) })
   }
@@ -736,8 +894,9 @@ async function details($: $, cfg: Config): Promise<{ shown: Detail[]; sep: strin
   const prLabel = await read($, prAtom)
   if (prLabel) add('pr', 4, [[`${gl.pr} ${prLabel}`, th.colors.accent]])
   const c = await read($, countersAtom)
+  const x = await read($, extAtom)
+  if (x.isLoaded) add('tools', 5, [[`${gl.tools} ${s.extShort(x.plugins.filter(p => p.enabled).length, x.connectors.filter(k => k.state === 'on').length)}`, th.colors.muted]], 'ext')
   if (c.tools > 0) {
-    add('tools', 5, [[`${gl.tools} ${s.tools(c.tools)}`, th.colors.muted]], 'all')
     add('errors', 5, [[s.errors(c.errors), c.errors > 0 ? th.colors.crit : th.colors.muted]], 'errors')
   }
   const dir = await read($, cwdAtom)

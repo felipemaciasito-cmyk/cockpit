@@ -315,3 +315,38 @@ export function packPins(pins: readonly { title: string; text: string }[], maxCh
   }
   return { text: parts.join('\n\n'), cut }
 }
+
+// ------------------------------------------------------- plugins and connectors
+
+/** A server name as its tools spell it: `claude.ai Gmail` → `claude_ai_Gmail`. */
+export function mcpKey(name: string): string {
+  return name.replace(/[^A-Za-z0-9_-]/g, '_')
+}
+
+/** The server key in an MCP tool's name (`mcp__claude_ai_Gmail__send` → `claude_ai_Gmail`), else undefined. */
+export function serverOfTool(tool: string): string | undefined {
+  return /^mcp__(.+?)__/.exec(tool)?.[1]
+}
+
+/** A short name to show: `claude.ai Gmail` → `Gmail`, `plugin:design:figma` → `figma`, `claude_ai_Google_Drive` → `Google Drive`. */
+export function prettyServer(name: string): string {
+  const plain = name.replace(/^plugin[:_][^:_]+[:_]/, '').replace(/^claude[._]ai[ _]/, '')
+  return plain.includes(' ') ? plain : plain.replace(/_/g, ' ')
+}
+
+/** `claude plugin list --json`, read leniently: id, name, version, whether it is on. */
+export function parsePluginList(stdout: string): { id: string; name: string; version: string; enabled: boolean }[] {
+  try {
+    const rows: unknown = JSON.parse(stdout)
+    if (!Array.isArray(rows)) return []
+    return rows.flatMap(r => {
+      const o = r as Record<string, unknown>
+      const id = typeof o.id === 'string' ? o.id : ''
+      if (!id) return []
+      const version = typeof o.version === 'string' && o.version !== 'unknown' ? o.version : ''
+      return [{ id, name: id.split('@')[0] ?? id, version, enabled: o.enabled !== false }]
+    })
+  } catch {
+    return []
+  }
+}

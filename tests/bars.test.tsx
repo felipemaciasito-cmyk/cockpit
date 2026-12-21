@@ -128,9 +128,10 @@ describe('the details behind the arrow', () => {
       expect(await piece(/code\/app/)).toBe('▸ …/code/app')
       const order = (await ui.findAll({ type: 'Text' })).map(x => x.text)
       const at = (re: RegExp) => order.findIndex(x => re.test(x ?? ''))
-      expect(at(/outil/)).toBeLessThan(at(/\$3\.47/))
+      expect(at(/plug\./)).toBeGreaterThanOrEqual(0)
+      expect(at(/plug\./)).toBeLessThan(at(/\$3\.47/))
       expect(at(/\$3\.47/)).toBeLessThan(at(/erreur/))
-      expect(await ui.find({ key: 'seg-tools' })).toBeDefined()
+      expect(await ui.find({ key: 'seg-tools' })).toBeDefined() // opens plugins and connectors
       expect(await ui.find({ key: 'seg-errors' })).toBeDefined()
       expect((await ui.find({ key: 'details' }))?.props?.label).toBe('Masquer les détails')
       expect(await ui.find({ type: 'Text', text: '▴' })).toBeDefined()
@@ -139,6 +140,50 @@ describe('the details behind the arrow', () => {
       await ui.unmount()
     })
   }
+
+  test('plugins and connectors: counted in the details, listed in their window with a switch each', async ($, on) => {
+    const { clock } = world(on)
+    on('tool.list', () => ({ value: [
+      { name: 'Read', description: '', mcp: false },
+      { name: 'mcp__claude_ai_Gmail__send', description: '', mcp: true },
+      { name: 'mcp__claude_ai_Gmail__search', description: '', mcp: true },
+    ] }) as never)
+    on('command.list', () => ({ value: [
+      { name: 'cockpit:doctor', description: '', source: 'plugin', plugin: 'cockpit', isFullscreen: false },
+      { name: 'engineering:debug', description: '', source: 'plugin', plugin: 'engineering', isFullscreen: false },
+    ] }) as never)
+    const opened: string[] = []
+    on('ui.open', (_, e) => {
+      opened.push(String((e as { id?: string }).id))
+      return { value: { isPlaced: true } } as never
+    })
+    on('ui.close', () => ({ value: undefined }) as never)
+    on('tool.call', () => ({ result: {} }) as never)
+    await $.session.start({ ...start, surface: 'desktop' } as never)
+    await $.tool.call({ tool: 'mcp__claude_ai_Gmail__send', to: 'x' } as never).catch(() => undefined)
+    await clock.settle()
+    const ui = await $.ui.mount({ ...BAND({ bodyColumns: 200 }), surface: 'desktop' } as never)
+    await ui.press({ key: 'details' })
+    expect((await ui.find({ type: 'Text', text: /plug\./ }))?.text).toBe('⚒ 2 plug. · 1 con.')
+    await ui.press({ key: 'seg-tools' })
+    await clock.settle()
+    expect(opened).toContain('cockpit-extensions')
+    const pane = await $.ui.mount({
+      plugin: 'cockpit',
+      surface: 'desktop',
+      component: 'Pane',
+      requestId: 'cockpit-extensions',
+      props: { title: 'cockpit', isFocused: true, bodyColumns: 100 },
+    } as never)
+    expect(await pane.find({ type: 'Text', text: 'Gmail' })).toBeDefined()
+    expect(await pane.find({ type: 'Text', text: /1 appel · 2 outils/ })).toBeDefined()
+    expect(await pane.find({ key: 'con-btn-claude_ai_Gmail' })).toBeDefined()
+    expect(await pane.find({ key: 'plug-btn-engineering' })).toBeDefined()
+    // cockpit cannot switch itself off from its own window.
+    expect(await pane.find({ key: 'plug-btn-cockpit' })).toBeUndefined()
+    await pane.unmount()
+    await ui.unmount()
+  })
 
   test('pressing the errors opens a small window that lists only the failed tool calls', async ($, on) => {
     world(on)
