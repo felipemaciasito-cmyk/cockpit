@@ -14,7 +14,7 @@ Dernière mise à jour : 20 décembre 2026.
   - boutons à droite : Compacter (toujours, depuis la 0.1.11 ; réglable avec `compact.buttonAt`), Transférer (toujours), Réécrire (toujours) et Brouillon (si un brouillon existe).
   - Dans les apps, la jauge est une barre dessinée. Si la place manque, le texte des limites et du cache est coupé avec « … ».
 - **Flèche ▾ :** affiche au-dessus des jauges la ligne de détails (modèle, coût estimé, durée, git, PR, outils et erreurs, dossier). C'est une petite flèche sans contour, en petit texte, qui devient ▴ une fois ouverte. Elle existe dans le terminal et dans les apps. cockpit ne dessine plus rien sous la saisie.
-- **Compaction :** revue avant compaction (garder mot pour mot, écrire dans le dépôt ou laisser résumer), épingles réinjectées après chaque compaction, rappel de continuité.
+- **Compaction :** revue avant compaction, groupée par type (› tes messages, ✦ réponses de Claude, ▤ fichiers), avec un choix court par ligne (garder, dépôt, résumer), épingles réinjectées après chaque compaction, rappel de continuité.
 - **Réécrire et `/cockpit:prompt` :** réécriture du brouillon. Le brouillon d'origine est noté dans la conversation sans être lu par Claude.
 - **Transférer et `/cockpit:transfert` :** la consigne de transfert est dans `hooks/lib/i18n.ts` (`transferPrompt`) et recopiée dans `commands/transfert.md`.
 - **Alertes :** rappel avant la compaction automatique (75 %), budget (5 $ par défaut), limite proche (85 %), cache qui expire, fin de tâche.
@@ -66,7 +66,7 @@ Détail : changer la version avec `scripts/version.sh X.Y.Z` : il met le même n
 
 Déjà vérifié en vrai : Transférer, la flèche ▾ dans l'app et dans le terminal, la copie du compte (0.1.10 dans `/cockpit:doctor`).
 
-1. Vérifier que la revue avant compaction s'affiche bien dans l'app (Safari) avec `/cockpit:compacter` (elle n'a été vérifiée qu'en tests et dans le terminal).
+1. Revoir dans l'app la nouvelle présentation de la revue (0.1.12). L'ancienne a été vérifiée dans Safari.
 2. Idée mise de côté par l'utilisateur : quand « surfaces : — », `/cockpit:doctor` pourrait expliquer que la barre ne peut pas s'afficher ici (app iPad).
 3. Le seuil de compaction auto varie d'une session à l'autre (367k ou 967k pour 1M) : il vient de Claude Code, pas de cockpit ; cause non identifiée.
 4. Optionnel : retirer l'ancien plugin `vigie@vigie`, encore installé dans le conteneur de la session précédente, et son dossier `/home/user/vigie`. Il n'est pas dans le dépôt cockpit.
@@ -80,6 +80,7 @@ Déjà vérifié en vrai : Transférer, la flèche ▾ dans l'app et dans le ter
 - Un `prompt.submit` lancé depuis un hook `command.run` reste bloqué : voir les décisions.
 - `/reload-plugins` n'existe pas en connexion distante (app, navigateur) : ouvrir une nouvelle session à la place. Il marche dans un terminal local ou un Codespace.
 - Les tests ne peuvent pas importer `plugin.json` (fichier non-code refusé) : la cohérence des versions repose sur `scripts/version.sh`.
+- Avec plusieurs cartes `cockpit.plugin` dans une conversation, enregistrer la plus récente, puis ouvrir une nouvelle session : une session ouverte garde l'ancienne version.
 - Depuis une session cloud, `SavePlugin` refuse l'envoi direct : il faut envoyer un fichier `cockpit.plugin` à l'utilisateur.
 
 ## Préférences de l'utilisateur

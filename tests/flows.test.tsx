@@ -171,6 +171,9 @@ describe('the review pane', () => {
       } as never)
       const selects = await ui.findAll({ type: 'Select' })
       expect(selects.length).toBe(1)
+      // Grouped by type: a header with its mark, then the title alone.
+      expect((await ui.find({ type: 'Text', text: /Tes messages/ }))?.text).toBe('› Tes messages')
+      expect(String(selects[0]?.props?.label)).not.toContain('ton message')
       expect(await ui.find({ key: 'go', text: 'Compacter' })).toBeDefined()
 
       await ui.press({ key: 'go' })

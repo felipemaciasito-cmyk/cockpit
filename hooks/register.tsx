@@ -293,13 +293,15 @@ export const register: Register = on => {
     const { Box, Button, Progress, Select, Text } = $.ui.resolve(e)
     const s = t((await read($, configAtom)).lang)
     const v = await read($, reviewAtom)
-    const kind = { file: s.reviewFile, message: s.reviewMessage, answer: s.reviewAnswer }
+    const ascii = (await read($, iconsAtom)) === 'ascii'
+    const mark = ascii ? { message: '>', answer: '*', file: '#' } : { message: '›', answer: '✦', file: '▤' }
+    const groups = (['message', 'answer', 'file'] as const).map(kind => ({ kind, items: v.items.filter(i => i.kind === kind) })).filter(g => g.items.length > 0)
     const options = [
       { value: 'keep', label: s.reviewKeep },
       { value: 'repo', label: s.reviewRepo },
       { value: 'summary', label: s.reviewSummary },
     ]
-    const room = Math.max(20, e.props.bodyColumns - 34)
+    const room = Math.max(20, e.props.bodyColumns - 20)
     const cut = (x: string) => (x.length > room ? `${x.slice(0, room - 1)}…` : x)
     return (
       <Box flexDirection="column" gap="sm">
@@ -307,14 +309,21 @@ export const register: Register = on => {
         {v.status === 'refining' ? <Progress label={s.reviewRefining} /> : null}
         {v.status === 'working' ? <Progress label={s.reviewWorking} /> : null}
         {v.items.length === 0 ? <Text>{s.reviewEmpty}</Text> : null}
-        {v.items.map(item => (
-          <Select
-            key={`item-${item.id}`}
-            label={`${kind[item.kind]} · ${cut(item.title)} :`}
-            options={options}
-            value={item.action}
-            onSelect={value => void setItemAction($, item.id, value === 'keep' || value === 'repo' ? value : 'summary')}
-          />
+        {groups.map(g => (
+          <Box key={`group-${g.kind}`} flexDirection="column">
+            <Text bold>
+              {mark[g.kind]} {s.reviewGroups[g.kind]}
+            </Text>
+            {g.items.map(item => (
+              <Select
+                key={`item-${item.id}`}
+                label={`  ${cut(item.title)}`}
+                options={options}
+                value={item.action}
+                onSelect={value => void setItemAction($, item.id, value === 'keep' || value === 'repo' ? value : 'summary')}
+              />
+            ))}
+          </Box>
         ))}
         <Box gap="sm">
           <Button key="go" variant="primary" hotkey="c" autoFocus label={s.reviewGo} onPress={() => void confirmReview($)} />
