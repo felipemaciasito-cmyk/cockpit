@@ -114,6 +114,7 @@ declare module 'claude-code' {
       modelMenu: boolean
       extensions: Extensions
       isWorking: boolean
+      sceneClock: number
       look: string | null
     }
   }

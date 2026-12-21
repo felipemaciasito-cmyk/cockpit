@@ -34,14 +34,11 @@ describe('the living themes', () => {
     expect(sunY(90)).toBeGreaterThan(sunY(10)) // it sets as the context fills
     // The radar sweeps faster while Claude works.
     expect(sceneSvg('phosphore', { ...DATA, isWorking: true })).toMatch(/animation:sw 2\.5s/)
-    // The thermal scene heats with the context, by steps of 5 so that small changes keep it as it is.
+    // The thermal scene heats with the context, moves with its clock, and a fresh failure flares.
     expect(sceneSvg('thermique', { ...DATA, ctx: 90 })).not.toBe(sceneSvg('thermique', { ...DATA, ctx: 10 }))
-    expect(sceneSvg('thermique', { ...DATA, ctx: 31 })).toBe(sceneSvg('thermique', { ...DATA, ctx: 29, tools: 99 }))
-    // It drifts, faster while Claude works, and a fresh failure flares.
-    expect(sceneSvg('thermique', DATA)).toMatch(/animation:m0 17s/)
-    expect(sceneSvg('thermique', { ...DATA, isWorking: true })).toMatch(/animation:m0 8\.5s/)
-    expect(sceneSvg('thermique', DATA)).toMatch(/class="fl"/)
-    expect(sceneSvg('thermique', { ...DATA, errAge: undefined })).not.toMatch(/class="fl"/)
+    expect(sceneSvg('thermique', { ...DATA, t: 3 })).not.toBe(sceneSvg('thermique', { ...DATA, t: 4 }))
+    expect(sceneSvg('thermique', { ...DATA, t: 3 })).toBe(sceneSvg('thermique', { ...DATA, t: 3, tools: 99 }))
+    expect(sceneSvg('thermique', DATA)).not.toBe(sceneSvg('thermique', { ...DATA, errAge: undefined }))
     // The board says whether Claude works.
     expect(sceneSvg('panneau', { ...DATA, isWorking: true })).toMatch(/class="bk"/)
   })
@@ -80,6 +77,33 @@ describe('the living themes', () => {
     expect(JSON.stringify(r)).toMatch(/nord/)
     expect(files[CONFIG]).toMatch(/"theme": "nord"/)
     expect(clears).toBe(1)
+  })
+
+  test('outside the desktop app, Thermique moves frame by frame on its own clock, and rests when nothing happens', async ($, on) => {
+    on('theme.set', () => ({ value: { isDrawn: true, requestId: 'backdrop' } }) as never)
+    const { clock } = world(on, { tokens: 88_000, threshold: 160_000, files: { [CONFIG]: '{ "theme": "thermique" }' } })
+    await $.session.start({ ...start, surface: 'mobile' } as never)
+    const BD = (surface: string) => ({ plugin: 'cockpit', component: 'Backdrop', requestId: 'backdrop', surface, props: { scene: 'thermique', plugin: 'cockpit', glass: false } }) as never
+    const ui = await $.ui.mount(BD('mobile'))
+    const first = String((await ui.find({ type: 'Svg' }))?.props?.source)
+    await clock.advance(3000)
+    await clock.settle()
+    const later = String((await ui.find({ type: 'Svg' }))?.props?.source)
+    expect(later).not.toBe(first)
+    await ui.unmount()
+    // Eleven minutes with nothing happening: the frames stop.
+    await clock.advance(11 * 60_000)
+    await clock.settle()
+    const rest = await $.ui.mount(BD('mobile'))
+    const resting = String((await rest.find({ type: 'Svg' }))?.props?.source)
+    await clock.advance(3000)
+    await clock.settle()
+    expect(String((await rest.find({ type: 'Svg' }))?.props?.source)).toBe(resting)
+    await rest.unmount()
+    // The desktop app plays the shader over a still picture instead.
+    const desk = await $.ui.mount(BD('desktop'))
+    expect(await desk.find({ type: 'Shader' })).toBeDefined()
+    await desk.unmount()
   })
 
   test('look false keeps the band theme and leaves the app as it is', async ($, on) => {

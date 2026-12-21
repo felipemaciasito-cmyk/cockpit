@@ -144,7 +144,7 @@ Cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les co
 | `phosphore` | `▮▮▮▯▯` vert, `┊` | Radar : l'anneau se remplit avec le contexte, chaque appel d'outil allume un écho, le balayage accélère quand Claude travaille. |
 | `bayer` | `██▓░░` deux tons, `╎` | Lune en 1 bit : elle grossit avec le contexte (pleine lune = compaction). |
 | `crepuscule` | `▰▰▱▱` en dégradé, `╱` | Soleil rayé qui se couche à mesure que le contexte se remplit, grille qui défile plus vite quand Claude travaille. |
-| `thermique` | `▆▆▁▁` du violet au jaune, `┆` | Taches de chaleur qui chauffent avec le contexte ; une erreur fait une tache brûlante. |
+| `thermique` | `▆▆▁▁` du violet au jaune, `┆` | Champ de chaleur tramé qui dérive et chauffe avec le contexte ; une erreur fait une tache brûlante. Joué par le GPU dans l'app ordinateur ; ailleurs, redessiné une fois par seconde (pause après 10 min sans activité). |
 | `panneau` | `●●··` ambre, `╏` | Panneau à LED : le contexte en grand, les limites, le cache, les outils et les erreurs qui défilent, « EN COURS » quand Claude travaille. |
 
 `/cockpit:doctor` dit si une app dessine l'apparence (« apparence de l'app »). Revenir à un thème sans apparence (par exemple `auto`) rend à l'app son apparence d'origine.
