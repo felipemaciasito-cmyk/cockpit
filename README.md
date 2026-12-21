@@ -144,10 +144,12 @@ Cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les co
 | `phosphore` | `▮▮▮▯▯` vert, `┊` | Radar : l'anneau se remplit avec le contexte, chaque appel d'outil allume un écho, le balayage accélère quand Claude travaille. |
 | `bayer` | `██▓░░` deux tons, `╎` | Lune en 1 bit : elle grossit avec le contexte (pleine lune = compaction). |
 | `crepuscule` | `▰▰▱▱` en dégradé, `╱` | Soleil rayé qui se couche à mesure que le contexte se remplit, grille qui défile plus vite quand Claude travaille. |
-| `thermique` | `▆▆▁▁` du violet au jaune, `┆` | Champ de chaleur tramé qui dérive et chauffe avec le contexte ; une erreur fait une tache brûlante. Joué par le GPU dans l'app ordinateur ; ailleurs, redessiné une fois par seconde (pause après 10 min sans activité). |
+| `thermique` | `▆▆▁▁` du violet au jaune, `┆` | Champ de chaleur tramé qui dérive et chauffe avec le contexte ; une erreur fait une tache brûlante. Redessiné une fois par seconde (pause après 10 min sans activité). |
 | `panneau` | `●●··` ambre, `╏` | Panneau à LED : le contexte en grand, les limites, le cache, les outils et les erreurs qui défilent, « EN COURS » quand Claude travaille. |
 
 `/cockpit:doctor` dit si une app dessine l'apparence (« apparence de l'app »). Revenir à un thème sans apparence (par exemple `auto`) rend à l'app son apparence d'origine.
+
+**Garder un thème dans les sessions cloud :** chaque nouvelle session cloud démarre sur une machine neuve, sans tes réglages. Ajoute la variable `COCKPIT_THEME` (par exemple `thermique`) à ton environnement cloud : cockpit la lit quand aucun thème n'a été choisi dans la session.
 
 ### Thèmes à toi
 
@@ -157,7 +159,7 @@ Dépose un fichier JSON dans `~/.claude/cockpit/themes/` (exemple : [`themes/exe
 
 - **Coût** : c'est une estimation de Claude Code, pas une facture.
 - **Seuil de compaction** : il vient d'une estimation locale de Claude Code. S'il est inconnu, la jauge se rapporte à la fenêtre entière (voir `/cockpit:doctor`).
-- **Thèmes vivants** : la scène est redessinée quand les chiffres changent, ce qui peut relancer ses animations. Leur rendu dans claude.ai (navigateur) n'est pas encore vérifié.
+- **Thèmes vivants** : dans un onglet de navigateur, les animations internes d'une scène semblent rester figées ; seul `thermique` est redessiné image par image pour l'éviter. Chaque image pèse environ 33 Ko.
 - **Icônes Nerd Font** : leurs points de code n'ont pas été vérifiés sur toutes les polices. L'Unicode est utilisé par défaut.
 - **Langue** : les descriptions des commandes dans l'autocomplétion et les messages d'erreur des réglages restent en français.
 - **PR** : il faut la CLI `gh`, connectée à GitHub.

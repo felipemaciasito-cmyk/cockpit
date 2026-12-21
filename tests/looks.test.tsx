@@ -79,31 +79,64 @@ describe('the living themes', () => {
     expect(clears).toBe(1)
   })
 
-  test('outside the desktop app, Thermique moves frame by frame on its own clock, and rests when nothing happens', async ($, on) => {
+  test('Thermique moves frame by frame on the surface a browser gives (desktop) and on phones, and rests when nothing happens', async ($, on) => {
     on('theme.set', () => ({ value: { isDrawn: true, requestId: 'backdrop' } }) as never)
     const { clock } = world(on, { tokens: 88_000, threshold: 160_000, files: { [CONFIG]: '{ "theme": "thermique" }' } })
-    await $.session.start({ ...start, surface: 'mobile' } as never)
+    await $.session.start(start as never)
     const BD = (surface: string) => ({ plugin: 'cockpit', component: 'Backdrop', requestId: 'backdrop', surface, props: { scene: 'thermique', plugin: 'cockpit', glass: false } }) as never
-    const ui = await $.ui.mount(BD('mobile'))
-    const first = String((await ui.find({ type: 'Svg' }))?.props?.source)
-    await clock.advance(3000)
-    await clock.settle()
-    const later = String((await ui.find({ type: 'Svg' }))?.props?.source)
-    expect(later).not.toBe(first)
-    await ui.unmount()
-    // Eleven minutes with nothing happening: the frames stop.
-    await clock.advance(11 * 60_000)
-    await clock.settle()
-    const rest = await $.ui.mount(BD('mobile'))
-    const resting = String((await rest.find({ type: 'Svg' }))?.props?.source)
-    await clock.advance(3000)
-    await clock.settle()
-    expect(String((await rest.find({ type: 'Svg' }))?.props?.source)).toBe(resting)
+    const ticks = async (ms: number) => {
+      await clock.advance(ms)
+      await clock.settle()
+    }
+    for (const surface of ['desktop', 'mobile']) {
+      const ui = await $.ui.mount(BD(surface))
+      const picture = async () => String((await ui.find({ type: 'Svg' }))?.props?.source)
+      const first = await picture()
+      await ticks(1000)
+      const second = await picture()
+      expect(first).toMatch(/^<svg/)
+      expect(second).not.toBe(first)
+      await ticks(1000)
+      expect(await picture()).not.toBe(second)
+      await ui.unmount()
+    }
+    // Eleven minutes with nothing happening: the frames stop. Choosing the theme again wakes them.
+    await ticks(11 * 60_000)
+    const rest = await $.ui.mount(BD('desktop'))
+    const picture = async () => String((await rest.find({ type: 'Svg' }))?.props?.source)
+    const resting = await picture()
+    await ticks(3000)
+    expect(await picture()).toBe(resting)
+    await $.command.run({ command: 'cockpit:theme', args: 'thermique' } as never)
+    await ticks(1000)
+    expect(await picture()).not.toBe(resting)
     await rest.unmount()
-    // The desktop app plays the shader over a still picture instead.
-    const desk = await $.ui.mount(BD('desktop'))
-    expect(await desk.find({ type: 'Shader' })).toBeDefined()
-    await desk.unmount()
+  })
+
+  test('a new cloud session takes its theme from COCKPIT_THEME; a theme chosen in the session wins', async ($, on) => {
+    const scenes: string[] = []
+    on('theme.set', (_, e) => {
+      scenes.push((e as { backdrop: { scene: string } }).backdrop.scene)
+      return { value: { isDrawn: true, requestId: 'backdrop' } } as never
+    })
+    const { files } = world(on, { env: { COCKPIT_THEME: 'thermique' } })
+    await $.session.start(start as never)
+    expect(scenes).toEqual(['thermique'])
+    await $.command.run({ command: 'cockpit:theme', args: 'panneau' } as never)
+    expect(files[CONFIG]).toMatch(/"theme": "panneau"/)
+    expect(scenes).toEqual(['thermique', 'panneau'])
+  })
+
+  test('the theme list and the answer say which themes bring a background', async ($, on) => {
+    on('theme.set', () => ({ value: { isDrawn: true, requestId: 'backdrop' } }) as never)
+    world(on)
+    await $.session.start(start as never)
+    const list = JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: '' } as never))
+    expect(list.indexOf('Barre et fond')).toBeLessThan(list.indexOf('thermique'))
+    expect(list.indexOf('thermique')).toBeLessThan(list.indexOf('Barre seule'))
+    expect(list.indexOf('Barre seule')).toBeLessThan(list.indexOf('aurora'))
+    expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'aurora' } as never))).toMatch(/barre seule, sans fond/)
+    expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'thermique' } as never))).toMatch(/barre et fond/)
   })
 
   test('look false keeps the band theme and leaves the app as it is', async ($, on) => {

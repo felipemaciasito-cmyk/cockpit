@@ -270,7 +270,7 @@ export const THEMES: Record<string, Theme> = {
   daylight: {
     name: 'daylight',
     description: { fr: 'pour fond clair', en: 'for light backgrounds' },
-    colors: { text: '#24292f', muted: '#6e7781', sep: '#afb8c1', ok: '#1a7f37', warn: '#9a6700', crit: '#cf222e', accent: '#8250df', model: '#8250df', git: '#0969da', cost: '#9a6700', time: '#57606a', cache: '#bc4c00', cold: '#0969da' },
+    colors: { text: 'text', muted: 'inactive', sep: 'subtle', ok: '#1a7f37', warn: '#9a6700', crit: '#cf222e', accent: '#8250df', model: '#8250df', git: '#0969da', cost: '#9a6700', time: '#57606a', cache: '#bc4c00', cold: '#0969da' },
   },
   phosphore: {
     name: 'phosphore',

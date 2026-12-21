@@ -225,7 +225,7 @@ function crepuscule(d: SceneData): string {
 
 const RAMP = ['#07060d', '#2a0f5a', '#7a1fa0', '#e0344f', '#fd9b3f', '#fff2a8']
 
-/** Heat at a point (x across 0..aspect, y down 0..1) at time t: the same sum as the shader's. */
+/** Heat at a point (x across 0..aspect, y down 0..1) at time t. */
 export function heatField(x: number, y: number, t: number, ctx: number, aspect: number): number {
   const fr = (v: number) => v - Math.floor(v)
   const hash = (cx: number, cy: number) => fr(Math.sin(cx * 127.1 + cy * 311.7) * 43758.5453)
@@ -259,8 +259,8 @@ const SUB = 4
 
 /**
  * Thermique as one frame of the preview: the heat field at time `t`, cut into levels,
- * each level filled with a fine Bayer pattern between two colors of the ramp. Shown
- * still, it is the shader's picture; redrawn every half second (`t` moving), it moves.
+ * each level filled with a fine Bayer pattern between two colors of the ramp. cockpit
+ * redraws it every second with `t` moving: that is what makes it move, in a browser too.
  */
 function thermique(d: SceneData): string {
   const cols = 112

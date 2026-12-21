@@ -6,7 +6,7 @@ Dernière mise à jour : 21 décembre 2026.
 
 **cockpit** est un plugin (mod d'interface) pour Claude Code. Il ajoute une barre au-dessus de la zone de saisie : jauges du contexte et des limites 5 h et 7 j, état du cache, boutons. S'y ajoutent une ligne de détails, une revue avant compaction, des alertes, la préparation d'un transfert de conversation et une gestion des plugins et connecteurs. Le dépôt est public : `felipemaciasito-cmyk/cockpit`, sous licence Elastic 2.0.
 
-## État actuel (version 0.1.23, branche `main`)
+## État actuel (version 0.1.27, branche `main`)
 
 ### Barre du dessus (jauges et boutons)
 
@@ -41,8 +41,10 @@ Dernière mise à jour : 21 décembre 2026.
 - L'apparence est dans `hooks/lib/looks.ts` : couleurs de l'app (`makeColors`, fichier `make-colors.js` copié depuis la skill `plugin-authoring`, à recopier quand Claude Code change), scène SVG animée en CSS, style des messages, sons. `applyLook` (`actions.ts`) l'applique au chargement des réglages, essaie sans le son puis sans le style si l'app refuse, et efface l'apparence quand on revient à un thème sans apparence. Réglage `look` (`true` par défaut).
 - La scène est dessinée par le hook `ui.render` sur `Backdrop` (`register.tsx`) avec les chiffres de `sceneData` (contexte, limites, cache, Claude au travail, derniers outils, dernière erreur). Elle est redessinée quand ces chiffres changent.
 - Aperçus faits pendant le choix : https://claude.ai/artifact/5TFwHnABWmiWV22XSS8T3E (10 thèmes de barre) et https://claude.ai/artifact/LvynFcKU7bcJjAWpp5tGu2 (thèmes vivants).
-- **Vérifié dans Safari (iPad, claude.ai) :** la scène s'affiche derrière la conversation. En 0.1.23 la scène SVG de Thermique semblait figée et grossière ; en 0.1.24 elle passe par un **shader** (`hooks/lib/thermique.shader.ts`, champ de chaleur tramé Bayer calculé sur le GPU, comme l'aperçu), au-dessus d'une image fixe calculée de la même façon (`heatField`). Dans Safari (iPad), le shader n'est pas joué : l'utilisateur a vu l'image fixe, jugée grossière. En 0.1.25, le shader n'est utilisé que sur la surface `desktop` ; ailleurs, Thermique est une scène SVG légère et subtile (halos doux qui dérivent et respirent, trame fine, balayage lent), où seuls transform et opacity bougent. `/cockpit:doctor` dit pour quelle surface la scène est dessinée. Les 4 autres scènes sont à revoir dans le même esprit (subtil, animé, léger) si elles déplaisent. **0.1.26 :** l'utilisateur veut l'aspect de l'aperçu animé de référence. Hors de l'app ordinateur, Thermique est redessiné **image par image** : `syncSceneClock` (`register.tsx`) avance l'atome `sceneClock` chaque seconde (plus vite quand Claude travaille, pause après 10 min sans activité), et le hook `Backdrop` recalcule l'image (`heatField` + trame Bayer fine par motifs, `looks.ts`). Environ 33 000 caractères par image, donc environ 33 Ko/s pendant l'activité. Attention : la session de test tournait encore en 0.1.24 quand l'utilisateur a dit « ça ne bouge pas » ; on ne sait donc pas si les animations CSS marchent dans Safari.
-- **Non vérifié en vrai :** le shader dans Safari et l'app ordinateur (`Shader` est joué sur `desktop`, l'Svg seul sur `mobile`) ; l'app iPhone ; si un nouveau dessin de la scène relance ses animations de façon gênante ; les sons ; le style des messages.
+- **Vérifié dans Safari (iPad, claude.ai) :** la scène s'affiche derrière la conversation. Safari s'annonce comme surface **`desktop`** (vu dans les événements de session), pas `mobile`. Le shader (0.1.24) n'y était pas joué. La documentation des mods dit qu'une scène animée reste figée sur une surface sans GPU, et range l'onglet de navigateur parmi elles.
+- **Thermique (0.1.27) :** redessiné image par image sur toutes les surfaces. `syncSceneClock` (`register.tsx`) avance l'atome `sceneClock` chaque seconde (plus vite quand Claude travaille, pause après 10 min sans activité), et le hook `Backdrop` recalcule l'image (`heatField` et trame Bayer fine, `looks.ts`), environ 33 Ko. L'utilisateur veut l'aspect de l'aperçu animé de référence. En 0.1.25 et 0.1.26, Safari recevait encore l'image fixe : la condition visait à tort les surfaces autres que `desktop`. Shader supprimé (il reste dans l'historique git, commit 32ed0bf).
+- **Thème gardé entre sessions :** une session cloud démarre sans `~/.claude/cockpit.json`, donc sur `auto`. cockpit lit la variable d'environnement `COCKPIT_THEME` quand aucun thème n'est choisi dans la session.
+- **Non vérifié en vrai :** que Safari affiche bien chaque nouvelle image de Thermique ; l'app ordinateur et l'app iPhone ; les 4 autres scènes, animées en CSS, sans doute figées dans Safari (à passer en image par image si c'est le cas) ; les sons ; le style des messages.
 
 ### Le reste
 
@@ -97,7 +99,7 @@ La documentation de l'API des mods (types de chaque événement et élément) es
 
 ## Reste à faire (dans l'ordre)
 
-0. Vérifier en vrai les thèmes vivants de la 0.1.23 (`/cockpit:theme crepuscule`, etc.) dans l'app ordinateur, l'iPhone et Safari, avec `/cockpit:doctor` (ligne « apparence de l'app »).
+0. Vérifier en vrai les thèmes vivants de la 0.1.27 (`/cockpit:theme crepuscule`, etc.) dans l'app ordinateur, l'iPhone et Safari, avec `/cockpit:doctor` (ligne « apparence de l'app »).
 1. Vérifier en vrai la 0.1.22 : glissement latéral de la barre sur iPhone (« prompt » visible ?), fenêtre « Plugins et connecteurs » (affichage, désactivation d'un plugin `@synced`), séparateurs autour des boutons.
 2. Ajuster `top.numbersBelow` avec les largeurs données par `/cockpit:doctor` (panneau ouvert et fermé), si la bascule en chiffres seuls tombe mal.
 3. Vérifier que le nom du modèle se met à jour dans la barre après un changement (une capture montrait encore « Opus 5.5 » juste après `/model sonnet`).

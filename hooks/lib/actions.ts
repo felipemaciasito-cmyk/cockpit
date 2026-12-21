@@ -68,7 +68,11 @@ async function readText($: $, path: string): Promise<string | null> {
 
 /** Reads the settings file and the theme files; never throws. */
 export async function loadConfig($: $): Promise<Config> {
-  const { config, problems } = parseConfig(await readText($, await configFile($)))
+  const text = await readText($, await configFile($))
+  const { config: fromFile, problems } = parseConfig(text)
+  // A cloud session starts on a new machine, with no settings file: its environment can name the theme.
+  const envTheme = await $.env.get('COCKPIT_THEME')
+  const config = envTheme && fromFile.theme === DEFAULTS.theme && !/"theme"\s*:/.test(text ?? '') ? { ...fromFile, theme: envTheme.trim() } : fromFile
   extraThemes = {}
   themeProblems = []
   const dir = await themesDir($)

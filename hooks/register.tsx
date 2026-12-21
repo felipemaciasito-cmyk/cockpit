@@ -33,7 +33,7 @@ import {
   toMsgs,
 } from './lib/actions'
 import { DEFAULTS, GLYPHS, levelColor, parseValue, setInFile } from './lib/config'
-import type { Role } from './lib/config'
+import type { Role, Theme } from './lib/config'
 import { mcpKey, parsePluginList, prettyServer, serverOfTool } from './lib/core'
 import { bar, styledBar, clockTime, contextPercent, costBuckets, fmtDuration, fmtPct, fmtTokens, fmtUsd, isNum, level, minutesLeft, prettyModel, ring, shortPath, sparkline } from './lib/core'
 import { STATE_WORDS, t } from './lib/i18n'
@@ -245,7 +245,7 @@ let lastActivity = 0
 const FRAME_MS = 1000
 const REST_AFTER_MS = 10 * 60_000
 /** Where the scene was last drawn, for the diagnosis. */
-let lastBackdrop: { scene: string; surface: string; isShader: boolean } | undefined
+let lastBackdrop: { scene: string; surface: string } | undefined
 
 /** Runs work in the background; a failure there (the session ended) is dropped. */
 const bg = (p: Promise<unknown>) => void p.catch(() => undefined)
@@ -393,10 +393,13 @@ export const register: Register = on => {
     if (name) {
       if (!allThemes()[name]) return { text: `${s.themeUnknown(name)}\n${Object.keys(allThemes()).join(', ')}`, ...display }
       const problem = await writeSetting($, 'theme', name)
-      return { text: problem ?? s.themeSet(name), ...display }
+      return { text: problem ?? s.themeSet(name, themeOf(name).look !== undefined), ...display }
     }
-    const lines = Object.values(allThemes()).map(th => `${th.name === cfg.theme ? '●' : '○'} ${th.name.padEnd(10)} ${th.description[cfg.lang]}`)
-    return { text: [s.themesHead, ...lines, '', s.themeFilesHint(await themesDir($))].join('\n'), ...display }
+    const line = (th: Theme) => `${th.name === cfg.theme ? '●' : '○'} ${th.name.padEnd(10)} ${th.description[cfg.lang]}`
+    const all = Object.values(allThemes())
+    const living = all.filter(th => th.look).map(line)
+    const plain = all.filter(th => !th.look).map(line)
+    return { text: [s.themesHead, '', s.themesLiving, ...living, '', s.themesPlain, ...plain, '', s.themeFilesHint(await themesDir($))].join('\n'), ...display }
   })
 
   on('command.run', { command: CMD.config }, async ($, e) => {
@@ -616,30 +619,15 @@ export const register: Register = on => {
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
     if ((e.surface !== 'desktop' && e.surface !== 'mobile') || e.props.plugin !== 'cockpit') return next(e)
     const live = await sceneData($)
-    // Only the desktop app plays shaders: there Thermique's picture stays still under it (by tenths
-    // of the context), elsewhere cockpit redraws it every second from its own clock (scene.every).
-    const isShader = e.props.scene === 'thermique' && e.surface === 'desktop'
-    const isFrames = e.props.scene === 'thermique' && !isShader
-    const data: SceneData = isShader
-      ? { ...live, ctx: Math.round(live.ctx / 10) * 10, errAge: undefined, pulses: [], tools: 0, errors: 0 }
-      : isFrames
-        ? { ...live, t: (await read($, sceneClockAtom)) / 10 }
-        : live
+    // A browser tab calls itself `desktop` too, and holds shaders and CSS animations still there:
+    // Thermique moves by being redrawn, frame by frame, on every surface.
+    const data: SceneData = e.props.scene === 'thermique' ? { ...live, t: (await read($, sceneClockAtom)) / 10 } : live
     const key = `${e.props.scene}|${JSON.stringify(data)}`
     const svg = key === lastScene.key ? lastScene.svg : sceneSvg(e.props.scene, data)
     if (svg === undefined) return next(e)
     lastScene = { key, svg }
-    const { Svg, Shader } = $.ui.resolve(e)
-    lastBackdrop = { scene: e.props.scene, surface: e.surface, isShader }
-    if (isShader) {
-      // Played on the GPU where the app can, over its still picture; the values ease, the shader runs on.
-      const values = { ctx: data.ctx, speed: data.isWorking ? 1 : 0, flare: data.errAge !== undefined ? 1 : 0 }
-      return (
-        <Shader module="./lib/thermique.shader.ts" values={values}>
-          <Svg source={svg} alt={sceneAlt(e.props.scene)} />
-        </Shader>
-      )
-    }
+    const { Svg } = $.ui.resolve(e)
+    lastBackdrop = { scene: e.props.scene, surface: e.surface }
     return <Svg source={svg} alt={sceneAlt(e.props.scene)} isInteractive />
   })
 
@@ -1178,6 +1166,7 @@ async function writeSetting($: $, path: string, value: ReturnType<typeof parseVa
   const r = setInFile(text, path, value)
   if (r.problem !== undefined || r.text === undefined) return r.problem ?? '?'
   await $.fs.write(file, r.text)
+  lastActivity = await $.clock.now()
   syncSceneClock($, await loadConfig($))
   return undefined
 }
@@ -1191,7 +1180,7 @@ function lookLine(cfg: Config, en: boolean): string {
   if (!cfg.look) return `${head} : ${en ? 'off (look false)' : 'désactivée (look false)'}`
   if (r.name !== th.look) return `${head} : ${th.look} · ${en ? 'not set yet' : 'pas encore appliquée'}`
   const drawn = r.isDrawn ? (en ? 'an app draws it' : 'une app la dessine') : `${en ? 'not drawn here' : 'non dessinée ici'}${r.reason ? ` (${r.reason})` : ''}`
-  const where = lastBackdrop ? ` · ${en ? 'scene drawn for' : 'scène dessinée pour'} ${lastBackdrop.surface}${lastBackdrop.isShader ? ' (shader)' : ' (SVG)'}` : ''
+  const where = lastBackdrop ? ` · ${en ? 'scene drawn for' : 'scène dessinée pour'} ${lastBackdrop.surface}` : ''
   return `${head} : ${th.look} · ${drawn}${where}${r.refused ? ` · ${en ? 'refused part' : 'partie refusée'} : ${r.refused}` : ''}`
 }
 
