@@ -34,6 +34,8 @@ export type Pin = { title: string; text: string; source: string }
 export type Config = {
   lang: Lang
   theme: string
+  /** Whether a theme that brings a look also restyles the app (colors, moving scene, messages, sounds). */
+  look: boolean
   icons: 'auto' | IconSet
   top: { state: TopState; autoReduce: boolean; numbersBelow: number }
   thresholds: { context: Thresholds; limits: Thresholds }
@@ -111,6 +113,8 @@ declare module 'claude-code' {
       toolsPane: 'all' | 'errors'
       modelMenu: boolean
       extensions: Extensions
+      isWorking: boolean
+      look: string | null
     }
   }
 }

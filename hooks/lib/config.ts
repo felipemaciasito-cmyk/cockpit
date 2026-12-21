@@ -6,6 +6,7 @@ import type { Config, IconSet, Level } from '../../types'
 export const DEFAULTS: Config = {
   lang: 'fr',
   theme: 'auto',
+  look: true,
   icons: 'auto',
   top: { state: 'full', autoReduce: true, numbersBelow: 50 },
   thresholds: { context: { warn: 50, crit: 80 }, limits: { warn: 50, crit: 85 } },
@@ -218,8 +219,17 @@ export function setInFile(text: string | null, path: string, value: Json | undef
 
 // -------------------------------------------------------------------- themes
 
-/** A theme maps roles to colors: a Claude Code theme key (follows the person's theme) or a raw color. */
-export type Theme = { name: string; description: { fr: string; en: string }; colors: Record<Role, string> }
+/**
+ * How a theme draws the band: the gauge's cells (full, the partial ones from fullest, empty),
+ * colors along the gauge in place of the level's, the mark between pieces and the model's glyph.
+ */
+export type BandStyle = { full: string; part?: string[]; empty: string; ramp?: string[]; sep?: string; model?: string }
+
+/**
+ * A theme maps roles to colors: a Claude Code theme key (follows the person's theme) or a raw color.
+ * `band` restyles the band's gauge and marks; `look` names the app's look (looks.ts) it brings.
+ */
+export type Theme = { name: string; description: { fr: string; en: string }; colors: Record<Role, string>; band?: BandStyle; look?: string }
 export type Role = 'text' | 'muted' | 'sep' | 'ok' | 'warn' | 'crit' | 'accent' | 'model' | 'git' | 'cost' | 'time' | 'cache' | 'cold'
 
 const AUTO: Record<Role, string> = {
@@ -262,6 +272,41 @@ export const THEMES: Record<string, Theme> = {
     description: { fr: 'pour fond clair', en: 'for light backgrounds' },
     colors: { text: '#24292f', muted: '#6e7781', sep: '#afb8c1', ok: '#1a7f37', warn: '#9a6700', crit: '#cf222e', accent: '#8250df', model: '#8250df', git: '#0969da', cost: '#9a6700', time: '#57606a', cache: '#bc4c00', cold: '#0969da' },
   },
+  phosphore: {
+    name: 'phosphore',
+    description: { fr: 'écran cathodique vert ; dans les apps, un radar en fond', en: 'green CRT; in the apps, a radar behind' },
+    colors: { text: '#a8ffbc', muted: '#4f8f5d', sep: '#2a5a36', ok: '#39ff7a', warn: '#e8ff6a', crit: '#ff5a4e', accent: '#39ff7a', model: '#c6ffd3', git: '#6effd2', cost: '#e8ff6a', time: '#5fae73', cache: '#ffc25a', cold: '#7af0ff' },
+    band: { full: '▮', empty: '▯', sep: '┊', model: '◈' },
+    look: 'phosphore',
+  },
+  bayer: {
+    name: 'bayer',
+    description: { fr: '1 bit, deux tons ; dans les apps, une lune tramée en fond', en: '1-bit, two tones; in the apps, a dithered moon behind' },
+    colors: { text: '#e8e4d8', muted: '#8a877d', sep: '#4a4840', ok: '#e8e4d8', warn: '#e8e4d8', crit: '#ff3b1f', accent: '#e8e4d8', model: '#e8e4d8', git: '#b9b5a8', cost: '#e8e4d8', time: '#8a877d', cache: '#e8e4d8', cold: '#8a877d' },
+    band: { full: '█', part: ['▓', '▒'], empty: '░', sep: '╎', model: '◐' },
+    look: 'bayer',
+  },
+  crepuscule: {
+    name: 'crepuscule',
+    description: { fr: 'coucher de soleil électronique ; dans les apps, un soleil qui se couche avec le contexte', en: 'electronic sunset; in the apps, a sun that sets as the context fills' },
+    colors: { text: '#ffe6f4', muted: '#a88bbd', sep: '#55337a', ok: '#5ff2c1', warn: '#ffb347', crit: '#ff3f7f', accent: '#ff5fa2', model: '#ff9ad5', git: '#7ad7ff', cost: '#ffd166', time: '#b49acb', cache: '#ffb347', cold: '#7ad7ff' },
+    band: { full: '▰', empty: '▱', sep: '╱', model: '✧', ramp: ['#ff3f9f', '#ff5a86', '#ff7a66', '#ff9e3d'] },
+    look: 'crepuscule',
+  },
+  thermique: {
+    name: 'thermique',
+    description: { fr: 'caméra infrarouge ; dans les apps, des taches de chaleur en fond', en: 'thermal camera; in the apps, drifting heat behind' },
+    colors: { text: '#f1ecff', muted: '#8f8aab', sep: '#3a3554', ok: '#8b7cff', warn: '#fd9b3f', crit: '#ff3d5a', accent: '#fd9b3f', model: '#ffcf6b', git: '#8b7cff', cost: '#fd9b3f', time: '#8a85a3', cache: '#ff7a3d', cold: '#4fb6ff' },
+    band: { full: '▆', empty: '▁', sep: '┆', model: '✹', ramp: ['#3a1a7a', '#8b1fa9', '#e8384f', '#fd9b3f', '#fff2a8'] },
+    look: 'thermique',
+  },
+  panneau: {
+    name: 'panneau',
+    description: { fr: 'LED ambre ; dans les apps, un panneau qui affiche tes chiffres', en: 'amber LEDs; in the apps, a board showing your figures' },
+    colors: { text: '#ffcf85', muted: '#a8743a', sep: '#4a2a08', ok: '#ffa31a', warn: '#ffd166', crit: '#ff4b2b', accent: '#ffa31a', model: '#ffb84d', git: '#e0b98a', cost: '#ffd166', time: '#a8743a', cache: '#ff8c1a', cold: '#7fb8c9' },
+    band: { full: '●', empty: '·', sep: '╏', model: '◉' },
+    look: 'panneau',
+  },
   mono: {
     name: 'mono',
     description: { fr: 'sans couleur, seuils en gras', en: 'no color, thresholds in bold' },
@@ -291,7 +336,7 @@ export function parseThemeFile(fileName: string, text: string): { theme?: Theme;
   }
   const d = typeof raw.description === 'string' ? raw.description : `${fileName}`
   return {
-    theme: { name, description: { fr: d, en: d }, colors },
+    theme: { name, description: { fr: d, en: d }, colors, band: base.band, look: base.look },
     problem: bad.length ? `${fileName} : rôles inconnus ${bad.join(', ')} (${ROLES.join(', ')})` : undefined,
   }
 }

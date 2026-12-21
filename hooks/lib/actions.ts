@@ -9,6 +9,7 @@ import type { Theme } from './config'
 import { addCostSample, candidates, clip, continuity, fencedOrAll, fmtTokens, guessActions, packPins, parsePick, parsePorcelainV2, slug } from './core'
 import type { Msg } from './core'
 import { t } from './i18n'
+import { lookArgs } from './looks'
 
 // The values the drawings read (types/index.d.ts), declared where they are used so the checker can read them.
 const configAtom = atom({ plugin: 'cockpit', key: 'config' } as const, DEFAULTS as Config)
@@ -18,6 +19,7 @@ const gitAtom = atom({ plugin: 'cockpit', key: 'git' } as const, null as GitInfo
 const iconsAtom = atom({ plugin: 'cockpit', key: 'icons' } as const, 'unicode' as IconSet)
 const isCompactingAtom = atom({ plugin: 'cockpit', key: 'isCompacting' } as const, false)
 const isRewritingAtom = atom({ plugin: 'cockpit', key: 'isRewriting' } as const, false)
+const lookAtom = atom({ plugin: 'cockpit', key: 'look' } as const, null as string | null)
 const lastDraftAtom = atom({ plugin: 'cockpit', key: 'lastDraft' } as const, null as string | null)
 const modelAtom = atom({ plugin: 'cockpit', key: 'model' } as const, '')
 const nowAtom = atom({ plugin: 'cockpit', key: 'now' } as const, 0)
@@ -92,7 +94,48 @@ export async function loadConfig($: $): Promise<Config> {
   await update($, configAtom, () => config)
   await update($, problemsAtom, () => [...problems, ...themeProblems])
   await update($, iconsAtom, () => resolveIcons(config.icons, env))
+  await applyLook($, config)
   return config
+}
+
+/** What the last look call came to, for the diagnosis. */
+let lookResult: { name: string | null; isDrawn?: boolean; reason?: string; refused?: string } = { name: null }
+export const getLookResult = () => lookResult
+
+/**
+ * Sets the app's look the theme brings (colors, scene, messages, sounds), or clears the
+ * one cockpit set when the theme brings none or `look` is off. A build that refuses a
+ * part (sound, then style) gets the look without it. Never throws.
+ */
+export async function applyLook($: $, config: Config): Promise<void> {
+  const th = allThemes()[config.theme]
+  const want = config.look && th?.look ? th.look : null
+  const had = await read($, lookAtom)
+  if (want === null) {
+    if (had !== null) {
+      try {
+        await $.theme.clear()
+      } catch {
+        // nothing to clear here
+      }
+      await update($, lookAtom, () => null)
+    }
+    lookResult = { name: null }
+    return
+  }
+  if (want === had && lookResult.name === want) return
+  let refused: string | undefined
+  for (const args of lookArgs(want)) {
+    try {
+      const r = await $.theme.set(args)
+      await update($, lookAtom, () => want)
+      lookResult = r.isDrawn ? { name: want, isDrawn: true, refused } : { name: want, isDrawn: false, reason: r.reason, refused }
+      return
+    } catch (err) {
+      refused = String((err as Error)?.message ?? err)
+    }
+  }
+  lookResult = { name: want, isDrawn: false, reason: refused, refused }
 }
 
 /** Loads what this session pinned and wrote, kept across restarts under its id. */

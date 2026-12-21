@@ -106,7 +106,8 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 | Réglage | Défaut | Rôle |
 | --- | --- | --- |
 | `lang` | `"fr"` | `"fr"` ou `"en"` : textes de la barre, des notifications et des commandes. |
-| `theme` | `"auto"` | `auto` (couleurs de Claude Code), `aurora`, `nord`, `gruvbox`, `daylight`, `mono`, ou un thème à toi. |
+| `theme` | `"auto"` | `auto` (couleurs de Claude Code), `aurora`, `nord`, `gruvbox`, `daylight`, `mono`, les thèmes vivants `phosphore`, `bayer`, `crepuscule`, `thermique`, `panneau`, ou un thème à toi. |
+| `look` | `true` | Les thèmes vivants changent aussi l'apparence de l'app (voir plus bas). `false` ne garde que la barre. |
 | `icons` | `"auto"` | `unicode`, `nerd` ou `ascii` ; `auto` passe en ASCII si le terminal ne gère pas l'Unicode. |
 | `top.state` | `"full"` | État de départ de la barre : `full`, `reduced`, `hidden`. |
 | `top.autoReduce` | `true` | Réduit la barre pendant que Claude travaille. |
@@ -134,14 +135,29 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 | `bottom.mode` | `"replace"` | `off` retire la flèche ▾ et les détails. Toute autre valeur les garde. |
 | `bottom.segments` | `["model", "tools", "cost", "errors", "duration", "git", "pr", "cwd"]` (`tools` : plugins et connecteurs) | Segments de la ligne de détails (flèche ▾), dans l'ordre. Un clic sur le modèle déplie les autres au-dessus de lui (Opus, Sonnet, Haiku) pour en changer ; un clic sur « N plug. · N con. » ouvre la gestion des plugins et connecteurs ; un clic sur les erreurs ouvre leur liste. |
 
+### Thèmes vivants
+
+Cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les couleurs de l'interface, une **scène animée en fond** qui suit les chiffres de cockpit, la forme de tes messages (app ordinateur) et quelques sons discrets (app ordinateur, après appui sur le haut-parleur). Dans le terminal, seule la barre change : jauge, séparateurs et glyphe du modèle.
+
+| Thème | Barre | Scène en fond |
+| --- | --- | --- |
+| `phosphore` | `▮▮▮▯▯` vert, `┊` | Radar : l'anneau se remplit avec le contexte, chaque appel d'outil allume un écho, le balayage accélère quand Claude travaille. |
+| `bayer` | `██▓░░` deux tons, `╎` | Lune en 1 bit : elle grossit avec le contexte (pleine lune = compaction). |
+| `crepuscule` | `▰▰▱▱` en dégradé, `╱` | Soleil rayé qui se couche à mesure que le contexte se remplit, grille qui défile plus vite quand Claude travaille. |
+| `thermique` | `▆▆▁▁` du violet au jaune, `┆` | Taches de chaleur qui chauffent avec le contexte ; une erreur fait une tache brûlante. |
+| `panneau` | `●●··` ambre, `╏` | Panneau à LED : le contexte en grand, les limites, le cache, les outils et les erreurs qui défilent, « EN COURS » quand Claude travaille. |
+
+`/cockpit:doctor` dit si une app dessine l'apparence (« apparence de l'app »). Revenir à un thème sans apparence (par exemple `auto`) rend à l'app son apparence d'origine.
+
 ### Thèmes à toi
 
-Dépose un fichier JSON dans `~/.claude/cockpit/themes/` (exemple : [`themes/exemple.json`](themes/exemple.json)), puis lance `/cockpit:theme <nom>`. Rôles de couleur : `text`, `muted`, `sep`, `ok`, `warn`, `crit`, `accent`, `model`, `git`, `cost`, `time`, `cache` (cache chaud), `cold` (cache froid).
+Dépose un fichier JSON dans `~/.claude/cockpit/themes/` (exemple : [`themes/exemple.json`](themes/exemple.json)), puis lance `/cockpit:theme <nom>`. Rôles de couleur : `text`, `muted`, `sep`, `ok`, `warn`, `crit`, `accent`, `model`, `git`, `cost`, `time`, `cache` (cache chaud), `cold` (cache froid). Avec `"base"` sur un thème vivant, ton thème garde sa barre et son apparence.
 
 ## Limites connues
 
 - **Coût** : c'est une estimation de Claude Code, pas une facture.
 - **Seuil de compaction** : il vient d'une estimation locale de Claude Code. S'il est inconnu, la jauge se rapporte à la fenêtre entière (voir `/cockpit:doctor`).
+- **Thèmes vivants** : la scène est redessinée quand les chiffres changent, ce qui peut relancer ses animations. Leur rendu dans claude.ai (navigateur) n'est pas encore vérifié.
 - **Icônes Nerd Font** : leurs points de code n'ont pas été vérifiés sur toutes les polices. L'Unicode est utilisé par défaut.
 - **Langue** : les descriptions des commandes dans l'autocomplétion et les messages d'erreur des réglages restent en français.
 - **PR** : il faut la CLI `gh`, connectée à GitHub.

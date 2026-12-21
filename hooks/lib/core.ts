@@ -76,6 +76,27 @@ export function bar(pct: number | undefined, width: number, ascii = false): { fi
   return { filled, empty: '░'.repeat(Math.max(0, width - used)) }
 }
 
+/**
+ * A gauge in a theme's own cells: each cell's text, whether it is lit, and its color
+ * when the theme colors along the gauge (`ramp`, coolest first) rather than by level.
+ */
+export function styledBar(pct: number | undefined, width: number, st: { full: string; part?: string[]; empty: string; ramp?: string[] }): { ch: string; on: boolean; color?: string }[] {
+  const p = isNum(pct) ? Math.max(0, Math.min(100, pct)) : 0
+  const cells = (p / 100) * width
+  const full = Math.floor(cells)
+  const frac = cells - full
+  const out: { ch: string; on: boolean; color?: string }[] = []
+  for (let i = 0; i < width; i++) {
+    const color = st.ramp ? st.ramp[Math.min(st.ramp.length - 1, Math.floor((i / width) * st.ramp.length))] : undefined
+    if (i < full) out.push({ ch: st.full, on: true, color })
+    else if (i === full && frac >= 0.25) {
+      const part = st.part?.length ? st.part[Math.min(st.part.length - 1, Math.floor((1 - frac) * st.part.length))] : frac >= 0.5 ? st.full : undefined
+      out.push(part ? { ch: part, on: true, color } : { ch: st.empty, on: false })
+    } else out.push({ ch: st.empty, on: false })
+  }
+  return out
+}
+
 /** A ring filled by quarters: ○ ◔ ◑ ◕ ●. ASCII: [ ] [.] [:] [=] [#]. */
 export function ring(pct: number | undefined, ascii = false): string {
   const marks = ascii ? (['[ ]', '[.]', '[:]', '[=]', '[#]'] as const) : (['○', '◔', '◑', '◕', '●'] as const)

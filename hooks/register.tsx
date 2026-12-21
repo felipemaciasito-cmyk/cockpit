@@ -15,6 +15,7 @@ import {
   configFile,
   confirmReview,
   fillFromAnswer,
+  getLookResult,
   getRepoNotes,
   loadConfig,
   loadSessionData,
@@ -34,8 +35,10 @@ import {
 import { DEFAULTS, GLYPHS, levelColor, parseValue, setInFile } from './lib/config'
 import type { Role } from './lib/config'
 import { mcpKey, parsePluginList, prettyServer, serverOfTool } from './lib/core'
-import { bar, clockTime, contextPercent, costBuckets, fmtDuration, fmtPct, fmtTokens, fmtUsd, isNum, level, minutesLeft, prettyModel, ring, shortPath, sparkline } from './lib/core'
+import { bar, styledBar, clockTime, contextPercent, costBuckets, fmtDuration, fmtPct, fmtTokens, fmtUsd, isNum, level, minutesLeft, prettyModel, ring, shortPath, sparkline } from './lib/core'
 import { STATE_WORDS, t } from './lib/i18n'
+import { sceneAlt, sceneSvg } from './lib/looks'
+import type { SceneData } from './lib/looks'
 import { VERSION } from './lib/version'
 
 // The values the drawings read (types/index.d.ts), declared where they are used so the checker can read them.
@@ -52,6 +55,7 @@ const gitAtom = atom({ plugin: 'cockpit', key: 'git' } as const, null as GitInfo
 const homeAtom = atom({ plugin: 'cockpit', key: 'home' } as const, '')
 const iconsAtom = atom({ plugin: 'cockpit', key: 'icons' } as const, 'unicode' as IconSet)
 const isCompactingAtom = atom({ plugin: 'cockpit', key: 'isCompacting' } as const, false)
+const isWorkingAtom = atom({ plugin: 'cockpit', key: 'isWorking' } as const, false)
 const isRewritingAtom = atom({ plugin: 'cockpit', key: 'isRewriting' } as const, false)
 const lastDraftAtom = atom({ plugin: 'cockpit', key: 'lastDraft' } as const, null as string | null)
 const modelAtom = atom({ plugin: 'cockpit', key: 'model' } as const, '')
@@ -286,7 +290,10 @@ export const register: Register = on => {
   })
 
   on('turn.start', async ($, e, next) => {
-    if (e.agentId === undefined) working = true
+    if (e.agentId === undefined) {
+      working = true
+      await update($, isWorkingAtom, () => true)
+    }
     return next(e)
   })
 
@@ -294,6 +301,7 @@ export const register: Register = on => {
     const result = await next(e)
     if (e.agentId !== undefined) return result
     working = false
+    await update($, isWorkingAtom, () => false)
     const cfg = await read($, configAtom)
     if (pendingFill) {
       pendingFill = false
@@ -589,6 +597,20 @@ export const register: Register = on => {
     )
   })
 
+  // ------------------------------------------------ the scene behind the app
+  // The look's moving scene (desktop and mobile apps), redrawn when the figures it shows change.
+  let lastScene = { key: '', svg: '' }
+  on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
+    if ((e.surface !== 'desktop' && e.surface !== 'mobile') || e.props.plugin !== 'cockpit') return next(e)
+    const data = await sceneData($)
+    const key = `${e.props.scene}|${JSON.stringify(data)}`
+    const svg = key === lastScene.key ? lastScene.svg : sceneSvg(e.props.scene, data)
+    if (svg === undefined) return next(e)
+    lastScene = { key, svg }
+    const { Svg } = $.ui.resolve(e)
+    return <Svg source={svg} alt={sceneAlt(e.props.scene)} isInteractive />
+  })
+
   // ---------------------------------------------------- the band above prompt
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const state = await read($, topStateAtom)
@@ -599,7 +621,7 @@ export const register: Register = on => {
     const th = themeOf(cfg.theme)
     const ascii = (await read($, iconsAtom)) === 'ascii'
     // The same mark and spacing between every piece of information.
-    const bandSep = ascii ? ' || ' : ' ‖ '
+    const bandSep = ascii ? ' || ' : ` ${th.band?.sep ?? '‖'} `
     const g = await read($, gaugesAtom)
     const at = (await read($, nowAtom)) || (await $.clock.now())
     const ctx = contextPercent(g.tokens, g.threshold, g.windowPct)
@@ -697,7 +719,7 @@ export const register: Register = on => {
     // The other models, one above the other over the model's name, looking like it: only the color varies.
     const menuOpen = detailsOpen && (await read($, modelMenuAtom))
     const current = /(opus|sonnet|haiku)/i.exec(await read($, modelAtom))?.[1]?.toLowerCase()
-    const glyph = GLYPHS[ascii ? 'ascii' : 'unicode'].model
+    const glyph = ascii ? GLYPHS.ascii.model : (th.band?.model ?? GLYPHS.unicode.model)
     const menu = menuOpen ? (
       <Box flexDirection="column">
         {MODELS.filter(m => m.alias !== current).map(m => (
@@ -757,11 +779,37 @@ export const register: Register = on => {
         {fmtPct(ctx)}
       </Text>
     )
+    const styled = !ascii && th.band ? styledBar(ctx, 10, th.band) : null
     const gauge = isTerminal ? (
-      <Text color={th.colors.text}>
-        {s.context} <Text color={levelColor(th, ctxLevel)}>{b.filled}</Text>
-        <Text color={th.colors.muted}>{b.empty}</Text> {pct}
-      </Text>
+      styled ? (
+        <Text color={th.colors.text}>
+          {s.context}{' '}
+          {styled.map(c => (
+            <Text color={c.on ? (c.color ?? levelColor(th, ctxLevel)) : th.colors.sep}>{c.ch}</Text>
+          ))}{' '}
+          {pct}
+        </Text>
+      ) : (
+        <Text color={th.colors.text}>
+          {s.context} <Text color={levelColor(th, ctxLevel)}>{b.filled}</Text>
+          <Text color={th.colors.muted}>{b.empty}</Text> {pct}
+        </Text>
+      )
+    ) : th.band?.ramp ? (
+      // A theme colored along its gauge: the lit part shows the colors it reaches.
+      <Box columnGap={1} alignItems="center" flexShrink={0}>
+        <Text color={th.colors.text}>{s.context}</Text>
+        <Box width={12} height={0.3} backgroundColor="promptBorder">
+          {isNum(ctx) && ctx > 0 ? (
+            <Box width={`${Math.max(1, Math.min(100, Math.round(ctx)))}%`} height={0.3}>
+              {th.band.ramp.slice(0, Math.max(1, Math.ceil((Math.min(100, ctx) / 100) * th.band.ramp.length))).map(c => (
+                <Box flexGrow={1} height={0.3} backgroundColor={c} />
+              ))}
+            </Box>
+          ) : null}
+        </Box>
+        {pct}
+      </Box>
     ) : (
       // App surfaces: a drawn level rather than block characters in a proportional font.
       <Box columnGap={1} alignItems="center" flexShrink={0}>
@@ -868,12 +916,35 @@ export const register: Register = on => {
 type Part = [text: string, color: string, bold?: boolean]
 type Detail = { name: string; prio: number; parts: Part[]; opens?: 'all' | 'errors' | 'model' | 'ext' }
 
+/** The figures a scene shows, rounded so that small changes do not redraw it. */
+async function sceneData($: $): Promise<SceneData> {
+  const g = await read($, gaugesAtom)
+  const c = await read($, countersAtom)
+  const at = await $.clock.now()
+  const ctx = contextPercent(g.tokens, g.threshold, g.windowPct)
+  const recent = [...(c.recent ?? [])].reverse()
+  const lastErr = recent.find(r => r.isError)
+  // Only fresh events animate: older ones are drawn at rest, so a later redraw does not replay them.
+  const fresh = (ms: number) => (ms < 8000 ? Math.round(ms / 1000) * 1000 : 8000)
+  return {
+    ctx: isNum(ctx) ? Math.round(ctx) : 0,
+    five: isNum(g.fiveHour) ? Math.round(g.fiveHour) : undefined,
+    seven: isNum(g.sevenDay) ? Math.round(g.sevenDay) : undefined,
+    cacheMin: g.isWarm ? minutesLeft(g.cacheExpiresAt, at) : 0,
+    isWorking: await read($, isWorkingAtom),
+    tools: c.tools,
+    errors: c.errors,
+    pulses: recent.slice(0, 8).map(r => fresh(at - r.at)),
+    errAge: lastErr && at - lastErr.at < 3000 ? Math.round((at - lastErr.at) / 500) * 500 : undefined,
+  }
+}
+
 /** The bottom line's segments with something to say, in the configured order. */
 async function details($: $, cfg: Config): Promise<{ shown: Detail[]; sep: string; sepColor: string }> {
   const th = themeOf(cfg.theme)
   const s = t(cfg.lang)
   const set = await read($, iconsAtom)
-  const gl = GLYPHS[set]
+  const gl = set === 'unicode' && th.band?.model ? { ...GLYPHS[set], model: th.band.model } : GLYPHS[set]
   const ascii = set === 'ascii'
   const g = await read($, gaugesAtom)
   const at = (await read($, nowAtom)) || (await $.clock.now())
@@ -1055,6 +1126,18 @@ async function writeSetting($: $, path: string, value: ReturnType<typeof parseVa
   return undefined
 }
 
+/** The diagnosis's line on the app's look: which, and whether an app draws it. */
+function lookLine(cfg: Config, en: boolean): string {
+  const th = themeOf(cfg.theme)
+  const r = getLookResult()
+  const head = en ? '  app look' : '  apparence de l’app'
+  if (!th.look) return `${head} : ${en ? 'none with this theme' : 'aucune avec ce thème'}`
+  if (!cfg.look) return `${head} : ${en ? 'off (look false)' : 'désactivée (look false)'}`
+  if (r.name !== th.look) return `${head} : ${th.look} · ${en ? 'not set yet' : 'pas encore appliquée'}`
+  const drawn = r.isDrawn ? (en ? 'an app draws it' : 'une app la dessine') : `${en ? 'not drawn here' : 'non dessinée ici'}${r.reason ? ` (${r.reason})` : ''}`
+  return `${head} : ${th.look} · ${drawn}${r.refused ? ` · ${en ? 'refused part' : 'partie refusée'} : ${r.refused}` : ''}`
+}
+
 async function doctor($: $): Promise<string> {
   const cfg = await read($, configAtom)
   const en = cfg.lang === 'en'
@@ -1079,6 +1162,7 @@ async function doctor($: $): Promise<string> {
     `${ok(problems.length === 0)} ${s.configPath(await configFile($))}`,
     ...problems.map(p => `   - ${p}`),
     `  theme ${cfg.theme} · lang ${cfg.lang} · icons ${await read($, iconsAtom)} · ${en ? 'bar' : 'barre'} ${s.stateNames[await read($, topStateAtom)]} · bottom ${cfg.bottom.mode}`,
+    lookLine(cfg, en),
     `  surfaces : ${surfaces.join(', ') || '—'}${lastAppColumns !== undefined ? ` · ${en ? 'app band' : 'barre (app)'} : ${lastAppColumns} col. (${en ? 'figures only under' : 'chiffres seuls sous'} ${cfg.top.numbersBelow})` : ''}`,
     `${ok(g.threshold !== undefined)} ${en ? 'auto-compaction threshold' : 'seuil de compaction auto'} : ${g.threshold ? fmtTokens(g.threshold) : en ? 'unknown (the gauge uses the whole window)' : 'inconnu (la jauge utilise la fenêtre entière)'} · ${en ? 'window' : 'fenêtre'} ${fmtTokens(g.window)}`,
     `  ${en ? 'model' : 'modèle'} : ${(await read($, modelAtom)) || '?'}`,

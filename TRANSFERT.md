@@ -6,7 +6,7 @@ Dernière mise à jour : 21 décembre 2026.
 
 **cockpit** est un plugin (mod d'interface) pour Claude Code. Il ajoute une barre au-dessus de la zone de saisie : jauges du contexte et des limites 5 h et 7 j, état du cache, boutons. S'y ajoutent une ligne de détails, une revue avant compaction, des alertes, la préparation d'un transfert de conversation et une gestion des plugins et connecteurs. Le dépôt est public : `felipemaciasito-cmyk/cockpit`, sous licence Elastic 2.0.
 
-## État actuel (version 0.1.22, branche `main`, tout est poussé)
+## État actuel (version 0.1.23, branche `main`)
 
 ### Barre du dessus (jauges et boutons)
 
@@ -34,6 +34,14 @@ Dernière mise à jour : 21 décembre 2026.
 - **Plugins :** `claude plugin list --json` (sinon les commandes de `$.command.list()`) ; le bouton lance `claude plugin enable|disable <id>`, effet à la prochaine session. cockpit n'a pas de bouton pour lui-même. Les plugins internes `cc-plugin-…` (marqués `@builtin` par la CLI) sont masqués.
 - Appels comptés : outils `mcp__…` par connecteur, outil `Skill` (`plugin:skill`) par plugin.
 - **Non vérifié en vrai :** que la CLI accepte de désactiver un plugin du compte (`…@synced`) ; l'apparence finale de la fenêtre en 0.1.21.
+
+### Thèmes vivants (0.1.23)
+
+- Cinq thèmes choisis par l'utilisateur : `phosphore`, `bayer`, `crepuscule`, `thermique`, `panneau` (dans `THEMES`, `hooks/lib/config.ts`). Chacun a une barre à lui (`band` : cases de jauge, dégradé `ramp`, séparateur, glyphe du modèle) et une apparence d'app (`look`).
+- L'apparence est dans `hooks/lib/looks.ts` : couleurs de l'app (`makeColors`, fichier `make-colors.js` copié depuis la skill `plugin-authoring`, à recopier quand Claude Code change), scène SVG animée en CSS, style des messages, sons. `applyLook` (`actions.ts`) l'applique au chargement des réglages, essaie sans le son puis sans le style si l'app refuse, et efface l'apparence quand on revient à un thème sans apparence. Réglage `look` (`true` par défaut).
+- La scène est dessinée par le hook `ui.render` sur `Backdrop` (`register.tsx`) avec les chiffres de `sceneData` (contexte, limites, cache, Claude au travail, derniers outils, dernière erreur). Elle est redessinée quand ces chiffres changent.
+- Aperçus faits pendant le choix : https://claude.ai/artifact/5TFwHnABWmiWV22XSS8T3E (10 thèmes de barre) et https://claude.ai/artifact/LvynFcKU7bcJjAWpp5tGu2 (thèmes vivants).
+- **Non vérifié en vrai :** le rendu dans l'app ordinateur, l'app iPhone et Safari ; si un nouveau dessin de la scène relance ses animations de façon gênante ; les sons ; le style des messages.
 
 ### Le reste
 
@@ -88,6 +96,7 @@ La documentation de l'API des mods (types de chaque événement et élément) es
 
 ## Reste à faire (dans l'ordre)
 
+0. Vérifier en vrai les thèmes vivants de la 0.1.23 (`/cockpit:theme crepuscule`, etc.) dans l'app ordinateur, l'iPhone et Safari, avec `/cockpit:doctor` (ligne « apparence de l'app »).
 1. Vérifier en vrai la 0.1.22 : glissement latéral de la barre sur iPhone (« prompt » visible ?), fenêtre « Plugins et connecteurs » (affichage, désactivation d'un plugin `@synced`), séparateurs autour des boutons.
 2. Ajuster `top.numbersBelow` avec les largeurs données par `/cockpit:doctor` (panneau ouvert et fermé), si la bascule en chiffres seuls tombe mal.
 3. Vérifier que le nom du modèle se met à jour dans la barre après un changement (une capture montrait encore « Opus 5.5 » juste après `/model sonnet`).
