@@ -217,7 +217,7 @@ export function setInFile(text: string | null, path: string, value: Json | undef
 
 /** A theme maps roles to colors: a Claude Code theme key (follows the person's theme) or a raw color. */
 export type Theme = { name: string; description: { fr: string; en: string }; colors: Record<Role, string> }
-export type Role = 'text' | 'muted' | 'sep' | 'ok' | 'warn' | 'crit' | 'accent' | 'model' | 'git' | 'cost' | 'time' | 'cache'
+export type Role = 'text' | 'muted' | 'sep' | 'ok' | 'warn' | 'crit' | 'accent' | 'model' | 'git' | 'cost' | 'time' | 'cache' | 'cold'
 
 const AUTO: Record<Role, string> = {
   text: 'text',
@@ -231,7 +231,8 @@ const AUTO: Record<Role, string> = {
   git: 'suggestion',
   cost: 'warning',
   time: 'inactive',
-  cache: 'success',
+  cache: 'warning',
+  cold: '#38bdf8',
 }
 
 const AUTO_THEME: Theme = { name: 'auto', description: { fr: 'suit le thème de Claude Code (clair ou sombre)', en: 'follows Claude Code’s theme (light or dark)' }, colors: AUTO }
@@ -241,27 +242,27 @@ export const THEMES: Record<string, Theme> = {
   aurora: {
     name: 'aurora',
     description: { fr: 'sombre, violet et turquoise', en: 'dark, violet and teal' },
-    colors: { text: '#d8dee9', muted: '#7b8496', sep: '#4c566a', ok: '#5fd7a7', warn: '#ffb86c', crit: '#ff6e6e', accent: '#bd93f9', model: '#bd93f9', git: '#8be9fd', cost: '#f1fa8c', time: '#9aa5b8', cache: '#5fd7a7' },
+    colors: { text: '#d8dee9', muted: '#7b8496', sep: '#4c566a', ok: '#5fd7a7', warn: '#ffb86c', crit: '#ff6e6e', accent: '#bd93f9', model: '#bd93f9', git: '#8be9fd', cost: '#f1fa8c', time: '#9aa5b8', cache: '#ffb86c', cold: '#8be9fd' },
   },
   nord: {
     name: 'nord',
     description: { fr: 'bleus froids et pastel', en: 'cool blues and pastels' },
-    colors: { text: '#d8dee9', muted: '#7b88a1', sep: '#4c566a', ok: '#a3be8c', warn: '#ebcb8b', crit: '#bf616a', accent: '#88c0d0', model: '#88c0d0', git: '#81a1c1', cost: '#ebcb8b', time: '#8fbcbb', cache: '#a3be8c' },
+    colors: { text: '#d8dee9', muted: '#7b88a1', sep: '#4c566a', ok: '#a3be8c', warn: '#ebcb8b', crit: '#bf616a', accent: '#88c0d0', model: '#88c0d0', git: '#81a1c1', cost: '#ebcb8b', time: '#8fbcbb', cache: '#d08770', cold: '#88c0d0' },
   },
   gruvbox: {
     name: 'gruvbox',
     description: { fr: 'chaud et rétro', en: 'warm and retro' },
-    colors: { text: '#ebdbb2', muted: '#928374', sep: '#665c54', ok: '#b8bb26', warn: '#fabd2f', crit: '#fb4934', accent: '#fe8019', model: '#d3869b', git: '#8ec07c', cost: '#fabd2f', time: '#a89984', cache: '#b8bb26' },
+    colors: { text: '#ebdbb2', muted: '#928374', sep: '#665c54', ok: '#b8bb26', warn: '#fabd2f', crit: '#fb4934', accent: '#fe8019', model: '#d3869b', git: '#8ec07c', cost: '#fabd2f', time: '#a89984', cache: '#fe8019', cold: '#83a598' },
   },
   daylight: {
     name: 'daylight',
     description: { fr: 'pour fond clair', en: 'for light backgrounds' },
-    colors: { text: '#24292f', muted: '#6e7781', sep: '#afb8c1', ok: '#1a7f37', warn: '#9a6700', crit: '#cf222e', accent: '#8250df', model: '#8250df', git: '#0969da', cost: '#9a6700', time: '#57606a', cache: '#1a7f37' },
+    colors: { text: '#24292f', muted: '#6e7781', sep: '#afb8c1', ok: '#1a7f37', warn: '#9a6700', crit: '#cf222e', accent: '#8250df', model: '#8250df', git: '#0969da', cost: '#9a6700', time: '#57606a', cache: '#bc4c00', cold: '#0969da' },
   },
   mono: {
     name: 'mono',
     description: { fr: 'sans couleur, seuils en gras', en: 'no color, thresholds in bold' },
-    colors: { text: 'text', muted: 'inactive', sep: 'subtle', ok: 'text', warn: 'text', crit: 'text', accent: 'text', model: 'text', git: 'text', cost: 'text', time: 'inactive', cache: 'text' },
+    colors: { text: 'text', muted: 'inactive', sep: 'subtle', ok: 'text', warn: 'text', crit: 'text', accent: 'text', model: 'text', git: 'text', cost: 'text', time: 'inactive', cache: 'text', cold: 'inactive' },
   },
 }
 

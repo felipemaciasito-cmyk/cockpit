@@ -342,6 +342,8 @@ export const register: Register = on => {
     const s = t(cfg.lang)
     const th = themeOf(cfg.theme)
     const ascii = (await read($, iconsAtom)) === 'ascii'
+    // The same mark and spacing between every piece of information.
+    const bandSep = ascii ? ' || ' : ' ‖ '
     const g = await read($, gaugesAtom)
     const at = (await read($, nowAtom)) || (await $.clock.now())
     const ctx = contextPercent(g.tokens, g.threshold, g.windowPct)
@@ -353,9 +355,9 @@ export const register: Register = on => {
     const isMono = cfg.theme === 'mono'
     const strong = (l: Level) => isMono && (l === 'warn' || l === 'crit')
 
-    // Cache: green while warm, orange in its last five minutes, grey when cold.
+    // Cache: orange while warm, light blue when cold.
     const left = g.isWarm ? minutesLeft(g.cacheExpiresAt, at) : 0
-    const cacheColor = left === 0 ? th.colors.muted : left <= 5 ? th.colors.warn : th.colors.cache
+    const cacheColor = left === 0 ? th.colors.cold : th.colors.cache
     const cacheText = left > 0 ? (reduced ? s.cacheWarmShort(left) : s.cacheWarm(left)) : s.cacheCold
     const cold = left === 0 && isNum(g.recacheTokens) && g.recacheTokens > 0 ? ` · ${s.toReread(fmtTokens(g.recacheTokens))}` : ''
 
@@ -405,7 +407,7 @@ export const register: Register = on => {
       </Button>
     ) : null
     if (reduced) {
-      const sep = <Text color={th.colors.sep}> · </Text>
+      const sep = <Text color={th.colors.sep}>{bandSep}</Text>
       const small = (
         <Box justifyContent="space-between" flexWrap="wrap">
           <Box columnGap={1} alignItems="center">
@@ -475,28 +477,35 @@ export const register: Register = on => {
     )
     // The terminal reduces the band before it would wrap; the apps keep one line and cut
     // the end of the limits and cache text instead, the buttons staying whole at the right.
+    const sepText = <Text color={th.colors.sep}>{bandSep}</Text>
     const row = isTerminal ? (
       <Box justifyContent="space-between" flexWrap="wrap" columnGap={2}>
-        <Box columnGap={2} flexWrap="wrap" alignItems="center">
+        <Box flexWrap="wrap" alignItems="center">
           {arrow}
+          {arrow ? <Text> </Text> : null}
           {gauge}
+          {sepText}
           {limit(s.five, g.fiveHour, g.fiveHourResetsAt)}
+          {sepText}
           {limit(s.seven, g.sevenDay, g.sevenDayResetsAt)}
+          {sepText}
           {cache}
         </Box>
         {buttons}
       </Box>
     ) : (
       <Box justifyContent="space-between" flexWrap="nowrap" columnGap={2} alignItems="center">
-        <Box columnGap={2} flexWrap="nowrap" alignItems="center" flexShrink={1} minWidth={0}>
+        <Box flexWrap="nowrap" alignItems="center" flexShrink={1} minWidth={0}>
           {arrow}
+          {arrow ? <Text> </Text> : null}
           {gauge}
           <Box flexShrink={1} minWidth={0} overflow="hidden">
             <Text wrap="truncate-end">
+              <Text color={th.colors.sep}>{bandSep}</Text>
               {limit(s.five, g.fiveHour, g.fiveHourResetsAt)}
-              {'  '}
+              <Text color={th.colors.sep}>{bandSep}</Text>
               {limit(s.seven, g.sevenDay, g.sevenDayResetsAt)}
-              {'  '}
+              <Text color={th.colors.sep}>{bandSep}</Text>
               {cache}
             </Text>
           </Box>

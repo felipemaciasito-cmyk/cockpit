@@ -20,7 +20,7 @@ describe('the band above the prompt', () => {
         expect((await ui.find({ type: 'Text', text: /^55%/ }))?.text).toBe('55%')
         expect(await ui.find({ type: 'Text', text: '█' })).toBeUndefined()
         const line = await ui.find({ type: 'Text', text: /5 h/ })
-        expect(line?.text).toBe('◑ 5 h 47%  ◔ 7 j 34%  chaud 41 min')
+        expect(line?.text).toBe(' ‖ ◑ 5 h 47% ‖ ◔ 7 j 34% ‖ chaud 41 min')
         expect(line?.props?.wrap).toBe('truncate-end')
       }
       expect(await ui.find({ key: 'rewrite' })).toBeDefined()
@@ -49,12 +49,16 @@ describe('the band above the prompt', () => {
     world(on, { recache: 146_000, five: 88, fiveResetsAt: new Date(T0 + 130 * 60_000).toISOString() })
     await $.session.start(start as never)
     const ui = await $.ui.mount({ ...BAND(), surface: 'terminal' } as never)
-    expect((await ui.find({ type: 'Text', text: /froid/ }))?.text).toBe('froid · 146k à relire')
+    const cold = await ui.find({ type: 'Text', text: /froid/ })
+    expect(cold?.text).toBe('froid · 146k à relire')
+    expect(cold?.props.color).toBe('#38bdf8') // light blue
+    // One mark between every piece of information.
+    expect(await ui.findAll({ type: 'Text', text: ' ‖ ' })).toHaveLength(3)
     expect((await ui.find({ type: 'Text', text: /5 h/ }))?.text).toBe('● 5 h 88% ⟳2h10')
     await ui.unmount()
   })
 
-  test('the last five minutes of cache turn orange', async ($, on) => {
+  test('a warm cache is orange', async ($, on) => {
     world(on, { warmFor: 4 * 60_000 })
     await $.session.start(start as never)
     const ui = await $.ui.mount({ ...BAND(), surface: 'terminal' } as never)
