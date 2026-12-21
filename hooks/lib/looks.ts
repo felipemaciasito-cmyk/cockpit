@@ -101,8 +101,8 @@ function pixText(text: string, x: number, y: number, px: number): string {
     .join('')
 }
 
-const svg = (body: string, style: string, defs: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges"><style>${style}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style><defs>${defs}</defs>${body}</svg>`
+const svg = (body: string, style: string, defs: string, viewBox = `0 0 ${W} ${H}`) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges"><style>${style}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style><defs>${defs}</defs>${body}</svg>`
 
 /** A small stable number from a seed, 0 to 1. */
 function rand(seed: number): number {
@@ -223,53 +223,66 @@ function crepuscule(d: SceneData): string {
 }
 
 const RAMP = ['#07060d', '#2a0f5a', '#7a1fa0', '#e0344f', '#fd9b3f', '#fff2a8']
-const rampAt = (v: number) => RAMP[Math.round(clamp(v, 0, 1) * (RAMP.length - 1))] ?? '#07060d'
 
-/** Heat that drifts and rises with the context; a failed tool call flares for three seconds. */
-function thermique(d: SceneData): string {
-  const T = 0.3 + (clamp(d.ctx) / 100) * 0.7
-  const blobs: [number, number, number, number][] = [
-    [230, 80, 70, 1],
-    [292, 54, 40, 0.8],
-    [190, 46, 34, 0.7],
-    [270, 140, 46, 0.85],
-    [48, 40, 30, 0.55],
-  ]
-  let defs = `<pattern id="px" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0h4v1h-4zM0 0h1v4h-1z" fill="#07060d" opacity=".55"/></pattern>` + dither('gn', '#07060d', 4)
-  let body = `<rect width="${W}" height="${H}" fill="#07060d"/>`
-  blobs.forEach(([x, y, r, k], i) => {
-    const h = T * k
-    // Hard bands, as a thermal camera shows them.
-    const stops = [0, 0.22, 0.45, 0.68, 0.88]
-      .map((o, j) => {
-        const v = h - j * 0.2
-        // The coolest bands fade out, so that blobs overlap without dark rims.
-        const c = `stop-color="${rampAt(Math.max(v, 0.2))}"${v < 0.1 ? ' stop-opacity="0"' : ''}`
-        return `<stop offset="${o}" ${c}/><stop offset="${r1(o + 0.2)}" ${c}/>`
-      })
-      .join('')
-    defs += `<radialGradient id="h${i}">${stops}<stop offset="1" stop-color="#07060d" stop-opacity="0"/></radialGradient>`
-    body += `<g class="b${i % 3}"><circle cx="${x}" cy="${y}" r="${r}" fill="url(#h${i})"/></g>`
-  })
-  if (d.errAge !== undefined && d.errAge < 3000) {
-    defs += `<radialGradient id="fl"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#fff2a8"/><stop offset=".6" stop-color="#e0344f"/><stop offset="1" stop-color="#e0344f" stop-opacity="0"/></radialGradient>`
-    body += `<circle cx="292" cy="160" r="26" fill="url(#fl)" class="fl" style="animation-delay:-${(d.errAge / 1000).toFixed(1)}s"/>`
+/** Heat at a point (x across 0..aspect, y down 0..1) at time t: the shader's sum, in JS. */
+export function heatField(x: number, y: number, t: number, ctx: number, aspect: number): number {
+  const fr = (v: number) => v - Math.floor(v)
+  const hash = (cx: number, cy: number) => fr(Math.sin(cx * 127.1 + cy * 311.7) * 43758.5453)
+  const noise = (qx: number, qy: number) => {
+    const ix = Math.floor(qx)
+    const iy = Math.floor(qy)
+    const fx = qx - ix
+    const fy = qy - iy
+    const ux = fx * fx * (3 - 2 * fx)
+    const uy = fy * fy * (3 - 2 * fy)
+    const a = hash(ix, iy)
+    const b = hash(ix + 1, iy)
+    const c = hash(ix, iy + 1)
+    const d = hash(ix + 1, iy + 1)
+    return (a + (b - a) * ux) * (1 - uy) + (c + (d - c) * ux) * uy
   }
-  const label = `${Math.round(d.ctx)}%`
-  body +=
-    `<rect width="${W}" height="${H}" fill="url(#gn)"/><rect width="${W}" height="${H}" fill="url(#px)"/>` +
-    `<path d="M224 74h12M230 68v12" stroke="#f1ecff"/>` +
-    `<path d="${pixText(label, 240, 60, 2)}" fill="#f1ecff"/>` +
-    // The scale at the left: the hottest at the top.
-    RAMP.slice(1)
-      .reverse()
-      .map((c, i) => `<rect x="14" y="${70 + i * 10}" width="6" height="10" fill="${c}"/>`)
-      .join('')
-  const style =
-    `.b0{animation:d0 23s ease-in-out infinite alternate}.b1{animation:d1 31s ease-in-out infinite alternate}.b2{animation:d2 27s ease-in-out infinite alternate}` +
-    `@keyframes d0{to{transform:translate(14px,-8px)}}@keyframes d1{to{transform:translate(-12px,10px)}}@keyframes d2{to{transform:translate(8px,12px)}}` +
-    `.fl{animation:fl 3s ease-out forwards}@keyframes fl{to{opacity:0}}`
-  return svg(body, style, defs)
+  const blob = (cx: number, cy: number, r: number) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r))
+  let heat = 0
+  heat += blob(aspect * (0.78 + 0.08 * Math.sin(t * 0.21)), 0.42 + 0.1 * Math.cos(t * 0.17), 0.24)
+  heat += blob(aspect * (0.9 + 0.04 * Math.cos(t * 0.13)), 0.2 + 0.06 * Math.sin(t * 0.23), 0.14)
+  heat += blob(aspect * (0.62 + 0.06 * Math.cos(t * 0.19)), 0.24 + 0.08 * Math.sin(t * 0.11), 0.13)
+  heat += blob(aspect * (0.86 + 0.05 * Math.sin(t * 0.27)), 0.72 + 0.08 * Math.cos(t * 0.15), 0.17)
+  heat += blob(aspect * (0.14 + 0.05 * Math.sin(t * 0.16)), 0.22 + 0.07 * Math.cos(t * 0.2), 0.15)
+  heat += blob(aspect * (0.2 + 0.06 * Math.cos(t * 0.12)), 0.78 + 0.05 * Math.sin(t * 0.18), 0.12)
+  const temp = 0.3 + (clamp(ctx) / 100) * 0.7
+  return heat * 0.8 * temp + noise(x * 4 + t * 0.05, y * 4) * 0.15
+}
+
+/**
+ * Thermique's still picture: the shader's field at one moment, dithered into the ramp,
+ * one path a color. The shader plays over it where an app can; it shows alone elsewhere.
+ * It changes by tenths of the context only, so the shader runs on between them.
+ */
+function thermique(d: SceneData): string {
+  const cols = 96
+  const rows = 60
+  const aspect = cols / rows
+  const ctx = Math.round(clamp(d.ctx) / 10) * 10
+  const paths: string[] = RAMP.map(() => '')
+  for (let r = 0; r < rows; r++) {
+    let runStart = 0
+    let runColor = -1
+    for (let c = 0; c <= cols; c++) {
+      let idx = -1
+      if (c < cols) {
+        const level = clamp(heatField(((c + 0.5) / cols) * aspect, (r + 0.5) / rows, 7, ctx, aspect), 0, 1) * 5
+        const lo = Math.floor(level)
+        idx = Math.min(5, lo + (level - lo > ((B4[r % 4]?.[c % 4] ?? 0) + 0.5) / 16 ? 1 : 0))
+      }
+      if (idx !== runColor) {
+        if (runColor > 0) paths[runColor] += `M${runStart} ${r}h${c - runStart}v1h-${c - runStart}z`
+        runStart = c
+        runColor = idx
+      }
+    }
+  }
+  const body = `<rect width="${cols}" height="${rows}" fill="${RAMP[0]}"/>` + paths.map((p, i) => (i > 0 && p ? `<path d="${p}" fill="${RAMP[i]}"/>` : '')).join('')
+  return svg(body, '', '', `0 0 ${cols} ${rows}`)
 }
 
 /** An amber LED board: the context large, the limits and the cache scrolling, “EN COURS” while Claude works. */

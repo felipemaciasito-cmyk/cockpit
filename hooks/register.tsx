@@ -607,7 +607,16 @@ export const register: Register = on => {
     const svg = key === lastScene.key ? lastScene.svg : sceneSvg(e.props.scene, data)
     if (svg === undefined) return next(e)
     lastScene = { key, svg }
-    const { Svg } = $.ui.resolve(e)
+    const { Svg, Shader } = $.ui.resolve(e)
+    if (e.props.scene === 'thermique') {
+      // Played on the GPU where the app can, over its still picture; the values ease, the shader runs on.
+      const values = { ctx: data.ctx, speed: data.isWorking ? 1 : 0, flare: data.errAge !== undefined ? 1 : 0 }
+      return (
+        <Shader module="./lib/thermique.shader.ts" values={values}>
+          <Svg source={svg} alt={sceneAlt(e.props.scene)} />
+        </Shader>
+      )
+    }
     return <Svg source={svg} alt={sceneAlt(e.props.scene)} isInteractive />
   })
 

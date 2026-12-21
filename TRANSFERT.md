@@ -41,7 +41,8 @@ Dernière mise à jour : 21 décembre 2026.
 - L'apparence est dans `hooks/lib/looks.ts` : couleurs de l'app (`makeColors`, fichier `make-colors.js` copié depuis la skill `plugin-authoring`, à recopier quand Claude Code change), scène SVG animée en CSS, style des messages, sons. `applyLook` (`actions.ts`) l'applique au chargement des réglages, essaie sans le son puis sans le style si l'app refuse, et efface l'apparence quand on revient à un thème sans apparence. Réglage `look` (`true` par défaut).
 - La scène est dessinée par le hook `ui.render` sur `Backdrop` (`register.tsx`) avec les chiffres de `sceneData` (contexte, limites, cache, Claude au travail, derniers outils, dernière erreur). Elle est redessinée quand ces chiffres changent.
 - Aperçus faits pendant le choix : https://claude.ai/artifact/5TFwHnABWmiWV22XSS8T3E (10 thèmes de barre) et https://claude.ai/artifact/LvynFcKU7bcJjAWpp5tGu2 (thèmes vivants).
-- **Non vérifié en vrai :** le rendu dans l'app ordinateur, l'app iPhone et Safari ; si un nouveau dessin de la scène relance ses animations de façon gênante ; les sons ; le style des messages.
+- **Vérifié dans Safari (iPad, claude.ai) :** la scène s'affiche derrière la conversation. En 0.1.23 la scène SVG de Thermique semblait figée et grossière ; en 0.1.24 elle passe par un **shader** (`hooks/lib/thermique.shader.ts`, champ de chaleur tramé Bayer calculé sur le GPU, comme l'aperçu), au-dessus d'une image fixe calculée de la même façon (`heatField`). Les autres scènes sont encore en SVG animé par CSS : si elles paraissent figées aussi, les passer en shader de la même façon.
+- **Non vérifié en vrai :** le shader dans Safari et l'app ordinateur (`Shader` est joué sur `desktop`, l'Svg seul sur `mobile`) ; l'app iPhone ; si un nouveau dessin de la scène relance ses animations de façon gênante ; les sons ; le style des messages.
 
 ### Le reste
 
