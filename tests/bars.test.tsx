@@ -108,11 +108,18 @@ describe('the details behind the arrow', () => {
       expect((await ui.find({ key: 'details' }))?.props?.label).toBe('Détails')
       expect((await ui.find({ type: 'Text', text: '▾' }))?.props?.size).toBe('caption')
       await ui.press({ key: 'details' })
-      const line = (await ui.find({ type: 'Text', text: /Opus/ }))?.text ?? ''
-      expect(line).toContain('✦ Opus 5.5')
-      expect(line).toContain('~$3.47')
-      expect(line).toContain('◷ 1h23')
-      expect(line).toContain('▸ …/code/app')
+      // One Text per piece, in order, with the same mark between them.
+      const piece = async (re: RegExp) => (await ui.find({ type: 'Text', text: re }))?.text ?? ''
+      expect(await piece(/Opus/)).toBe('✦ Opus 5.5')
+      expect(await piece(/\$3\.47/)).toBe('~$3.47')
+      expect(await piece(/1h23/)).toBe('◷ 1h23')
+      expect(await piece(/code\/app/)).toBe('▸ …/code/app')
+      const order = (await ui.findAll({ type: 'Text' })).map(x => x.text)
+      const at = (re: RegExp) => order.findIndex(x => re.test(x ?? ''))
+      expect(at(/outil/)).toBeLessThan(at(/\$3\.47/))
+      expect(at(/\$3\.47/)).toBeLessThan(at(/erreur/))
+      expect(await ui.find({ key: 'seg-tools' })).toBeDefined()
+      expect(await ui.find({ key: 'seg-errors' })).toBeDefined()
       expect((await ui.find({ key: 'details' }))?.props?.label).toBe('Masquer les détails')
       expect(await ui.find({ type: 'Text', text: '▴' })).toBeDefined()
       await ui.press({ key: 'details' })
@@ -120,6 +127,37 @@ describe('the details behind the arrow', () => {
       await ui.unmount()
     })
   }
+
+  test('pressing the errors opens a small window that lists only the failed tool calls', async ($, on) => {
+    world(on)
+    let calls = 0
+    on('tool.call', () => (++calls === 2 ? { result: {}, isError: true } : { result: {} }) as never)
+    const opened: string[] = []
+    on('ui.open', (_, e) => {
+      opened.push(String((e as { id?: string }).id))
+      return { value: { isPlaced: true } } as never
+    })
+    on('ui.close', () => ({ value: undefined }) as never)
+    await $.session.start({ ...start, surface: 'desktop' } as never)
+    await $.tool.call({ tool: 'Read', input: { file_path: '/x/a.ts' } } as never).catch(() => undefined)
+    await $.tool.call({ tool: 'Bash', input: { command: 'npm test' } } as never).catch(() => undefined)
+    const ui = await $.ui.mount({ ...BAND({ bodyColumns: 200 }), surface: 'desktop' } as never)
+    await ui.press({ key: 'details' })
+    await ui.press({ key: 'seg-errors' })
+    expect(opened).toContain('cockpit-tools')
+    const pane = await $.ui.mount({
+      plugin: 'cockpit',
+      surface: 'desktop',
+      component: 'Pane',
+      requestId: 'cockpit-tools',
+      props: { title: 'cockpit', isFocused: true, bodyColumns: 100 },
+    } as never)
+    expect(await pane.find({ type: 'Text', text: 'Bash' })).toBeDefined()
+    expect(await pane.find({ type: 'Text', text: 'Read' })).toBeUndefined()
+    expect(await pane.find({ key: 'close' })).toBeDefined()
+    await pane.unmount()
+    await ui.unmount()
+  })
 
   test('the status line and the hint line under the prompt stay the engine\'s', async ($, on) => {
     world(on)

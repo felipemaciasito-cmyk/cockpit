@@ -29,10 +29,12 @@ export const DEFAULTS: Config = {
     taskToast: true,
     taskBeep: false,
   },
-  bottom: { mode: 'replace', segments: ['model', 'cost', 'duration', 'git', 'pr', 'tools', 'cwd'] },
+  bottom: { mode: 'replace', segments: ['model', 'tools', 'cost', 'errors', 'duration', 'git', 'pr', 'cwd'] },
 }
 
-export const SEGMENTS = ['model', 'cost', 'duration', 'git', 'pr', 'tools', 'cwd'] as const
+export const SEGMENTS = ['model', 'tools', 'cost', 'errors', 'duration', 'git', 'pr', 'cwd'] as const
+/** The order before 0.1.16: a saved copy of it moves to the new one. */
+const OLD_SEGMENTS = ['model', 'cost', 'duration', 'git', 'pr', 'tools', 'cwd']
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json }
 
@@ -146,6 +148,7 @@ function check(c: Config, problems: string[]): Config {
     problems.push('compact.repoDir : chemin relatif au dépôt, sans ..')
     out.compact.repoDir = DEFAULTS.compact.repoDir
   }
+  if (out.bottom.segments.join() === OLD_SEGMENTS.join()) out.bottom.segments = [...DEFAULTS.bottom.segments]
   const unknown = out.bottom.segments.filter(s => !(SEGMENTS as readonly string[]).includes(s))
   if (unknown.length) {
     problems.push(`bottom.segments : inconnus ${unknown.join(', ')} (${SEGMENTS.join(', ')})`)

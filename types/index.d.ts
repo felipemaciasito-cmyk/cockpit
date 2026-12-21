@@ -80,7 +80,8 @@ export type Gauges = {
 export type ReviewItem = { id: string; title: string; action: Action; kind: Candidate['kind'] }
 export type Review = { status: 'idle' | 'open' | 'refining' | 'working'; items: ReviewItem[]; note?: string }
 
-export type Counters = { tools: number; errors: number }
+export type ToolRun = { tool: string; label: string; isError: boolean; at: number }
+export type Counters = { tools: number; errors: number; recent: ToolRun[] }
 
 declare module 'claude-code' {
   interface PluginState {
@@ -104,6 +105,7 @@ declare module 'claude-code' {
       home: string
       icons: IconSet
       detailsOpen: boolean
+      toolsPane: 'all' | 'errors'
     }
   }
 }

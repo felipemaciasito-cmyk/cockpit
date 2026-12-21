@@ -34,6 +34,11 @@ const fr = {
   hideDetails: 'Masquer les détails',
   tools: (n: number) => `${n} outil${n > 1 ? 's' : ''}`,
   errors: (n: number) => `${n} erreur${n > 1 ? 's' : ''}`,
+  toolsTitle: 'Outils utilisés',
+  errorsTitle: 'Erreurs des outils',
+  toolsEmpty: 'Rien pour l’instant.',
+  toolsMore: (n: number) => `(les ${n} derniers)`,
+  close: 'Fermer',
   estimate: 'estimation',
 
   // toasts
@@ -166,6 +171,11 @@ const en: Strings = {
   hideDetails: 'Hide details',
   tools: n => `${n} tool${n === 1 ? '' : 's'}`,
   errors: n => `${n} error${n === 1 ? '' : 's'}`,
+  toolsTitle: 'Tools used',
+  errorsTitle: 'Tool errors',
+  toolsEmpty: 'Nothing yet.',
+  toolsMore: n => `(the last ${n})`,
+  close: 'Close',
   estimate: 'estimate',
 
   emptyPrompt: 'The prompt box is empty: write your draft first.',

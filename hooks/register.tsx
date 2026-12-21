@@ -5,7 +5,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Config, CostSample, Counters, Gauges, GitInfo, IconSet, Level, Pin, Review, TopState } from '../types'
+import type { Config, CostSample, Counters, Gauges, GitInfo, IconSet, Level, Pin, Review, ToolRun, TopState } from '../types'
 import {
   allThemes,
   applyMeasure,
@@ -40,7 +40,8 @@ import { VERSION } from './lib/version'
 const configAtom = atom({ plugin: 'cockpit', key: 'config' } as const, DEFAULTS as Config)
 const detailsOpenAtom = atom({ plugin: 'cockpit', key: 'detailsOpen' } as const, false)
 const costsAtom = atom({ plugin: 'cockpit', key: 'costs' } as const, [] as CostSample[])
-const countersAtom = atom({ plugin: 'cockpit', key: 'counters' } as const, { tools: 0, errors: 0 } as Counters)
+const countersAtom = atom({ plugin: 'cockpit', key: 'counters' } as const, { tools: 0, errors: 0, recent: [] } as Counters)
+const toolsPaneAtom = atom({ plugin: 'cockpit', key: 'toolsPane' } as const, 'all' as 'all' | 'errors')
 const cwdAtom = atom({ plugin: 'cockpit', key: 'cwd' } as const, '')
 const gaugesAtom = atom({ plugin: 'cockpit', key: 'gauges' } as const, {} as Gauges)
 const gitAtom = atom({ plugin: 'cockpit', key: 'git' } as const, null as GitInfo | null)
@@ -58,6 +59,31 @@ const reviewAtom = atom({ plugin: 'cockpit', key: 'review' } as const, { status:
 const topStateAtom = atom({ plugin: 'cockpit', key: 'topState' } as const, 'full' as TopState)
 
 type $ = EngineInterface
+
+const TOOLS_PANE = 'cockpit-tools'
+const RECENT_RUNS = 50
+
+/** A short reminder of what a tool call worked on: its command, file, pattern or address. */
+function toolLabel(input: unknown): string {
+  if (!input || typeof input !== 'object') return ''
+  const o = input as Record<string, unknown>
+  for (const k of ['command', 'file_path', 'notebook_path', 'path', 'pattern', 'url', 'query', 'description', 'prompt']) {
+    const v = o[k]
+    if (typeof v === 'string' && v.trim()) {
+      const one = v.trim().replace(/\s+/g, ' ')
+      return one.length > 80 ? `${one.slice(0, 79)}…` : one
+    }
+  }
+  return ''
+}
+
+/** Opens the small window that lists the tool calls, or only the failed ones. */
+async function openToolsPane($: $, which: 'all' | 'errors'): Promise<void> {
+  const s = t((await read($, configAtom)).lang)
+  await update($, toolsPaneAtom, () => which)
+  await $.ui.close({ id: TOOLS_PANE }).catch(() => undefined)
+  void $.ui.open({ id: TOOLS_PANE, title: which === 'errors' ? s.errorsTitle : s.toolsTitle, focus: true, closeOnEscape: true }).catch(() => undefined)
+}
 
 /** Compacter: always at 0, else from that share of the context. */
 function compactShown(ctx: number | undefined, cfg: Config): boolean {
@@ -163,7 +189,8 @@ export const register: Register = on => {
   on('tool.call', async ($, e, next) => {
     const r = await next(e)
     const isError = 'deny' in r || r.isError === true
-    await update($, countersAtom, c => ({ tools: c.tools + 1, errors: c.errors + (isError ? 1 : 0) }))
+    const run: ToolRun = { tool: String(e.tool), label: toolLabel((e as { input?: unknown }).input), isError, at: await $.clock.now() }
+    await update($, countersAtom, c => ({ tools: c.tools + 1, errors: c.errors + (isError ? 1 : 0), recent: [...(c.recent ?? []), run].slice(-RECENT_RUNS) }))
     if (['Bash', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(String(e.tool))) bg(refreshGit($))
     return r
   })
@@ -289,6 +316,37 @@ export const register: Register = on => {
   })
 
   // --------------------------------------------------------- the review pane
+  on('ui.render', { component: 'Pane', requestId: TOOLS_PANE }, async ($, e) => {
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const cfg = await read($, configAtom)
+    const s = t(cfg.lang)
+    const th = themeOf(cfg.theme)
+    const ascii = (await read($, iconsAtom)) === 'ascii'
+    const which = await read($, toolsPaneAtom)
+    const c = await read($, countersAtom)
+    const runs = (c.recent ?? []).filter(r => which === 'all' || r.isError).slice().reverse()
+    const room = Math.max(20, e.props.bodyColumns - 18)
+    const cut = (x: string) => (x.length > room ? `${x.slice(0, room - 1)}…` : x)
+    return (
+      <Box flexDirection="column" gap="sm">
+        <Text dimColor>
+          {which === 'errors' ? s.errors(c.errors) : s.tools(c.tools)} {runs.length < (which === 'errors' ? c.errors : c.tools) ? s.toolsMore(runs.length) : ''}
+        </Text>
+        {runs.length === 0 ? <Text>{s.toolsEmpty}</Text> : null}
+        {runs.map((r, i) => (
+          <Text key={`run-${i}`} wrap="truncate-end">
+            <Text color={r.isError ? th.colors.crit : th.colors.ok}>{r.isError ? (ascii ? 'x' : '✘') : ascii ? 'v' : '✔'} </Text>
+            <Text bold>{r.tool}</Text>
+            {r.label ? <Text color={th.colors.muted}>  {cut(r.label)}</Text> : null}
+          </Text>
+        ))}
+        <Box>
+          <Button key="close" hotkey="x" autoFocus label={s.close} onPress={() => void $.ui.close({ id: TOOLS_PANE })} />
+        </Box>
+      </Box>
+    )
+  })
+
   on('ui.render', { component: 'Pane', requestId: REVIEW_PANE }, async ($, e) => {
     const { Box, Button, Progress, Select, Text } = $.ui.resolve(e)
     const s = t((await read($, configAtom)).lang)
@@ -382,18 +440,31 @@ export const register: Register = on => {
     const d = cfg.bottom.mode !== 'off' ? await details($, cfg) : null
     const hasDetails = !!d && d.shown.length > 0
     const detailsOpen = hasDetails && (await read($, detailsOpenAtom))
+    // Every piece the same: one mark with one space each side; tools and errors open their list.
     const detailsLine = detailsOpen && d ? (
-      <Box flexWrap="nowrap" minWidth={0} overflow="hidden">
-        <Text wrap="truncate-end">
-          {d.shown.flatMap((x, i) => [
-            ...(i > 0 ? [<Text color={d.sepColor}> {d.sep} </Text>] : []),
-            ...x.parts.map(([text, color, bold]) => (
-              <Text color={color} bold={bold}>
-                {text}
-              </Text>
-            )),
-          ])}
-        </Text>
+      <Box flexWrap="nowrap" minWidth={0} overflow="hidden" alignItems="center">
+        {d.shown.flatMap((x, i) => {
+          const body = (
+            <Text wrap="truncate-end">
+              {x.parts.map(([text, color, bold]) => (
+                <Text color={color} bold={bold}>
+                  {text}
+                </Text>
+              ))}
+            </Text>
+          )
+          const open = x.opens
+          return [
+            ...(i > 0 ? [<Text color={d.sepColor}>{bandSep}</Text>] : []),
+            open ? (
+              <Button key={`seg-${x.name}`} plain label={open === 'errors' ? s.errorsTitle : s.toolsTitle} onPress={() => void openToolsPane($, open)}>
+                {body}
+              </Button>
+            ) : (
+              body
+            ),
+          ]
+        })}
       </Box>
     ) : null
     const arrow = hasDetails ? (
@@ -531,7 +602,7 @@ export const register: Register = on => {
 }
 
 type Part = [text: string, color: string, bold?: boolean]
-type Detail = { name: string; prio: number; parts: Part[] }
+type Detail = { name: string; prio: number; parts: Part[]; opens?: 'all' | 'errors' }
 
 /** The bottom line's segments with something to say, in the configured order. */
 async function details($: $, cfg: Config): Promise<{ shown: Detail[]; sep: string; sepColor: string }> {
@@ -544,9 +615,9 @@ async function details($: $, cfg: Config): Promise<{ shown: Detail[]; sep: strin
   const at = (await read($, nowAtom)) || (await $.clock.now())
 
   const built: Detail[] = []
-  const add = (name: string, prio: number, parts: (Part | null | false | '')[]) => {
+  const add = (name: string, prio: number, parts: (Part | null | false | '')[], opens?: 'all' | 'errors') => {
     const kept = parts.filter((p): p is Part => !!p && p[0] !== '')
-    if (kept.length) built.push({ name, prio, parts: kept })
+    if (kept.length) built.push({ name, prio, parts: kept, ...(opens ? { opens } : {}) })
   }
 
   const modelName = await read($, modelAtom)
@@ -573,7 +644,10 @@ async function details($: $, cfg: Config): Promise<{ shown: Detail[]; sep: strin
   const prLabel = await read($, prAtom)
   if (prLabel) add('pr', 4, [[`${gl.pr} ${prLabel}`, th.colors.accent]])
   const c = await read($, countersAtom)
-  if (c.tools > 0) add('tools', 5, [[`${gl.tools} ${s.tools(c.tools)}`, th.colors.muted], c.errors > 0 && [` · ${s.errors(c.errors)}`, th.colors.crit]])
+  if (c.tools > 0) {
+    add('tools', 5, [[`${gl.tools} ${s.tools(c.tools)}`, th.colors.muted]], 'all')
+    add('errors', 5, [[s.errors(c.errors), c.errors > 0 ? th.colors.crit : th.colors.muted]], 'errors')
+  }
   const dir = await read($, cwdAtom)
   if (dir) add('cwd', 3, [[`${gl.dir} ${shortPath(dir, await read($, homeAtom))}`, th.colors.muted]])
 
