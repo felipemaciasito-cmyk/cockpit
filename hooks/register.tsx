@@ -100,12 +100,17 @@ async function refreshExtensions($: $): Promise<void> {
   } catch {
     // no CLI here: the commands name the plugins that are on
   }
-  const plugins: PluginRow[] = listed.length
-    ? listed.map(p => ({ ...p, commands: perPlugin[p.name] ?? 0 }))
-    : Object.entries(perPlugin).map(([name, n]) => ({ id: name, name, version: '', enabled: true, commands: n }))
+  // Claude Code's own bundled plugins (cc-plugin-…) are not the person's to manage here.
+  const plugins: PluginRow[] = (
+    listed.length
+      ? listed.map(p => ({ ...p, commands: perPlugin[p.name] ?? 0 }))
+      : Object.entries(perPlugin).map(([name, n]) => ({ id: name, name, version: '', enabled: true, commands: n }))
+  ).filter(p => !p.name.startsWith('cc-plugin-'))
   const disabled = await disabledServers($)
   await update($, extAtom, x => {
-    const byKey = new Map(x.connectors.map(k => [k.key, k] as const))
+    // A server noted as connected whose tools are gone was renamed or dropped: only what serves tools now counts as on.
+    const known = tools.length > 0 ? x.connectors.filter(k => k.state !== 'on' || perServer[k.key] !== undefined) : x.connectors
+    const byKey = new Map(known.map(k => [k.key, k] as const))
     for (const [key, n] of Object.entries(perServer)) byKey.set(key, { ...(byKey.get(key) ?? { key, name: key }), key, state: 'on', tools: n })
     const connectors = [...byKey.values()].sort((a, b) => prettyServer(a.name).localeCompare(prettyServer(b.name)))
     return { ...x, connectors, plugins: plugins.sort((a, b) => a.name.localeCompare(b.name)), disabled, isLoaded: true }
@@ -458,11 +463,18 @@ export const register: Register = on => {
     const ascii = (await read($, iconsAtom)) === 'ascii'
     const x = await read($, extAtom)
     const dot = (isOn: boolean) => <Text color={isOn ? th.colors.ok : th.colors.muted}>{isOn ? (ascii ? '*' : '●') : ascii ? 'o' : '○'} </Text>
-    const facts = (parts: string[]) => <Text color={th.colors.muted}>  {parts.filter(Boolean).join(' · ')}</Text>
-    const row = (key: string, left: unknown[], button: unknown) => (
-      <Box key={key} justifyContent="space-between" alignItems="center" columnGap={2}>
-        <Text wrap="truncate-end">{left as never}</Text>
-        {button as never}
+    const facts = (parts: string[]) => {
+      const text = parts.filter(Boolean).join(' · ')
+      return text ? <Text color={th.colors.muted}>{`   ${text}`}</Text> : null
+    }
+    // Two lines a row: the name and its switch, then what it holds, so nothing is cut in a narrow window.
+    const row = (key: string, left: unknown[], button: unknown, details?: unknown) => (
+      <Box key={key} flexDirection="column">
+        <Box justifyContent="space-between" alignItems="center" columnGap={2}>
+          <Text wrap="truncate-end">{left as never}</Text>
+          {button as never}
+        </Box>
+        {details as never}
       </Box>
     )
     return (
@@ -477,8 +489,9 @@ export const register: Register = on => {
           const canToggle = k.state !== 'auth'
           return row(
             `con-${k.key}`,
-            [dot(k.state === 'on' && !off), <Text>{prettyServer(k.name)}</Text>, facts([state, k.state === 'on' ? s.extCalls(calls) : '', k.tools ? s.extTools(k.tools) : ''])],
+            [dot(k.state === 'on' && !off), <Text>{prettyServer(k.name)}</Text>],
             canToggle ? <Button key={`con-btn-${k.key}`} label={off ? s.extEnable : s.extDisable} onPress={() => void toggleConnector($, k)} /> : null,
+            facts([state, k.state === 'on' ? s.extCalls(calls) : '', k.tools ? s.extTools(k.tools) : '']),
           )
         })}
         <Text bold>{s.extPlugins}</Text>
@@ -488,12 +501,9 @@ export const register: Register = on => {
           const calls = x.calls[`plugin:${p.name}`] ?? 0
           return row(
             `plug-${p.id}`,
-            [
-              dot(p.enabled),
-              <Text>{p.version ? `${p.name} ${p.version}` : p.name}</Text>,
-              facts([p.enabled ? '' : s.extOff, p.commands ? s.extCommands(p.commands) : '', calls ? s.extCalls(calls) : '', isSelf ? s.extSelf : '']),
-            ],
+            [dot(p.enabled), <Text>{p.version ? `${p.name} ${p.version}` : p.name}</Text>],
             isSelf ? null : <Button key={`plug-btn-${p.id}`} label={p.enabled ? s.extDisable : s.extEnable} onPress={() => void togglePlugin($, p)} />,
+            facts([p.enabled ? '' : s.extOff, p.commands ? s.extCommands(p.commands) : '', calls ? s.extCalls(calls) : '', isSelf ? s.extSelf : '']),
           )
         })}
         <Text dimColor>{s.extNote}</Text>
@@ -643,9 +653,12 @@ export const register: Register = on => {
           )
           const open = x.opens
           // A piece and the mark before it never shrink apart: what does not fit is cut at the end.
+          // A Button keeps its own margin in the apps: the mark drops the space on that side.
+          const before = d.shown[i - 1]?.opens !== undefined && !isTerminal
+          const mark = (before ? bandSep.trimStart() : bandSep).replace(/ $/, open && !isTerminal ? '' : ' ')
           return [
             <Box key={`piece-${x.name}`} flexShrink={0} alignItems="center">
-              {i > 0 ? <Text color={d.sepColor}>{bandSep}</Text> : null}
+              {i > 0 ? <Text color={d.sepColor}>{mark}</Text> : null}
               {open ? (
                 <Button
                   key={`seg-${x.name}`}
@@ -790,10 +803,10 @@ export const register: Register = on => {
           {arrow}
           {arrow ? <Text> </Text> : null}
           {pct}
-          {sepText}
-          {figure(g.fiveHour)}
-          {sepText}
-          {figure(g.sevenDay)}
+          {isNum(g.fiveHour) ? sepText : null}
+          {isNum(g.fiveHour) ? figure(g.fiveHour) : null}
+          {isNum(g.sevenDay) ? sepText : null}
+          {isNum(g.sevenDay) ? figure(g.sevenDay) : null}
           {sepText}
           <Text color={cacheColor}>{left > 0 ? s.minutes(left) : s.cacheCold}</Text>
         </Box>

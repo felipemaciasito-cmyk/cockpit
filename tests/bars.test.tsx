@@ -32,7 +32,7 @@ describe('the band above the prompt', () => {
   test('a narrow app band keeps only the figures, the buttons whole', async ($, on) => {
     world(on, { tokens: 88_000, threshold: 160_000, five: 47, seven: 34, warmFor: 41 * 60_000 })
     await $.session.start({ ...start, surface: 'desktop' } as never)
-    const ui = await $.ui.mount({ ...BAND({ bodyColumns: 60 }), surface: 'desktop' } as never)
+    const ui = await $.ui.mount({ ...BAND({ bodyColumns: 40 }), surface: 'desktop' } as never)
     expect(await ui.find({ type: 'Text', text: /Contexte/ })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: '47%' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: '34%' })).toBeDefined()
@@ -151,6 +151,7 @@ describe('the details behind the arrow', () => {
     on('command.list', () => ({ value: [
       { name: 'cockpit:doctor', description: '', source: 'plugin', plugin: 'cockpit', isFullscreen: false },
       { name: 'engineering:debug', description: '', source: 'plugin', plugin: 'engineering', isFullscreen: false },
+      { name: 'cc-plugin-privacy:check', description: '', source: 'plugin', plugin: 'cc-plugin-privacy', isFullscreen: false },
     ] }) as never)
     const opened: string[] = []
     on('ui.open', (_, e) => {
@@ -176,9 +177,11 @@ describe('the details behind the arrow', () => {
       props: { title: 'cockpit', isFocused: true, bodyColumns: 100 },
     } as never)
     expect(await pane.find({ type: 'Text', text: 'Gmail' })).toBeDefined()
-    expect(await pane.find({ type: 'Text', text: /1 appel · 2 outils/ })).toBeDefined()
+    expect((await pane.find({ type: 'Text', text: /1 appel · 2 outils/ }))?.text).toBe('   1 appel · 2 outils')
     expect(await pane.find({ key: 'con-btn-claude_ai_Gmail' })).toBeDefined()
     expect(await pane.find({ key: 'plug-btn-engineering' })).toBeDefined()
+    // Claude Code's own bundled plugins are left out.
+    expect(await pane.find({ key: 'plug-btn-cc-plugin-privacy' })).toBeUndefined()
     // cockpit cannot switch itself off from its own window.
     expect(await pane.find({ key: 'plug-btn-cockpit' })).toBeUndefined()
     await pane.unmount()
@@ -249,7 +252,7 @@ describe('the band in less room, and the Rewrite button', () => {
     expect((await narrow.find({ type: 'Text', text: /^ctx/ }))?.text).toBe('ctx 55%')
     await narrow.unmount()
     // In the apps the band wraps by itself: it stays full whatever bodyColumns says.
-    const app = await $.ui.mount({ ...BAND({ bodyColumns: 60 }), surface: 'desktop' } as never)
+    const app = await $.ui.mount({ ...BAND({ bodyColumns: 40 }), surface: 'desktop' } as never)
     expect(await app.find({ type: 'Text', text: /^ctx/ })).toBeUndefined()
     expect(await app.find({ key: 'rewrite' })).toBeDefined()
     await app.unmount()
