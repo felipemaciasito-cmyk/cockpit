@@ -8,6 +8,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Config, Connector, CostSample, Counters, Extensions, Gauges, GitInfo, IconSet, Level, Pin, PluginRow, Review, ToolRun, TopState } from '../types'
 import {
   allThemes,
+  applyLook,
   applyMeasure,
   beep,
   cancelReview,
@@ -37,8 +38,8 @@ import type { Role, Theme } from './lib/config'
 import { mcpKey, parsePluginList, prettyServer, serverOfTool } from './lib/core'
 import { bar, styledBar, clockTime, contextPercent, costBuckets, fmtDuration, fmtPct, fmtTokens, fmtUsd, isNum, level, minutesLeft, prettyModel, ring, shortPath, sparkline } from './lib/core'
 import { STATE_WORDS, t } from './lib/i18n'
-import { sceneAlt, sceneSvg } from './lib/looks'
-import type { SceneData } from './lib/looks'
+import { isVariant, sceneAlt, sceneName, sceneSvg, VARIANTS } from './lib/looks'
+import type { SceneData, Variant } from './lib/looks'
 import { VERSION } from './lib/version'
 
 // The values the drawings read (types/index.d.ts), declared where they are used so the checker can read them.
@@ -56,6 +57,7 @@ const homeAtom = atom({ plugin: 'cockpit', key: 'home' } as const, '')
 const iconsAtom = atom({ plugin: 'cockpit', key: 'icons' } as const, 'unicode' as IconSet)
 const isCompactingAtom = atom({ plugin: 'cockpit', key: 'isCompacting' } as const, false)
 const sceneClockAtom = atom({ plugin: 'cockpit', key: 'sceneClock' } as const, 0)
+const variantPickAtom = atom({ plugin: 'cockpit', key: 'variantPick' } as const, null as Variant | null)
 const isWorkingAtom = atom({ plugin: 'cockpit', key: 'isWorking' } as const, false)
 const isRewritingAtom = atom({ plugin: 'cockpit', key: 'isRewriting' } as const, false)
 const lastDraftAtom = atom({ plugin: 'cockpit', key: 'lastDraft' } as const, null as string | null)
@@ -70,6 +72,7 @@ const topStateAtom = atom({ plugin: 'cockpit', key: 'topState' } as const, 'full
 type $ = EngineInterface
 
 const EXT_PANE = 'cockpit-extensions'
+const VARIANT_PANE = 'cockpit-variant'
 const DISABLED_KEY = 'connectors:disabled'
 
 /** The connectors cockpit holds back at a session's start (their keys), kept across sessions. */
@@ -120,6 +123,45 @@ async function refreshExtensions($: $): Promise<void> {
     const connectors = [...byKey.values()].sort((a, b) => prettyServer(a.name).localeCompare(prettyServer(b.name)))
     return { ...x, connectors, plugins: plugins.sort((a, b) => a.name.localeCompare(b.name)), disabled, isLoaded: true }
   })
+}
+
+/** Opens the choice of Thermique's variant, on the one in use. */
+async function openVariantPane($: $): Promise<void> {
+  const cfg = await read($, configAtom)
+  await update($, variantPickAtom, () => cfg.variant)
+  const mine = ++variantAsk
+  // Resolves when the pane closes, whoever closes it; a kept variant has already ended the choice.
+  const ended = $.ui.open({ id: VARIANT_PANE, title: t(cfg.lang).variantTitle, focus: true, closeOnEscape: true, holdToasts: true, rows: 9, wait: true })
+  bg(ended.catch(() => undefined).then(() => (mine === variantAsk ? undoVariantPick($) : undefined)))
+}
+
+/** Escape, or the pane's close mark: back to the variant in use. */
+async function undoVariantPick($: $): Promise<void> {
+  if ((await read($, variantPickAtom)) === null) return
+  await update($, variantPickAtom, () => null)
+  await applyLook($, await read($, configAtom))
+}
+
+/** Shows a variant behind the app without keeping it. */
+async function showVariant($: $, v: Variant): Promise<void> {
+  const pick = await read($, variantPickAtom)
+  if (pick === null || pick === v) return
+  await update($, variantPickAtom, () => v)
+  await applyLook($, { ...(await read($, configAtom)), variant: v })
+}
+
+async function keepVariant($: $, v: Variant): Promise<void> {
+  const problem = await writeSetting($, 'variant', v)
+  await dropVariantPick($)
+  const s = t((await read($, configAtom)).lang)
+  $.ui.toast(problem ?? s.variantKept(s.variantNames[v]))
+}
+
+/** Closes the choice, if open, with nothing to go back to. */
+async function dropVariantPick($: $): Promise<void> {
+  if ((await read($, variantPickAtom)) === null) return
+  await update($, variantPickAtom, () => null)
+  await $.ui.close({ id: VARIANT_PANE }).catch(() => undefined)
 }
 
 /** Opens the window of plugins and connectors, read afresh. */
@@ -244,6 +286,8 @@ let lastActivity = 0
 /** A frame a second; the scene rests after this long with nothing happening, to spare data. */
 const FRAME_MS = 1000
 const REST_AFTER_MS = 10 * 60_000
+/** Which opening of the variants' pane is the latest: an earlier one's end changes nothing. */
+let variantAsk = 0
 /** Where the scene was last drawn, for the diagnosis. */
 let lastBackdrop: { scene: string; surface: string } | undefined
 
@@ -389,11 +433,25 @@ export const register: Register = on => {
   on('command.run', { command: CMD.theme }, async ($, e) => {
     const cfg = await read($, configAtom)
     const s = t(cfg.lang)
-    const name = (e.args ?? '').trim()
+    const typed = (e.args ?? '').trim()
+    // “thermique bandes” names a variant too; a theme file's name is taken as it is written.
+    const [, variant] = /^thermique\s+(\S+)$/i.exec(typed) ?? []
+    const name = variant ? 'thermique' : allThemes()[typed] ? typed : typed.toLowerCase()
     if (name) {
+      await dropVariantPick($)
+      if (variant) {
+        const v = variant.toLowerCase()
+        if (!isVariant(v)) return { text: s.variantUnknown(variant), ...display }
+        const problem = await writeSetting($, 'variant', v)
+        if (problem) return { text: problem, ...display }
+      }
       if (!allThemes()[name]) return { text: `${s.themeUnknown(name)}\n${Object.keys(allThemes()).join(', ')}`, ...display }
       const problem = await writeSetting($, 'theme', name)
-      return { text: problem ?? s.themeSet(name, themeOf(name).look !== undefined), ...display }
+      if (problem) return { text: problem, ...display }
+      const said = s.themeSet(name, themeOf(name).look !== undefined)
+      if (variant || !cfg.look || themeOf(name).look !== 'thermique') return { text: said, ...display }
+      await openVariantPane($)
+      return { text: `${said}\n${s.variantAsk}`, ...display }
     }
     const line = (th: Theme) => `${th.name === cfg.theme ? '●' : '○'} ${th.name.padEnd(10)} ${th.description[cfg.lang]}`
     const all = Object.values(allThemes())
@@ -538,6 +596,32 @@ export const register: Register = on => {
     )
   })
 
+  // Choosing Thermique's variant: the arrows move the ring, each move shows the variant behind the
+  // app, Enter keeps it, Escape goes back. A press on one not yet shown only shows it, for a
+  // surface that moves its ring without saying so.
+  on('ui.render', { component: 'Pane', requestId: VARIANT_PANE }, async ($, e) => {
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const cfg = await read($, configAtom)
+    const s = t(cfg.lang)
+    const pick = (await read($, variantPickAtom)) ?? cfg.variant
+    return (
+      <Box flexDirection="column" gap="sm">
+        {VARIANTS.map(v => (
+          <Box key={`row-${v}`} columnGap={1} alignItems="center">
+            <Button key={v} {...(v === pick ? { autoFocus: true as const } : {})} label={`${v === pick ? '●' : '○'} ${s.variantNames[v]}`} onPress={() => void (v === pick ? keepVariant($, v) : showVariant($, v))} />
+            <Text dimColor>{s.variantInfo[v]}</Text>
+          </Box>
+        ))}
+        <Text dimColor>{s.variantHint}</Text>
+      </Box>
+    )
+  })
+  on('ui.focus', { requestId: VARIANT_PANE }, async ($, e, next) => {
+    const r = await next(e)
+    if (isVariant(e.element) && !('deny' in r)) bg(showVariant($, e.element))
+    return r
+  })
+
   on('ui.render', { component: 'Pane', requestId: TOOLS_PANE }, async ($, e) => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const cfg = await read($, configAtom)
@@ -621,7 +705,7 @@ export const register: Register = on => {
     const live = await sceneData($)
     // A browser tab calls itself `desktop` too, and holds shaders and CSS animations still there:
     // Thermique moves by being redrawn, frame by frame, on every surface.
-    const data: SceneData = e.props.scene === 'thermique' ? { ...live, t: (await read($, sceneClockAtom)) / 10 } : live
+    const data: SceneData = e.props.scene.startsWith('thermique') ? { ...live, t: (await read($, sceneClockAtom)) / 10 } : live
     const key = `${e.props.scene}|${JSON.stringify(data)}`
     const svg = key === lastScene.key ? lastScene.svg : sceneSvg(e.props.scene, data)
     if (svg === undefined) return next(e)
@@ -1178,10 +1262,11 @@ function lookLine(cfg: Config, en: boolean): string {
   const head = en ? '  app look' : '  apparence de l’app'
   if (!th.look) return `${head} : ${en ? 'none with this theme' : 'aucune avec ce thème'}`
   if (!cfg.look) return `${head} : ${en ? 'off (look false)' : 'désactivée (look false)'}`
-  if (r.name !== th.look) return `${head} : ${th.look} · ${en ? 'not set yet' : 'pas encore appliquée'}`
+  const name = sceneName(th.look, cfg.variant)
+  if (r.name !== name) return `${head} : ${name} · ${en ? 'not set yet' : 'pas encore appliquée'}`
   const drawn = r.isDrawn ? (en ? 'an app draws it' : 'une app la dessine') : `${en ? 'not drawn here' : 'non dessinée ici'}${r.reason ? ` (${r.reason})` : ''}`
   const where = lastBackdrop ? ` · ${en ? 'scene drawn for' : 'scène dessinée pour'} ${lastBackdrop.surface}` : ''
-  return `${head} : ${th.look} · ${drawn}${where}${r.refused ? ` · ${en ? 'refused part' : 'partie refusée'} : ${r.refused}` : ''}`
+  return `${head} : ${name} · ${drawn}${where}${r.refused ? ` · ${en ? 'refused part' : 'partie refusée'} : ${r.refused}` : ''}`
 }
 
 async function doctor($: $): Promise<string> {

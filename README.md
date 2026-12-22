@@ -108,6 +108,7 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 | `lang` | `"fr"` | `"fr"` ou `"en"` : textes de la barre, des notifications et des commandes. |
 | `theme` | `"auto"` | `auto` (couleurs de Claude Code), `aurora`, `nord`, `gruvbox`, `daylight`, `mono`, les thèmes vivants `phosphore`, `bayer`, `crepuscule`, `thermique`, `panneau`, ou un thème à toi. |
 | `look` | `true` | Les thèmes vivants changent aussi l'apparence de l'app (voir plus bas). `false` ne garde que la barre. |
+| `variant` | `"fondu"` | Fond de `thermique` : `fondu`, `bandes` ou `organic`. |
 | `icons` | `"auto"` | `unicode`, `nerd` ou `ascii` ; `auto` passe en ASCII si le terminal ne gère pas l'Unicode. |
 | `top.state` | `"full"` | État de départ de la barre : `full`, `reduced`, `hidden`. |
 | `top.autoReduce` | `true` | Réduit la barre pendant que Claude travaille. |
@@ -148,6 +149,14 @@ Cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les co
 | `panneau` | `●●··` ambre, `╏` | Panneau à LED : le contexte en grand, les limites, le cache, les outils et les erreurs qui défilent, « EN COURS » quand Claude travaille. |
 
 `/cockpit:doctor` dit si une app dessine l'apparence (« apparence de l'app »). Revenir à un thème sans apparence (par exemple `auto`) rend à l'app son apparence d'origine.
+
+**Variantes de `thermique` :** `/cockpit:theme thermique` ouvre un choix. ↑ et ↓ affichent la variante derrière l'app, Entrée la garde, Échap revient à la précédente. `/cockpit:theme thermique bandes` choisit directement.
+
+| Variante | Fond |
+| --- | --- |
+| `fondu` | Champ de chaleur entier, flouté derrière la conversation. |
+| `bandes` | La chaleur monte du bas de l'écran, à la hauteur du contexte. |
+| `organic` | Champ de chaleur entier, assombri, sans flou ni colonne. |
 
 **Garder un thème dans les sessions cloud :** chaque nouvelle session cloud démarre sur une machine neuve, sans tes réglages. Ajoute la variable `COCKPIT_THEME` (par exemple `thermique`) à ton environnement cloud : cockpit la lit quand aucun thème n'a été choisi dans la session.
 

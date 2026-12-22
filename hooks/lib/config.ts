@@ -7,6 +7,7 @@ export const DEFAULTS: Config = {
   lang: 'fr',
   theme: 'auto',
   look: true,
+  variant: 'fondu',
   icons: 'auto',
   top: { state: 'full', autoReduce: true, numbersBelow: 50 },
   thresholds: { context: { warn: 50, crit: 80 }, limits: { warn: 50, crit: 85 } },
@@ -105,6 +106,7 @@ function mergeInto(base: unknown, user: unknown, path: string, problems: string[
 const ENUMS: Record<string, readonly string[]> = {
   lang: ['fr', 'en'],
   icons: ['auto', 'unicode', 'nerd', 'ascii'],
+  variant: ['fondu', 'bandes', 'organic'],
   'top.state': ['full', 'reduced', 'hidden'],
   'compact.review': ['model', 'local', 'off'],
   'bottom.mode': ['replace', 'below', 'off'],

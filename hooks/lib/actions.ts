@@ -9,7 +9,7 @@ import type { Theme } from './config'
 import { addCostSample, candidates, clip, continuity, fencedOrAll, fmtTokens, guessActions, packPins, parsePick, parsePorcelainV2, slug } from './core'
 import type { Msg } from './core'
 import { t } from './i18n'
-import { lookArgs } from './looks'
+import { lookArgs, sceneName } from './looks'
 
 // The values the drawings read (types/index.d.ts), declared where they are used so the checker can read them.
 const configAtom = atom({ plugin: 'cockpit', key: 'config' } as const, DEFAULTS as Config)
@@ -113,7 +113,7 @@ export const getLookResult = () => lookResult
  */
 export async function applyLook($: $, config: Config): Promise<void> {
   const th = allThemes()[config.theme]
-  const want = config.look && th?.look ? th.look : null
+  const want = config.look && th?.look ? sceneName(th.look, config.variant) : null
   const had = await read($, lookAtom)
   if (want === null) {
     if (had !== null) {

@@ -36,6 +36,8 @@ export type Config = {
   theme: string
   /** Whether a theme that brings a look also restyles the app (colors, moving scene, messages, sounds). */
   look: boolean
+  /** How Thermique's background meets the conversation. */
+  variant: 'fondu' | 'bandes' | 'organic'
   icons: 'auto' | IconSet
   top: { state: TopState; autoReduce: boolean; numbersBelow: number }
   thresholds: { context: Thresholds; limits: Thresholds }
@@ -115,6 +117,8 @@ declare module 'claude-code' {
       extensions: Extensions
       isWorking: boolean
       sceneClock: number
+      /** The variant shown while the person chooses one; null when no choice is open. */
+      variantPick: Config['variant'] | null
       look: string | null
     }
   }

@@ -27,7 +27,26 @@ type LookDef = {
   grays: [string, string, string, string, string, string, string] // surface-0..3, text primary, secondary, muted
   style: ThemeStyle
   sound: ThemeSound
-  scene: (d: SceneData) => string
+  scene: (d: SceneData, variant: Variant) => string
+}
+
+/** How Thermique's scene meets the conversation; the other scenes have the first alone. */
+export const VARIANTS = ['fondu', 'bandes', 'organic'] as const
+export type Variant = (typeof VARIANTS)[number]
+export const isVariant = (v: unknown): v is Variant => (VARIANTS as readonly unknown[]).includes(v)
+
+/** The app's panels over the scene: frosted, a plain veil over the rising heat, or next to nothing. */
+const GLASS: Record<Variant, { blur: number; opacity: number }> = {
+  fondu: { blur: 12, opacity: 0.72 },
+  bandes: { blur: 0, opacity: 0.55 },
+  organic: { blur: 0, opacity: 0.15 },
+}
+
+/** A scene's name on `$.theme.set`: the look, and its variant when it is not the first. */
+export const sceneName = (look: string, variant: string) => (look === 'thermique' && isVariant(variant) && variant !== 'fondu' ? `${look}-${variant}` : look)
+function splitScene(scene: string): { look: string; variant: Variant } {
+  const [look = '', v] = scene.split('-')
+  return { look, variant: isVariant(v) ? v : 'fondu' }
 }
 
 // ------------------------------------------------------------------ helpers
@@ -225,23 +244,25 @@ function crepuscule(d: SceneData): string {
 
 const RAMP = ['#07060d', '#2a0f5a', '#7a1fa0', '#e0344f', '#fd9b3f', '#fff2a8']
 
-/** Heat at a point (x across 0..aspect, y down 0..1) at time t. */
-export function heatField(x: number, y: number, t: number, ctx: number, aspect: number): number {
+/** Smooth value noise, 0 to 1. */
+function noise(qx: number, qy: number): number {
   const fr = (v: number) => v - Math.floor(v)
   const hash = (cx: number, cy: number) => fr(Math.sin(cx * 127.1 + cy * 311.7) * 43758.5453)
-  const noise = (qx: number, qy: number) => {
-    const ix = Math.floor(qx)
-    const iy = Math.floor(qy)
-    const fx = qx - ix
-    const fy = qy - iy
-    const ux = fx * fx * (3 - 2 * fx)
-    const uy = fy * fy * (3 - 2 * fy)
-    const a = hash(ix, iy)
-    const b = hash(ix + 1, iy)
-    const c = hash(ix, iy + 1)
-    const d = hash(ix + 1, iy + 1)
-    return (a + (b - a) * ux) * (1 - uy) + (c + (d - c) * ux) * uy
-  }
+  const ix = Math.floor(qx)
+  const iy = Math.floor(qy)
+  const fx = qx - ix
+  const fy = qy - iy
+  const ux = fx * fx * (3 - 2 * fx)
+  const uy = fy * fy * (3 - 2 * fy)
+  const a = hash(ix, iy)
+  const b = hash(ix + 1, iy)
+  const c = hash(ix, iy + 1)
+  const d = hash(ix + 1, iy + 1)
+  return (a + (b - a) * ux) * (1 - uy) + (c + (d - c) * ux) * uy
+}
+
+/** Heat at a point (x across 0..aspect, y down 0..1) at time t. */
+export function heatField(x: number, y: number, t: number, ctx: number, aspect: number): number {
   const blob = (cx: number, cy: number, r: number) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r))
   let heat = 0
   heat += blob(aspect * (0.78 + 0.08 * Math.sin(t * 0.21)), 0.42 + 0.1 * Math.cos(t * 0.17), 0.24)
@@ -254,6 +275,10 @@ export function heatField(x: number, y: number, t: number, ctx: number, aspect: 
   return heat * 0.8 * temp + noise(x * 4 + t * 0.05, y * 4) * 0.15
 }
 
+/** From `a` to `b`, `k` of the way. */
+const mixHex = (a: string, b: string, k: number) =>
+  `#${[1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`
+
 /** Dither steps between two colors of the ramp. */
 const SUB = 4
 
@@ -261,8 +286,10 @@ const SUB = 4
  * Thermique as one frame of the preview: the heat field at time `t`, cut into levels,
  * each level filled with a fine Bayer pattern between two colors of the ramp. cockpit
  * redraws it every second with `t` moving: that is what makes it move, in a browser too.
+ * `bandes`: the heat rises from the foot of the screen, as high as the context is full.
+ * `organic`: the field whole and dimmed, for words set straight on it.
  */
-function thermique(d: SceneData): string {
+function thermique(d: SceneData, variant: Variant): string {
   const cols = 112
   const rows = 70
   const aspect = cols / rows
@@ -278,7 +305,10 @@ function thermique(d: SceneData): string {
       if (c < cols) {
         const x = ((c + 0.5) / cols) * aspect
         const y = (r + 0.5) / rows
-        const f = heatField(x, y, t, d.ctx, aspect) + flare * 1.2 * Math.exp(-((x - aspect * 0.9) ** 2 + (y - 0.85) ** 2) / 0.0064)
+        const h = heatField(x, y, t, d.ctx, aspect)
+        const level = 0.94 - (clamp(d.ctx) / 100) * 0.72
+        const wave = (noise(Math.abs(x / aspect - 0.5) * 6 + t * 0.12, t * 0.1) - 0.5) * 0.34
+        const f = (variant === 'bandes' ? (y - level) * 1.5 + wave + h * 0.22 : h) + flare * 1.2 * Math.exp(-((x - aspect * 0.9) ** 2 + (y - 0.85) ** 2) / 0.0064)
         idx = Math.round(clamp(f, 0, 1) * levels)
       }
       if (idx !== at) {
@@ -288,21 +318,24 @@ function thermique(d: SceneData): string {
       }
     }
   }
+  const ramp = variant === 'organic' ? RAMP.map(c => mixHex(RAMP[0] ?? c, c, 0.42)) : RAMP
   const px = 0.25 // a dither cell: about 3 points across an iPad
   let defs = ''
-  let body = `<rect width="${cols}" height="${rows}" fill="${RAMP[0]}"/>`
+  let body = `<rect width="${cols}" height="${rows}" fill="${ramp[0]}"/>`
   runs.forEach((path, idx) => {
     if (!path) return
     const i = Math.floor(idx / SUB)
     const k = idx % SUB
-    const lo = RAMP[i] ?? '#000000'
+    const lo = ramp[i] ?? '#000000'
     if (k === 0) body += `<path d="${path}" stroke="${lo}" stroke-width="1.05"/>`
     else {
-      defs += dither(`t${idx}`, RAMP[i + 1] ?? lo, k * 2, lo, px)
+      defs += dither(`t${idx}`, ramp[i + 1] ?? lo, k * 2, lo, px)
       body += `<path d="${path}" stroke="url(#t${idx})" stroke-width="1.05"/>`
     }
   })
-  return svg(body, '', defs, `0 0 ${cols} ${rows}`)
+  const out = svg(body, '', defs, `0 0 ${cols} ${rows}`)
+  // The rising heat keeps its foot on any screen; what a wide window cuts is the top.
+  return variant === 'bandes' ? out.replace('xMidYMid slice', 'xMidYMax slice') : out
 }
 
 /** An amber LED board: the context large, the limits and the cache scrolling, “EN COURS” while Claude works. */
@@ -411,8 +444,9 @@ export const LOOKS: Record<string, LookDef> = {
 }
 
 /** The `$.theme.set` arguments for a look, richest first: a build that refuses one tries the next. */
-export function lookArgs(name: string): ThemeSetArgs[] {
-  const def = LOOKS[name]
+export function lookArgs(scene: string): ThemeSetArgs[] {
+  const { look, variant } = splitScene(scene)
+  const def = LOOKS[look]
   if (!def) return []
   const [s0, s1, s2, s3, tp, ts, tm] = def.grays
   const { theme } = makeColors({
@@ -421,13 +455,14 @@ export function lookArgs(name: string): ThemeSetArgs[] {
     roles: def.roles,
     dark: { gray: { anchors: { 'surface-0': s0, 'surface-1': s1, 'surface-2': s2, 'surface-3': s3, 'text-primary': tp, 'text-secondary': ts, 'text-muted': tm } } },
   })
-  const base: ThemeSetArgs = { colors: theme, overrideColorScheme: 'dark', backdrop: { scene: name, glass: { blur: 12, tint: s0, opacity: 0.72 } } }
+  const base: ThemeSetArgs = { colors: theme, overrideColorScheme: 'dark', backdrop: { scene, glass: { ...GLASS[variant], tint: s0 } } }
   return [{ ...base, style: def.style, sound: def.sound }, { ...base, style: def.style }, base]
 }
 
 /** The scene's SVG, or undefined for a name cockpit does not draw. */
-export function sceneSvg(name: string, d: SceneData): string | undefined {
-  return LOOKS[name]?.scene(d)
+export function sceneSvg(scene: string, d: SceneData): string | undefined {
+  const { look, variant } = splitScene(scene)
+  return LOOKS[look]?.scene(d, variant)
 }
 
-export const sceneAlt = (name: string) => LOOKS[name]?.alt ?? ''
+export const sceneAlt = (scene: string) => LOOKS[splitScene(scene).look]?.alt ?? ''
