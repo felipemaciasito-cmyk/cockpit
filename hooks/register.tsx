@@ -268,6 +268,8 @@ const CALM_MS = 1000
 const REST_AFTER_MS = 10 * 60_000
 /** How long after the last letter the peaks hold, before they fall. */
 const LETTERS_MS = 900
+/** A sent message is one event, not a stream of letters: its peak holds this much longer. */
+const SENT_EXTRA_MS = 700
 /** Claude at work with nothing to read yet: a discreet stir. */
 const PREPARING = 0.15
 /** The draft's length at the last autocomplete ask, to tell a letter from a move of the caret. */
@@ -326,7 +328,11 @@ export const register: Register = on => {
     if (e.command?.name === CMD.prompt) pendingFill = true
     const kind = e.origin?.kind
     if (e.command || e.isMeta || !(kind === undefined || kind === 'composer' || kind === 'sdk' || kind === 'bridge')) return next(e)
-    return coldCacheGuard($, e.text, () => next(e))
+    return coldCacheGuard($, e.text, () => {
+      // The message lands in the conversation: a leap a browser can show, since it keeps the typing to itself.
+      bg(noteLetters($, SENT_EXTRA_MS))
+      return next(e)
+    })
   })
 
   // Letters the person types, in the terminal or in an app's own box: a bare move of the caret
@@ -1011,8 +1017,9 @@ type Part = [text: string, color: string, bold?: boolean]
 type Detail = { name: string; prio: number; parts: Part[]; opens?: 'all' | 'errors' | 'model' | 'ext' }
 
 /** Letters are appearing, typed by the person or sent by Claude: the scene's energy leaps at the next beat. */
-async function noteLetters($: $): Promise<void> {
-  lastLetters = lastActivity = await $.clock.now()
+async function noteLetters($: $, extraMs = 0): Promise<void> {
+  lastActivity = await $.clock.now()
+  lastLetters = Math.max(lastLetters, lastActivity + extraMs)
 }
 
 /**

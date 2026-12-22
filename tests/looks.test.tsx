@@ -225,13 +225,14 @@ describe('the living themes', () => {
     on('prompt.edit', (_, e) => ({ text: e.text + e.inputText, cursor: 0 }))
     on('prompt.autocomplete', () => ({ suggestions: [] }))
     on('turn.start', (_, e) => ({ turnId: e.turnId }))
+    on('prompt.submit', (_, e) => ({ text: e.text }) as never)
     const pieces = [{ kind: 'thinking', index: 0, text: 'hm' }, { kind: 'text', index: 1, text: 'Bon' }, { kind: 'text', index: 1, text: 'jour' }]
     let only = pieces.length
     on('turn.step', async function* () {
       for (const p of pieces.slice(0, only)) yield p as never
       return { turnId: 't', index: 0, answer: 'Bonjour', toolUses: [], stopReason: 'end_turn', usage: null } as never
     })
-    const { clock } = world(on, { files: { [CONFIG]: '{ "theme": "crepuscule" }' } })
+    const { clock } = world(on, { warmFor: 40 * 60_000, files: { [CONFIG]: '{ "theme": "crepuscule" }' } })
     await $.session.start(start as never)
     const ui = await $.ui.mount({ plugin: 'cockpit', component: 'Backdrop', requestId: 'backdrop', surface: 'desktop', props: { scene: 'crepuscule', plugin: 'cockpit', glass: false } } as never)
     const wait = async (ms: number) => {
@@ -260,6 +261,15 @@ describe('the living themes', () => {
     // An app that reports its box by its autocomplete alone.
     await prompt.autocomplete({ text: 'salut', cursor: 5, token: 'salut', start: 0 })
     await wait(500)
+    expect(await tallest()).toBeGreaterThan(40)
+    await calm()
+
+    // A message the person sends leaps too; a command does not.
+    await $.prompt.submit({ text: '/x', origin: { kind: 'composer' }, command: { name: 'x', args: '' } } as never)
+    await wait(500)
+    expect(await tallest()).toBe(0)
+    expect(await $.prompt.submit({ text: 'Bonjour', origin: { kind: 'sdk' } } as never)).toEqual({ text: 'Bonjour' })
+    await wait(1250)
     expect(await tallest()).toBeGreaterThan(40)
     await calm()
 
