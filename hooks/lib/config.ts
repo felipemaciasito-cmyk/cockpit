@@ -1,4 +1,4 @@
-// Settings: defaults, the user's file merged over them, checks, and themes.
+// Settings: defaults, the user's file merged over them, checks, and a theme's roles.
 // Pure: the caller reads and writes the files.
 
 import type { Config, IconSet, Level } from '../../types'
@@ -7,7 +7,7 @@ export const DEFAULTS: Config = {
   lang: 'fr',
   theme: 'auto',
   look: true,
-  variant: 'fondu',
+  addon: 'basic',
   icons: 'auto',
   top: { state: 'full', autoReduce: true, numbersBelow: 50 },
   thresholds: { context: { warn: 50, crit: 80 }, limits: { warn: 50, crit: 85 } },
@@ -106,7 +106,6 @@ function mergeInto(base: unknown, user: unknown, path: string, problems: string[
 const ENUMS: Record<string, readonly string[]> = {
   lang: ['fr', 'en'],
   icons: ['auto', 'unicode', 'nerd', 'ascii'],
-  variant: ['fondu', 'bandes', 'organic'],
   'top.state': ['full', 'reduced', 'hidden'],
   'compact.review': ['model', 'local', 'off'],
   'bottom.mode': ['replace', 'below', 'off'],
@@ -160,6 +159,13 @@ function check(c: Config, problems: string[]): Config {
   return out
 }
 
+/** A file from before 0.2.0 names the AddOn `variant`, and `fondu` what is now `basic`. */
+function renamed(user: unknown): unknown {
+  if (!isObj(user) || typeof user.variant !== 'string') return user
+  const { variant, ...rest } = user
+  return { addon: variant === 'fondu' ? 'basic' : variant, ...rest }
+}
+
 /** The settings from the file's text (or null when there is no file). Never throws. */
 export function parseConfig(text: string | null): { config: Config; problems: string[] } {
   const problems: string[] = []
@@ -171,7 +177,7 @@ export function parseConfig(text: string | null): { config: Config; problems: st
     problems.push(`JSON illisible : ${(err as Error).message}`)
     return { config: DEFAULTS, problems }
   }
-  const merged = mergeInto(DEFAULTS, user, '', problems) as Config
+  const merged = mergeInto(DEFAULTS, renamed(user), '', problems) as Config
   return { config: check(merged, problems), problems }
 }
 
@@ -195,7 +201,7 @@ export function setInFile(text: string | null, path: string, value: Json | undef
   if (text && text.trim()) {
     try {
       const parsed = JSON.parse(stripComments(text))
-      if (isObj(parsed)) user = parsed
+      if (isObj(parsed)) user = renamed(parsed) as Record<string, unknown>
     } catch {
       return { problem: 'le fichier actuel est illisible ; corrige-le ou supprime-le d’abord' }
     }
@@ -227,11 +233,6 @@ export function setInFile(text: string | null, path: string, value: Json | undef
  */
 export type BandStyle = { full: string; part?: string[]; empty: string; ramp?: string[]; sep?: string; model?: string }
 
-/**
- * A theme maps roles to colors: a Claude Code theme key (follows the person's theme) or a raw color.
- * `band` restyles the band's gauge and marks; `look` names the app's look (looks.ts) it brings.
- */
-export type Theme = { name: string; description: { fr: string; en: string }; colors: Record<Role, string>; band?: BandStyle; look?: string }
 export type Role = 'text' | 'muted' | 'sep' | 'ok' | 'warn' | 'crit' | 'accent' | 'model' | 'git' | 'cost' | 'time' | 'cache' | 'cold'
 
 const AUTO: Record<Role, string> = {
@@ -250,101 +251,13 @@ const AUTO: Record<Role, string> = {
   cold: '#38bdf8',
 }
 
-const AUTO_THEME: Theme = { name: 'auto', description: { fr: 'suit le thème de Claude Code (clair ou sombre)', en: 'follows Claude Code’s theme (light or dark)' }, colors: AUTO }
-
-export const THEMES: Record<string, Theme> = {
-  auto: AUTO_THEME,
-  aurora: {
-    name: 'aurora',
-    description: { fr: 'sombre, violet et turquoise', en: 'dark, violet and teal' },
-    colors: { text: '#d8dee9', muted: '#7b8496', sep: '#4c566a', ok: '#5fd7a7', warn: '#ffb86c', crit: '#ff6e6e', accent: '#bd93f9', model: '#bd93f9', git: '#8be9fd', cost: '#f1fa8c', time: '#9aa5b8', cache: '#ffb86c', cold: '#8be9fd' },
-  },
-  nord: {
-    name: 'nord',
-    description: { fr: 'bleus froids et pastel', en: 'cool blues and pastels' },
-    colors: { text: '#d8dee9', muted: '#7b88a1', sep: '#4c566a', ok: '#a3be8c', warn: '#ebcb8b', crit: '#bf616a', accent: '#88c0d0', model: '#88c0d0', git: '#81a1c1', cost: '#ebcb8b', time: '#8fbcbb', cache: '#d08770', cold: '#88c0d0' },
-  },
-  gruvbox: {
-    name: 'gruvbox',
-    description: { fr: 'chaud et rétro', en: 'warm and retro' },
-    colors: { text: '#ebdbb2', muted: '#928374', sep: '#665c54', ok: '#b8bb26', warn: '#fabd2f', crit: '#fb4934', accent: '#fe8019', model: '#d3869b', git: '#8ec07c', cost: '#fabd2f', time: '#a89984', cache: '#fe8019', cold: '#83a598' },
-  },
-  daylight: {
-    name: 'daylight',
-    description: { fr: 'pour fond clair', en: 'for light backgrounds' },
-    colors: { text: 'text', muted: 'inactive', sep: 'subtle', ok: '#1a7f37', warn: '#9a6700', crit: '#cf222e', accent: '#8250df', model: '#8250df', git: '#0969da', cost: '#9a6700', time: '#57606a', cache: '#bc4c00', cold: '#0969da' },
-  },
-  phosphore: {
-    name: 'phosphore',
-    description: { fr: 'écran cathodique vert ; dans les apps, un radar en fond', en: 'green CRT; in the apps, a radar behind' },
-    colors: { text: '#a8ffbc', muted: '#4f8f5d', sep: '#2a5a36', ok: '#39ff7a', warn: '#e8ff6a', crit: '#ff5a4e', accent: '#39ff7a', model: '#c6ffd3', git: '#6effd2', cost: '#e8ff6a', time: '#5fae73', cache: '#ffc25a', cold: '#7af0ff' },
-    band: { full: '▮', empty: '▯', sep: '┊', model: '◈' },
-    look: 'phosphore',
-  },
-  bayer: {
-    name: 'bayer',
-    description: { fr: '1 bit, deux tons ; dans les apps, fond noir, lune et mer tramées dans la conversation', en: '1-bit, two tones; in the apps, black behind, a dithered moon and sea in the conversation' },
-    colors: { text: '#e8e4d8', muted: '#8a877d', sep: '#4a4840', ok: '#e8e4d8', warn: '#e8e4d8', crit: '#ff3b1f', accent: '#e8e4d8', model: '#e8e4d8', git: '#b9b5a8', cost: '#e8e4d8', time: '#8a877d', cache: '#e8e4d8', cold: '#8a877d' },
-    band: { full: '█', part: ['▓', '▒'], empty: '░', sep: '╎', model: '◐' },
-    look: 'bayer',
-  },
-  crepuscule: {
-    name: 'crepuscule',
-    description: { fr: 'coucher de soleil électronique ; dans les apps, un soleil qui se couche avec le contexte', en: 'electronic sunset; in the apps, a sun that sets as the context fills' },
-    colors: { text: '#ffe6f4', muted: '#a88bbd', sep: '#55337a', ok: '#5ff2c1', warn: '#ffb347', crit: '#ff3f7f', accent: '#ff5fa2', model: '#ff9ad5', git: '#7ad7ff', cost: '#ffd166', time: '#b49acb', cache: '#ffb347', cold: '#7ad7ff' },
-    band: { full: '▰', empty: '▱', sep: '╱', model: '✧', ramp: ['#ff3f9f', '#ff5a86', '#ff7a66', '#ff9e3d'] },
-    look: 'crepuscule',
-  },
-  thermique: {
-    name: 'thermique',
-    description: { fr: 'caméra infrarouge ; dans les apps, des taches de chaleur en fond', en: 'thermal camera; in the apps, drifting heat behind' },
-    colors: { text: '#f1ecff', muted: '#8f8aab', sep: '#3a3554', ok: '#8b7cff', warn: '#fd9b3f', crit: '#ff3d5a', accent: '#fd9b3f', model: '#ffcf6b', git: '#8b7cff', cost: '#fd9b3f', time: '#8a85a3', cache: '#ff7a3d', cold: '#4fb6ff' },
-    band: { full: '▆', empty: '▁', sep: '┆', model: '✹', ramp: ['#3a1a7a', '#8b1fa9', '#e8384f', '#fd9b3f', '#fff2a8'] },
-    look: 'thermique',
-  },
-  panneau: {
-    name: 'panneau',
-    description: { fr: 'LED ambre ; dans les apps, un panneau qui affiche tes chiffres', en: 'amber LEDs; in the apps, a board showing your figures' },
-    colors: { text: '#ffcf85', muted: '#a8743a', sep: '#4a2a08', ok: '#ffa31a', warn: '#ffd166', crit: '#ff4b2b', accent: '#ffa31a', model: '#ffb84d', git: '#e0b98a', cost: '#ffd166', time: '#a8743a', cache: '#ff8c1a', cold: '#7fb8c9' },
-    band: { full: '●', empty: '·', sep: '╏', model: '◉' },
-    look: 'panneau',
-  },
-  mono: {
-    name: 'mono',
-    description: { fr: 'sans couleur, seuils en gras', en: 'no color, thresholds in bold' },
-    colors: { text: 'text', muted: 'inactive', sep: 'subtle', ok: 'text', warn: 'text', crit: 'text', accent: 'text', model: 'text', git: 'text', cost: 'text', time: 'inactive', cache: 'text', cold: 'inactive' },
-  },
-}
+/** The colors under every theme: Claude Code's own, whatever the person's theme. */
+export const AUTO_THEME = { name: 'auto', description: { fr: 'suit le thème de Claude Code (clair ou sombre)', en: 'follows Claude Code’s theme (light or dark)' }, colors: AUTO }
 
 export const ROLES = Object.keys(AUTO) as Role[]
 
-/** A theme file: `{ "name"?, "base"?, "description"?, "colors": { role: color } }` over a base theme. */
-export function parseThemeFile(fileName: string, text: string): { theme?: Theme; problem?: string } {
-  let raw: unknown
-  try {
-    raw = JSON.parse(stripComments(text))
-  } catch (err) {
-    return { problem: `${fileName} : JSON illisible (${(err as Error).message})` }
-  }
-  if (!isObj(raw) || !isObj(raw.colors)) return { problem: `${fileName} : il manque "colors"` }
-  const name = typeof raw.name === 'string' && raw.name ? raw.name : fileName.replace(/\.json$/i, '')
-  const baseName = typeof raw.base === 'string' ? raw.base : 'auto'
-  const base = THEMES[baseName] ?? AUTO_THEME
-  const colors = { ...base.colors }
-  const bad: string[] = []
-  for (const [k, v] of Object.entries(raw.colors)) {
-    if (!(ROLES as string[]).includes(k)) bad.push(k)
-    else if (typeof v === 'string' && v) colors[k as Role] = v
-  }
-  const d = typeof raw.description === 'string' ? raw.description : `${fileName}`
-  return {
-    theme: { name, description: { fr: d, en: d }, colors, band: base.band, look: base.look },
-    problem: bad.length ? `${fileName} : rôles inconnus ${bad.join(', ')} (${ROLES.join(', ')})` : undefined,
-  }
-}
-
 /** The color of a level in a theme. */
-export const levelColor = (t: Theme, l: Level) => (l === 'muted' ? t.colors.muted : t.colors[l])
+export const levelColor = (t: { colors: Record<Role, string> }, l: Level) => (l === 'muted' ? t.colors.muted : t.colors[l])
 
 /** Picks the icon set: the setting, or ASCII where the terminal says it cannot draw Unicode. */
 export function resolveIcons(setting: Config['icons'], env: { TERM?: string; LANG?: string; LC_ALL?: string; LC_CTYPE?: string }): IconSet {

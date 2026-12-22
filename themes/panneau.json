@@ -1,0 +1,100 @@
+{
+  "cockpit": 1,
+  "theme": "panneau",
+  "description": {"fr": "LED ambre ; dans les apps, un panneau qui affiche tes chiffres", "en": "amber LEDs; in the apps, a board showing your figures"},
+  "colors": {
+    "text": "#ffcf85",
+    "muted": "#a8743a",
+    "sep": "#4a2a08",
+    "ok": "#ffa31a",
+    "warn": "#ffd166",
+    "crit": "#ff4b2b",
+    "accent": "#ffa31a",
+    "model": "#ffb84d",
+    "git": "#e0b98a",
+    "cost": "#ffd166",
+    "time": "#a8743a",
+    "cache": "#ff8c1a",
+    "cold": "#7fb8c9"
+  },
+  "band": {"full": "●", "empty": "·", "sep": "╏", "model": "◉"},
+  "app": {
+    "alt": "Un panneau à LED ambre qui affiche le contexte, les limites et le cache",
+    "roles": {"accent": "#ffa31a", "danger": "#ff4b2b", "success": "#9ccc65", "warning": "#ffd166", "pro": "#e0a0ff"},
+    "grays": ["#0a0603", "#120b05", "#181007", "#1e1409", "#ffe2b8", "#e0b98a", "#bb9466"],
+    "style": {"Text": {"fontFamily": ["mono"]}, "UserMessage": {"backgroundColor": "#ffa31a", "color": "#140a01", "radius": 3}},
+    "sound": {
+      "cues": {
+        "send": {
+          "layers": [
+            {"wave": "white", "gain": 0.14, "attack": 0.002, "release": 0.03, "filter": {"type": "bandpass", "hz": 2500}},
+            {"wave": "white", "gain": 0.1, "attack": 0.002, "release": 0.03, "filter": {"type": "bandpass", "hz": 1600}}
+          ]
+        }
+      }
+    }
+  },
+  "addons": {
+    "basic": {
+      "scene": {
+        "size": [320,200],
+        "smooth": true,
+        "defs": "<pattern id=\"off\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><circle cx=\"2\" cy=\"2\" r=\".9\" fill=\"#2a1604\"/></pattern>",
+        "layers": [
+          {"svg": "<rect width=\"320\" height=\"200\" fill=\"#0a0603\"/><rect width=\"320\" height=\"200\" fill=\"url(#off)\"/>"},
+          {
+            "repeat": 27,
+            "let": {"h": "round(1+energy*(3+38*peaks((i*3+1)/80,t)))"},
+            "path": "M{i*12+2} 198v{4-h*4}M{i*12+6} 198v{4-h*4}",
+            "svg": "<path d=\"{path}\" stroke=\"#ffa31a\" stroke-width=\"2.6\" stroke-linecap=\"round\" fill=\"none\" stroke-dasharray=\".01 3.99\" opacity=\".75\"/>"
+          },
+          {
+            "repeat": 27,
+            "let": {"h": "round(1+energy*(3+38*peaks((i*3+1)/80,t)))"},
+            "if": "h>2",
+            "path": "M{i*12+2} {198-h*4}h0M{i*12+6} {198-h*4}h0",
+            "svg": "<path d=\"{path}\" stroke=\"#ff4b2b\" stroke-width=\"2.6\" stroke-linecap=\"round\" fill=\"none\"/>"
+          },
+          {
+            "svg": "<rect x=\"160\" y=\"40\" width=\"152\" height=\"128\" fill=\"#0a0603\"/><rect x=\"160\" y=\"40\" width=\"152\" height=\"128\" fill=\"url(#off)\"/>"
+          },
+          {
+            "text": " CONTEXTE {round(ctx)}% · 5H {if(five<0,'--',round(five))}{if(five<0,'','%')} · 7J {if(seven<0,'--',round(seven))}{if(seven<0,'','%')} · CACHE {if(cache>0,'CHAUD ','FROID')}{if(cache>0,cache,'')}{if(cache>0,' MIN','')} · {tools} OUTILS · {errors} ERREURS ·",
+            "led": 4,
+            "x": 0,
+            "y": 2,
+            "scroll": "t*3",
+            "show": 80,
+            "svg": "<path d=\"{path}\" stroke=\"#ffa31a\" stroke-width=\"2.6\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"{path}\" stroke=\"#ffa31a\" stroke-width=\"5\" stroke-linecap=\"round\" opacity=\".16\" fill=\"none\"/>"
+          },
+          {
+            "text": "CONTEXTE",
+            "led": 4,
+            "x": 77,
+            "y": 11,
+            "right": true,
+            "svg": "<path d=\"{path}\" stroke=\"#ffa31a\" stroke-width=\"2.6\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"{path}\" stroke=\"#ffa31a\" stroke-width=\"5\" stroke-linecap=\"round\" opacity=\".16\" fill=\"none\"/>"
+          },
+          {
+            "text": "{round(ctx)}%",
+            "led": 4,
+            "x": 77,
+            "y": 18,
+            "px": 3,
+            "right": true,
+            "svg": "<path d=\"{path}\" stroke=\"#ffa31a\" stroke-width=\"2.6\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"{path}\" stroke=\"#ffa31a\" stroke-width=\"5\" stroke-linecap=\"round\" opacity=\".16\" fill=\"none\"/>"
+          },
+          {
+            "text": "{if(working,'EN COURS','PRET')}",
+            "led": 4,
+            "x": 77,
+            "y": 36,
+            "right": true,
+            "svg": "<path d=\"{path}\" stroke=\"#ffa31a\" stroke-width=\"2.6\" stroke-linecap=\"round\" fill=\"none\" opacity=\"{if(working,0.65+0.35*sin(t*2),1)}\"/>"
+          },
+          {"svg": "<rect x=\"1\" y=\"1\" width=\"318\" height=\"198\" fill=\"none\" stroke=\"#3a2208\"/>"}
+        ]
+      }
+    }
+  }
+}

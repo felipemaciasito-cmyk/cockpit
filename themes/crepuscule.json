@@ -1,0 +1,69 @@
+{
+  "cockpit": 1,
+  "theme": "crepuscule",
+  "description": {
+    "fr": "coucher de soleil électronique ; dans les apps, un soleil qui se couche avec le contexte",
+    "en": "electronic sunset; in the apps, a sun that sets as the context fills"
+  },
+  "colors": {
+    "text": "#ffe6f4",
+    "muted": "#a88bbd",
+    "sep": "#55337a",
+    "ok": "#5ff2c1",
+    "warn": "#ffb347",
+    "crit": "#ff3f7f",
+    "accent": "#ff5fa2",
+    "model": "#ff9ad5",
+    "git": "#7ad7ff",
+    "cost": "#ffd166",
+    "time": "#b49acb",
+    "cache": "#ffb347",
+    "cold": "#7ad7ff"
+  },
+  "band": {"full": "▰", "empty": "▱", "sep": "╱", "model": "✧", "ramp": ["#ff3f9f", "#ff5a86", "#ff7a66", "#ff9e3d"]},
+  "app": {
+    "alt": "Un soleil rayé au-dessus d’une grille ; il descend à mesure que le contexte se remplit",
+    "roles": {"accent": "#ff3f9f", "danger": "#ff3f5f", "success": "#5ff2c1", "warning": "#ffb347", "pro": "#b48cff"},
+    "grays": ["#12081d", "#190c27", "#1f1030", "#251338", "#ffe6f4", "#e0bfd6", "#bba0cf"],
+    "style": {"UserMessage": {"backgroundColor": "#ff3f9f", "color": "#1a0a14", "radius": [14,14,4,14], "shadow": {"y": 4, "blur": 14, "color": "#5a1640"}}},
+    "sound": {
+      "ambience": {
+        "layers": [{"wave": "triangle", "notes": ["A2", "E3"], "drone": true, "gain": 0.04, "filter": {"type": "lowpass", "hz": 400, "to": 900}}],
+        "reverb": 0.4
+      },
+      "cues": {
+        "done": {
+          "layers": [{"wave": "saw", "notes": ["A4", "C#5", "E5", "A5"], "step": 0.09, "gain": 0.08, "release": 0.5, "filter": {"type": "lowpass", "hz": 1800}}],
+          "reverb": 0.4
+        }
+      }
+    }
+  },
+  "addons": {
+    "basic": {
+      "scene": {
+        "size": [320,200],
+        "dithers": {"gw": {"ink": "#ff3f9f", "level": 3}},
+        "let": {"cy": "34+ctx/100*134"},
+        "defs": "<clipPath id=\"up\"><rect width=\"320\" height=\"130\"/></clipPath><clipPath id=\"sc\"><circle cx=\"236\" cy=\"{cy}\" r=\"34\"/></clipPath><linearGradient id=\"eq\" gradientUnits=\"userSpaceOnUse\" x1=\"0\" y1=\"130\" x2=\"0\" y2=\"14\"><stop offset=\"0\" stop-color=\"#ffb347\"/><stop offset=\".45\" stop-color=\"#ff5fa2\"/><stop offset=\"1\" stop-color=\"#7ad7ff\"/></linearGradient>",
+        "layers": [
+          {"gradient": {"x": 0, "y": 0, "w": 320, "h": 130, "colors": ["#12081d", "#2a0f3f", "#5a1660", "#9b1f7a", "#ff3f9f"]}},
+          {"svg": "<g clip-path=\"url(#up)\"><circle cx=\"236\" cy=\"{cy}\" r=\"44\" fill=\"url(#gw)\"/><g clip-path=\"url(#sc)\">"},
+          {"gradient": {"x": 202, "y": "cy-34", "w": 68, "h": 68, "colors": ["#fff3b0", "#ffd166", "#ffb347", "#ff8c42"]}},
+          {"repeat": 7, "let": {"y": "t%8-8+i*8"}, "if": "y<42", "svg": "<rect x=\"202\" y=\"{cy+y}\" width=\"68\" height=\"{1+(y+8)/9}\" fill=\"#3a1450\"/>"},
+          {"svg": "</g></g><path d=\"M0 124l30-10 24 8 20-14 30 16z\" fill=\"#1f0b2e\"/>"},
+          {
+            "if": "energy>0.05",
+            "repeat": 40,
+            "path": "M{i*8+4} 130v-{energy*(6+112*peaks((i+0.5)/40,t))}",
+            "svg": "<path d=\"{path}\" stroke=\"url(#eq)\" stroke-width=\"6\" stroke-dasharray=\"3 1.4\"/>"
+          },
+          {"svg": "<rect y=\"130\" width=\"320\" height=\"70\" fill=\"#12081d\"/>"},
+          {"repeat": 23, "path": "M160 130L{i*30-170} 200", "svg": "<path d=\"{path}\" stroke=\"#9b1f7a\" opacity=\".7\"/>"},
+          {"repeat": 8, "let": {"at": "fract(i/8+t/9)"}, "svg": "<path d=\"M0 {130+70*at*at}h320\" stroke=\"#ff3f9f\" opacity=\"{0.2+0.8*at}\"/>"},
+          {"svg": "<rect y=\"130\" width=\"320\" height=\"1\" fill=\"#ffb347\"/>"}
+        ]
+      }
+    }
+  }
+}

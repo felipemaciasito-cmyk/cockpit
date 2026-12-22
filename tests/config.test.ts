@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { DEFAULTS, parseConfig, parseThemeFile, resolveIcons, setInFile, stripComments, THEMES } from '../hooks/lib/config'
+import { DEFAULTS, parseConfig, resolveIcons, setInFile, stripComments } from '../hooks/lib/config'
 
 describe('settings file', () => {
   test('no file or an empty one gives the defaults', () => {
@@ -50,6 +50,13 @@ describe('settings file', () => {
     expect(JSON.parse(stripComments('{"a":"http://x//y"} // c'))).toEqual({ a: 'http://x//y' })
   })
 
+  test('a file from before the AddOns keeps its choice, and is written under the new name', () => {
+    const old = '{ "theme": "thermique", "variant": "bandes" }'
+    expect(parseConfig(old)).toEqual({ config: { ...DEFAULTS, theme: 'thermique', addon: 'bandes' }, problems: [] })
+    expect(parseConfig('{ "variant": "fondu" }').config.addon).toBe('basic')
+    expect(JSON.parse(setInFile(old, 'lang', 'en').text ?? '')).toEqual({ theme: 'thermique', addon: 'bandes', lang: 'en' })
+  })
+
   test('one setting is written, checked, or removed', () => {
     const a = setInFile(null, 'thresholds.context.warn', 60)
     expect(JSON.parse(a.text ?? '')).toEqual({ thresholds: { context: { warn: 60 } } })
@@ -63,22 +70,7 @@ describe('settings file', () => {
   })
 })
 
-describe('themes and icons', () => {
-  test('built-in themes give every role a color', () => {
-    const roles = Object.keys(THEMES.auto!.colors)
-    for (const theme of Object.values(THEMES)) expect(Object.keys(theme.colors).sort()).toEqual([...roles].sort())
-  })
-
-  test('a theme file is merged over its base; unknown roles are reported', () => {
-    const r = parseThemeFile('sunset.json', '{ "base": "nord", "description": "coucher", "colors": { "ok": "#00ff00", "sky": "#0000ff" } }')
-    expect(r.theme?.name).toBe('sunset')
-    expect(r.theme?.colors.ok).toBe('#00ff00')
-    expect(r.theme?.colors.git).toBe(THEMES.nord!.colors.git)
-    expect(r.problem).toContain('sky')
-    expect(parseThemeFile('x.json', '{}').problem).toContain('colors')
-    expect(parseThemeFile('x.json', '{').problem).toContain('illisible')
-  })
-
+describe('icons', () => {
   test('ASCII where the terminal cannot draw Unicode, else the setting', () => {
     expect(resolveIcons('auto', { LANG: 'en_US.UTF-8' })).toBe('unicode')
     expect(resolveIcons('auto', {})).toBe('unicode')

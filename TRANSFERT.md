@@ -6,7 +6,7 @@ Dernière mise à jour : 22 décembre 2026.
 
 **cockpit** est un plugin (mod d'interface) pour Claude Code. Il ajoute une barre au-dessus de la zone de saisie : jauges du contexte et des limites 5 h et 7 j, état du cache, boutons. S'y ajoutent une ligne de détails, une revue avant compaction, des alertes, la préparation d'un transfert de conversation et une gestion des plugins et connecteurs. Le dépôt est public : `felipemaciasito-cmyk/cockpit`, sous licence Elastic 2.0.
 
-## État actuel (version 0.1.33, branche `main`)
+## État actuel (version 0.2.0, branche `main`)
 
 ### Barre du dessus (jauges et boutons)
 
@@ -35,7 +35,20 @@ Dernière mise à jour : 22 décembre 2026.
 - Appels comptés : outils `mcp__…` par connecteur, outil `Skill` (`plugin:skill`) par plugin.
 - **Non vérifié en vrai :** que la CLI accepte de désactiver un plugin du compte (`…@synced`) ; l'apparence finale de la fenêtre en 0.1.21.
 
+### Packs et AddOns (0.2.0, demande de l'utilisateur)
+
+- **Un thème = un `.json`** (`themes/`), avec toutes ses déclinaisons, appelées **AddOns** (« AddO » et « AO » acceptés). AddOn par défaut : « *Thème* basic » (`basic`). `fondu` est devenu « Thermique basic ». Le réglage `variant` est devenu `addon` ; un ancien fichier est repris (`renamed`, `config.ts`). Seul `auto` reste dans le code. Format : `themes/README.md`.
+- **Pas de code dans un pack :** le moteur des mods interdit `eval`. Les dessins sont des formules (`hooks/lib/formula.ts`) et des calques (`hooks/lib/scene.ts`) ; `hooks/lib/packs.ts` lit les packs. `looks.ts` n'existe plus.
+- **Les champs de pixels sont compilés en WebAssembly** (`writeField`, `$.wasm.compile` dans `liveScene`, `actions.ts`) : le moteur des mods exécute le JavaScript 13 à 20 fois plus lentement que Node (mesuré), donc ne jamais juger une vitesse dans Node. Par image, au pic, dans ce moteur : Bayer environ 45 ms (55 avant), Thermique environ 22 à 28 ms (75 avant).
+- Les 5 dessins ont été comparés à ceux de la 0.1.33, pixel par pixel, à trois moments : 0,6 % de pixels différents au plus.
+- **Import :** `/cockpit:theme import` (`importPack`) prend le JSON collé, un chemin, le dernier `.json` nommé dans un message, ou le plus récent dans `~/.claude/uploads`, `/mnt/user-data/uploads` ou `~/uploads`. Le pack est vérifié en le dessinant (`checkTheme`), puis écrit dans `~/.claude/cockpit/themes/`. Un pack d'un thème existant ajoute ses AddOns (`mergePacks`). Vérifié avec le vrai Claude Code en ligne de commande. **Non vérifié :** où Safari dépose un `.json` joint, et si une commande « / » part avec un fichier joint.
+- **Garder un pack (choix 1A) :** un import disparaît avec la session cloud. Pour le garder, le copier dans `themes/`, lancer `scripts/packs.sh`, publier une version et renvoyer `cockpit.plugin`.
+- **Tests :** ils ne peuvent pas lire de `.json` ; `scripts/packs.sh` les recopie dans `tests/packs.ts` (lancé par `scripts/version.sh`).
+
 ### Thèmes vivants (0.1.23)
+
+Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `looks.ts` est remplacé par les packs.
+
 
 - Cinq thèmes choisis par l'utilisateur : `phosphore`, `bayer`, `crepuscule`, `thermique`, `panneau` (dans `THEMES`, `hooks/lib/config.ts`). Chacun a une barre à lui (`band` : cases de jauge, dégradé `ramp`, séparateur, glyphe du modèle) et une apparence d'app (`look`).
 - L'apparence est dans `hooks/lib/looks.ts` : couleurs de l'app (`makeColors`, fichier `make-colors.js` copié depuis la skill `plugin-authoring`, à recopier quand Claude Code change), scène SVG animée en CSS, style des messages, sons. `applyLook` (`actions.ts`) l'applique au chargement des réglages, essaie sans le son puis sans le style si l'app refuse, et efface l'apparence quand on revient à un thème sans apparence. Réglage `look` (`true` par défaut).
@@ -82,12 +95,14 @@ Dernière mise à jour : 22 décembre 2026.
 - `hooks/register.tsx` : tous les hooks (barre `AbovePrompt`, ligne de détails, menu des modèles, fenêtres des erreurs et des plugins/connecteurs, `mcp.connect`, `tool.call`, commandes, compaction, alertes, diagnostic).
 - `hooks/lib/actions.ts` : git et PR, compaction, épingles, réécriture, mesure de l'usage.
 - `hooks/lib/core.ts` : fonctions pures (formats, `mcpKey`, `serverOfTool`, `prettyServer`, `parsePluginList`…).
-- `hooks/lib/config.ts` : réglages par défaut, thèmes (rôles de couleur, dont `cache` et `cold`), glyphes.
+- `hooks/lib/config.ts` : réglages par défaut, rôles de couleur, glyphes.
+- `hooks/lib/packs.ts`, `scene.ts`, `formula.ts` : packs de thèmes, dessins, formules.
+- `themes/*.json` : les packs livrés.
 - `hooks/lib/i18n.ts` : textes français et anglais.
 - `hooks/lib/version.ts` et `scripts/version.sh` : numéro de version.
 - `types/index.d.ts` : contrat d'état (`PluginState.cockpit`).
 - `commands/*.md` : les commandes `/cockpit:*`.
-- `tests/*.test.ts(x)` : 70 tests.
+- `tests/*.test.ts(x)` : 84 tests.
 - `README.md` : documentation en français.
 
 ## Commandes utiles

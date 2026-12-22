@@ -3,9 +3,13 @@
 import { mock } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
+import { PACKS } from './packs'
+
 export const T0 = Date.parse('2026-12-20T10:00:00Z')
 
 export const PORCELAIN = ['# branch.oid 1234567890', '# branch.head feat/auth', '# branch.ab +2 -0', '1 .M N... 1 1 1 a b src/a.ts', '? notes.md', ''].join('\n')
+
+const HOME = '/home/me'
 
 export type World = {
   tokens?: number
@@ -62,7 +66,18 @@ export function world(on: On, w: World = {}) {
   on('fs.read', (_, e) => {
     const path = e.path
     if (path in files) return { value: files[path] } as never
+    // cockpit's own packs, in the folder it was loaded from.
+    const own = path.startsWith(HOME) ? undefined : PACKS[/\/themes\/([^/]+)$/.exec(path)?.[1] ?? '']
+    if (own !== undefined) return { value: own } as never
     throw new Error(`ENOENT: ${path}`)
+  })
+  on('fs.list', (_, e) => {
+    const dir = String((e as { path?: string }).path)
+    if (!dir.startsWith(HOME) && dir.endsWith('/themes')) return { value: Object.keys(PACKS).map(name => ({ name, kind: 'file', size: 1, mtimeMs: 0, isLink: false })) } as never
+    const inside = Object.keys(files).filter(f => f.startsWith(`${dir}/`)).map(f => f.slice(dir.length + 1))
+    if (inside.length === 0) throw new Error(`ENOENT: ${dir}`)
+    const names = [...new Set(inside.map(f => f.split('/')[0] ?? ''))]
+    return { value: names.map((name, i) => ({ name, kind: inside.includes(name) ? 'file' : 'dir', size: 1, mtimeMs: i, isLink: false })) } as never
   })
   on('fs.write', (_, e) => {
     files[e.path] = e.text

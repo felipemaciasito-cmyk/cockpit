@@ -36,8 +36,8 @@ export type Config = {
   theme: string
   /** Whether a theme that brings a look also restyles the app (colors, moving scene, messages, sounds). */
   look: boolean
-  /** How Thermique's background meets the conversation. */
-  variant: 'fondu' | 'bandes' | 'organic'
+  /** Which of the theme's AddOns: `basic`, or another its pack offers. */
+  addon: string
   icons: 'auto' | IconSet
   top: { state: TopState; autoReduce: boolean; numbersBelow: number }
   thresholds: { context: Thresholds; limits: Thresholds }

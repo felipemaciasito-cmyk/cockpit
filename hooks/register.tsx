@@ -8,6 +8,10 @@ import type { EngineInterface, Register, RenderNode } from 'claude-code'
 import type { Config, Connector, CostSample, Counters, Extensions, Gauges, GitInfo, IconSet, Level, Pin, PluginRow, Review, ToolRun, TopState } from '../types'
 import {
   allThemes,
+  importPack,
+  jsonPathIn,
+  liveScene,
+  lookOf,
   applyMeasure,
   beep,
   cancelReview,
@@ -28,17 +32,18 @@ import {
   savePins,
   setItemAction,
   showDraftRow,
-  themeOf,
+  skinOf,
   themesDir,
   toMsgs,
 } from './lib/actions'
 import { DEFAULTS, GLYPHS, levelColor, parseValue, setInFile } from './lib/config'
-import type { Role, Theme } from './lib/config'
+import type { Role } from './lib/config'
 import { mcpKey, parsePluginList, prettyServer, serverOfTool } from './lib/core'
 import { bar, styledBar, clockTime, contextPercent, costBuckets, fmtDuration, fmtPct, fmtTokens, fmtUsd, isNum, level, minutesLeft, prettyModel, ring, shortPath, sparkline } from './lib/core'
 import { STATE_WORDS, t } from './lib/i18n'
-import { HORIZON_HEIGHT, horizonSvg, isInConversation, isVariant, sceneAlt, sceneName, sceneSvg, SKY, VARIANT_PREVIEWS, VARIANTS } from './lib/looks'
-import type { SceneData, Variant } from './lib/looks'
+import { BASIC, findAddOn, findTheme } from './lib/packs'
+import type { AddOn, Look, Skin, Theme } from './lib/packs'
+import type { SceneData } from './lib/scene'
 import { VERSION } from './lib/version'
 
 // The values the drawings read (types/index.d.ts), declared where they are used so the checker can read them.
@@ -122,15 +127,19 @@ async function refreshExtensions($: $): Promise<void> {
   })
 }
 
+/** How many choices Claude's question holds. */
+const MAX_CHOICES = 4
+
 /**
- * Asks which variant of Thermique to keep, in Claude's own question: the arrows move, Enter
+ * Asks which of a theme's AddOns to keep, in Claude's own question: the arrows move, Enter
  * keeps. Null when it was left, or when nobody can be asked.
  */
-async function askVariant($: $, cfg: Config): Promise<Variant | null> {
-  const s = t(cfg.lang)
+async function askAddOn($: $, theme: Theme): Promise<AddOn | null> {
+  const s = t((await read($, configAtom)).lang)
+  const all = Object.values(theme.addons)
+  if (all.length < 2 || all.length > MAX_CHOICES) return null
   try {
-    const said = (await $.ui.ask(s.variantQuestion, { options: VARIANTS.map(v => s.variantNames[v]), header: 'Thermique' })).toLowerCase()
-    return VARIANTS.find(v => said.includes(v)) ?? null
+    return findAddOn(theme, await $.ui.ask(s.addonQuestion(theme.title), { options: all.map(a => a.name), header: theme.title.slice(0, 12) })) ?? null
   } catch {
     return null
   }
@@ -237,6 +246,9 @@ const CMD = {
   toggle: 'cockpit:toggle',
   draft: 'cockpit:brouillon',
   theme: 'cockpit:theme',
+  addon: 'cockpit:addon',
+  ao: 'cockpit:ao',
+  addo: 'cockpit:addo',
   config: 'cockpit:config',
   doctor: 'cockpit:doctor',
   pins: 'cockpit:epingles',
@@ -276,7 +288,13 @@ const PREPARING = 0.15
 let draftLength = 0
 /** Where the scene was last drawn, for the diagnosis. */
 let lastDrawn: { scene: string; surface: string } | undefined
-let lastScene = { key: '', svg: '' }
+let lastScene: { key: string; of?: object; svg: string } = { key: '', svg: '' }
+/** Why the scene could not be drawn, for the diagnosis. */
+let sceneProblem: string | undefined
+/** What a still picture shows beside the context. */
+const STILL: SceneData = { ctx: 0, cacheMin: 0, isWorking: false, tools: 0, errors: 0, pulses: [], t: 0, energy: 0 }
+/** The last .json file a message named: what an import without a name takes. */
+let lastJson: string | undefined
 
 /** Runs work in the background; a failure there (the session ended) is dropped. */
 const bg = (p: Promise<unknown>) => void p.catch(() => undefined)
@@ -328,6 +346,13 @@ export const register: Register = on => {
     lastActivity = await $.clock.now()
     if (e.command?.name === CMD.prompt) pendingFill = true
     const kind = e.origin?.kind
+    // A file joined to a message shows as its path: a pack among them waits for an import.
+    const joined = jsonPathIn(e.text)
+    if (joined) lastJson = joined
+    // An app that writes the path before the command hides it from Claude Code: cockpit runs it all the same.
+    // Only file references may stand before it: a sentence that speaks of the command is a message like any other.
+    const [, given] = e.command ? [] : (/^(?:\s*@(?:"[^"]*"|\S+))+\s*\/cockpit:theme\s+import(?:er)?\b([^]*)$/i.exec(e.text) ?? [])
+    if (given !== undefined) return { drop: await runImport($, given) }
     if (e.command || e.isMeta || !(kind === undefined || kind === 'composer' || kind === 'sdk' || kind === 'bridge')) return next(e)
     return coldCacheGuard($, e.text, () => {
       // The message lands in the conversation: a leap a browser can show, since it keeps the typing to itself.
@@ -379,7 +404,7 @@ export const register: Register = on => {
       if (cfg.alerts.taskToast) $.ui.toast(t(cfg.lang).taskDone(fmtDuration(e.durationMs)))
       if (cfg.alerts.taskBeep) bg(beep($))
     }
-    if (!e.isAborted && cfg.look && isInConversation(themeOf(cfg.theme).look)) bg(placeHorizon($))
+    if (!e.isAborted && lookOf(cfg)?.horizon) bg(placeHorizon($))
     bg(refreshGit($, true))
     return result
   })
@@ -446,27 +471,34 @@ export const register: Register = on => {
     const cfg = await read($, configAtom)
     const s = t(cfg.lang)
     const typed = (e.args ?? '').trim()
-    // “thermique bandes” names a variant too; a theme file's name is taken as it is written.
-    const [, variant] = /^thermique\s+(\S+)$/i.exec(typed) ?? []
-    const name = variant ? 'thermique' : allThemes()[typed] ? typed : typed.toLowerCase()
-    if (name) {
-      const wanted = variant?.toLowerCase()
-      if (wanted !== undefined && !isVariant(wanted)) return { text: s.variantUnknown(variant ?? ''), ...display }
-      if (!allThemes()[name]) return { text: `${s.themeUnknown(name)}\n${Object.keys(allThemes()).join(', ')}`, ...display }
-      const problem = await writeSetting($, 'theme', name)
-      if (problem) return { text: problem, ...display }
-      const said = s.themeSet(name, themeOf(name).look !== undefined)
-      if (!cfg.look || themeOf(name).look !== 'thermique') return { text: said, ...display }
-      // The theme is on already, so the question stands over it.
-      const kept = wanted ?? (await askVariant($, cfg))
-      const refused = kept && kept !== cfg.variant ? await writeSetting($, 'variant', kept) : undefined
-      return { text: `${said}\n${refused ?? (kept ? s.variantKept(s.variantNames[kept]) : s.variantLeft(s.variantNames[cfg.variant]))}`, ...display }
+    const [, given] = /^import(?:er)?\b\s*([^]*)$/i.exec(typed) ?? []
+    if (given !== undefined) return { text: await runImport($, given), ...display }
+    if (typed) {
+      const { theme, addon } = findTheme(allThemes(), typed)
+      if (!theme) return { text: `${s.themeUnknown(typed)}\n${Object.keys(allThemes()).join(', ')}`, ...display }
+      return { text: await chooseTheme($, theme, addon), ...display }
     }
-    const line = (th: Theme) => `${th.name === cfg.theme ? '●' : '○'} ${th.name.padEnd(10)} ${th.description[cfg.lang]}`
+    const line = (th: Theme) => {
+      const others = Object.values(th.addons)
+      return `${th.name === cfg.theme ? '●' : '○'} ${th.name.padEnd(10)} ${th.description[cfg.lang]}${others.length > 1 ? `\n  ${' '.repeat(10)} AddOns : ${others.map(a => `${a.name}${th.name === cfg.theme && a.id === skinOf(cfg).id ? ' ●' : ''}`).join(', ')}` : ''}`
+    }
     const all = Object.values(allThemes())
-    const living = all.filter(th => th.look).map(line)
-    const plain = all.filter(th => !th.look).map(line)
+    const isLiving = (th: Theme) => Object.values(th.addons).some(a => a.look)
+    const living = all.filter(isLiving).map(line)
+    const plain = all.filter(th => !isLiving(th)).map(line)
     return { text: [s.themesHead, '', s.themesLiving, ...living, '', s.themesPlain, ...plain, '', s.themeFilesHint(await themesDir($))].join('\n'), ...display }
+  })
+
+  // “AddOn”, “AO”, “AddO”: one command under three names, over the theme that is on.
+  on('command.run', { command: [CMD.addon, CMD.ao, CMD.addo] }, async ($, e) => {
+    const cfg = await read($, configAtom)
+    const s = t(cfg.lang)
+    const { theme, id } = skinOf(cfg)
+    const typed = (e.args ?? '').trim()
+    if (typed) return { text: await chooseTheme($, theme, typed), ...display }
+    const kept = await askAddOn($, theme)
+    if (kept) return { text: await chooseTheme($, theme, kept.id), ...display }
+    return { text: [s.addonsHead(theme.title), ...Object.values(theme.addons).map(a => `${a.id === id ? '●' : '○'} ${a.name}${a.description[cfg.lang] ? `, ${a.description[cfg.lang]}` : ''}`)].join('\n'), ...display }
   })
 
   on('command.run', { command: CMD.config }, async ($, e) => {
@@ -480,12 +512,12 @@ export const register: Register = on => {
     }
     const [first = '', ...rest] = args.split(/\s+/)
     if (first === 'reset' && rest[0]) {
-      const problem = await writeSetting($, rest[0], undefined)
+      const problem = await writeSettings($, [[rest[0], undefined]])
       return { text: problem ?? s.configRemoved(rest[0]), ...display }
     }
     if (!rest.length) return { text: s.configUsage, ...display }
     const value = parseValue(rest.join(' '))
-    const problem = await writeSetting($, first, value)
+    const problem = await writeSettings($, [[first, value]])
     return { text: problem ?? s.configSet(first, JSON.stringify(value)), ...display }
   })
 
@@ -550,7 +582,7 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const cfg = await read($, configAtom)
     const s = t(cfg.lang)
-    const th = themeOf(cfg.theme)
+    const th = skinOf(cfg)
     const ascii = (await read($, iconsAtom)) === 'ascii'
     const x = await read($, extAtom)
     const dot = (isOn: boolean) => <Text color={isOn ? th.colors.ok : th.colors.muted}>{isOn ? (ascii ? '*' : '●') : ascii ? 'o' : '○'} </Text>
@@ -605,26 +637,26 @@ export const register: Register = on => {
     )
   })
 
-  // `$.ui.ask` takes the choices' names alone: the question about Thermique's variants, and no
-  // other, is drawn with what each one does and a small picture of it.
+  // `$.ui.ask` takes the choices' names alone: the question about a theme's AddOns, and no
+  // other, is drawn with what each does and a small picture of it.
   on('ui.render', { component: 'AskUserQuestion' }, async ($, e, next) => {
     const cfg = await read($, configAtom)
     const s = t(cfg.lang)
     const [q, ...others] = e.props.questions as { question?: string; options?: { label: string }[] }[]
-    if (!q || others.length > 0 || q.question !== s.variantQuestion) return next(e)
+    const { theme, id } = skinOf(cfg)
+    if (!q || others.length > 0 || q.question !== s.addonQuestion(theme.title)) return next(e)
     const options = (q.options ?? []).map(o => {
-      const v = VARIANTS.find(name => s.variantNames[name] === o.label)
-      return v ? { ...o, description: `${s.variantInfo[v]}${v === cfg.variant ? s.variantCurrent : ''}`, preview: VARIANT_PREVIEWS[v].replaceAll(' ', '\u00a0') } : o
+      const a = Object.values(theme.addons).find(x => x.name === o.label)
+      // No-break spaces: a drawing's indent is not a code block's.
+      return a ? { ...o, description: `${a.description[cfg.lang]}${a.id === id ? s.addonCurrent : ''}`, ...(a.preview ? { preview: a.preview.replaceAll(' ', '\u00a0') } : {}) } : o
     })
-    // No-break spaces above: a drawing's indent is not a code block's.
     return next({ ...e, props: { ...e.props, questions: [{ ...q, options }] } })
   })
-
   on('ui.render', { component: 'Pane', requestId: TOOLS_PANE }, async ($, e) => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const cfg = await read($, configAtom)
     const s = t(cfg.lang)
-    const th = themeOf(cfg.theme)
+    const th = skinOf(cfg)
     const ascii = (await read($, iconsAtom)) === 'ascii'
     const which = await read($, toolsPaneAtom)
     const c = await read($, countersAtom)
@@ -699,10 +731,11 @@ export const register: Register = on => {
   // The look's moving scene (desktop and mobile apps), redrawn when the figures it shows change.
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
     if ((e.surface !== 'desktop' && e.surface !== 'mobile') || e.props.plugin !== 'cockpit') return next(e)
-    const svg = await drawScene($, e.props.scene, e.surface)
-    if (svg === undefined) return next(e)
+    const look = lookOf(await read($, configAtom))
+    const svg = look?.id === e.props.scene && look.place === 'fond' ? await drawScene($, look, e.surface) : undefined
+    if (!look || svg === undefined) return next(e)
     const { Svg } = $.ui.resolve(e)
-    return <Svg source={svg} alt={sceneAlt(e.props.scene)} isInteractive />
+    return <Svg source={svg} alt={look.alt} isInteractive />
   })
 
   // The horizon that closes an answer, under a look drawn in the conversation (`placeHorizon`).
@@ -710,9 +743,11 @@ export const register: Register = on => {
     const ctx = e.props.plugin === 'cockpit' ? /^horizon-(\d+)-/.exec(e.props.id)?.[1] : undefined
     if (ctx === undefined || (e.surface !== 'desktop' && e.surface !== 'mobile')) return next(e)
     const cfg = await read($, configAtom)
-    if (!cfg.look || !isInConversation(themeOf(cfg.theme).look)) return next(e)
+    const look = lookOf(cfg)
+    if (!look?.horizon) return next(e)
+    const { scene, runs } = await liveScene($, look.horizon, `${look.id}.horizon`)
     const { Svg } = $.ui.resolve(e)
-    return <Svg source={horizonSvg(Number(ctx))} alt={`${t(cfg.lang).context} ${fmtPct(Number(ctx))}`} height={HORIZON_HEIGHT} />
+    return <Svg source={scene.draw({ ...STILL, ctx: Number(ctx) }, runs)} alt={`${t(cfg.lang).context} ${fmtPct(Number(ctx))}`} height={scene.height} />
   })
 
   // ---------------------------------------------------- the band above prompt
@@ -722,7 +757,7 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const cfg = await read($, configAtom)
     const s = t(cfg.lang)
-    const th = themeOf(cfg.theme)
+    const th = skinOf(cfg)
     const ascii = (await read($, iconsAtom)) === 'ascii'
     // The same mark and spacing between every piece of information.
     const bandSep = ascii ? ' || ' : ` ${th.band?.sep ?? '‖'} `
@@ -736,10 +771,11 @@ export const register: Register = on => {
     const ctxLevel = level(ctx, cfg.thresholds.context)
     // A look drawn in the conversation has its scene here, over the figures; folding the band folds it too.
     let sky: RenderNode | null = null
-    if ((e.surface === 'desktop' || e.surface === 'mobile') && state === 'full' && !e.props.isCollapsed && cfg.look && th.look && isInConversation(th.look)) {
+    const look = lookOf(cfg)
+    if ((e.surface === 'desktop' || e.surface === 'mobile') && state === 'full' && !e.props.isCollapsed && look?.scene && look.place === 'conversation') {
       const { Svg } = $.ui.resolve(e)
-      const svg = await drawScene($, th.look, e.surface)
-      if (svg) sky = <Svg source={svg} alt={sceneAlt(th.look)} height={SKY.height} />
+      const svg = await drawScene($, look, e.surface)
+      if (svg) sky = <Svg source={svg} alt={look.alt} height={(await liveScene($, look.scene, look.id)).scene.height} />
     }
     const isMono = cfg.theme === 'mono'
     const strong = (l: Level) => isMono && (l === 'warn' || l === 'crit')
@@ -1040,7 +1076,7 @@ async function noteLetters($: $, extraMs = 0): Promise<void> {
  * come and falls back in about two seconds; time runs faster with it, and pictures come closer.
  */
 function syncSceneClock($: $, cfg: Config): void {
-  const wanted = cfg.look && themeOf(cfg.theme).look !== undefined
+  const wanted = lookOf(cfg)?.scene !== undefined
   if (!wanted) {
     sceneTimer?.cancel()
     sceneTimer = undefined
@@ -1069,14 +1105,22 @@ async function beat($: $): Promise<void> {
  * `desktop` too, and holds shaders and CSS animations still there: the scenes move by being
  * redrawn, frame by frame, on every surface.
  */
-async function drawScene($: $, scene: string, surface: string): Promise<string | undefined> {
+async function drawScene($: $, look: Look, surface: string): Promise<string | undefined> {
+  if (!look.scene) return undefined
   const data: SceneData = { ...(await sceneData($)), ...(await read($, sceneFrameAtom)) }
-  const key = `${scene}|${JSON.stringify(data)}`
-  const svg = key === lastScene.key ? lastScene.svg : sceneSvg(scene, data)
-  if (svg === undefined) return undefined
-  lastScene = { key, svg }
-  lastDrawn = { scene, surface }
-  return svg
+  const key = `${look.id}|${JSON.stringify(data)}`
+  if (key !== lastScene.key || lastScene.of !== look.scene) {
+    try {
+      const { scene, runs } = await liveScene($, look.scene, look.id)
+      lastScene = { key, of: look.scene, svg: scene.draw(data, runs) }
+      sceneProblem = undefined
+    } catch (err) {
+      sceneProblem = (err as Error).message
+      return undefined
+    }
+  }
+  lastDrawn = { scene: look.id, surface }
+  return lastScene.svg
 }
 
 /** Closes an answer with a horizon row, for the apps alone: its id carries the context it was placed at. */
@@ -1112,7 +1156,7 @@ async function sceneData($: $): Promise<SceneData> {
 
 /** The bottom line's segments with something to say, in the configured order. */
 async function details($: $, cfg: Config): Promise<{ shown: Detail[]; sep: string; sepColor: string }> {
-  const th = themeOf(cfg.theme)
+  const th = skinOf(cfg)
   const s = t(cfg.lang)
   const set = await read($, iconsAtom)
   const gl = set === 'unicode' && th.band?.model ? { ...GLYPHS[set], model: th.band.model } : GLYPHS[set]
@@ -1281,8 +1325,8 @@ async function coldCacheGuard<R>($: $, text: string, send: () => Promise<R>): Pr
   return { drop: choice === s.guardCompact ? s.guardDropCompact : s.guardDropCancel }
 }
 
-/** Writes one setting to the file and reloads; a problem text, or undefined when done. */
-async function writeSetting($: $, path: string, value: ReturnType<typeof parseValue> | undefined): Promise<string | undefined> {
+/** Writes settings to the file together, then reloads once; a problem text, or undefined when done. */
+async function writeSettings($: $, changes: readonly (readonly [path: string, value: ReturnType<typeof parseValue> | undefined])[]): Promise<string | undefined> {
   const file = await configFile($)
   let text: string | null = null
   try {
@@ -1290,26 +1334,63 @@ async function writeSetting($: $, path: string, value: ReturnType<typeof parseVa
   } catch {
     // no file yet
   }
-  const r = setInFile(text, path, value)
-  if (r.problem !== undefined || r.text === undefined) return r.problem ?? '?'
-  await $.fs.write(file, r.text)
+  for (const [path, value] of changes) {
+    const r = setInFile(text, path, value)
+    if (r.problem !== undefined || r.text === undefined) return r.problem ?? '?'
+    text = r.text
+  }
+  await $.fs.write(file, text ?? '')
   lastActivity = await $.clock.now()
   syncSceneClock($, await loadConfig($))
   return undefined
 }
 
+/**
+ * Puts a theme on, and says so. An AddOn named is taken as it is; otherwise the theme keeps
+ * the one it had, or its basic, and a theme that has several asks over itself which to keep.
+ */
+async function chooseTheme($: $, theme: Theme, typed?: string): Promise<string> {
+  const cfg = await read($, configAtom)
+  const s = t(cfg.lang)
+  const named = typed ? findAddOn(theme, typed) : undefined
+  if (typed && !named) return s.addonUnknown(typed, theme.title, Object.values(theme.addons).map(a => a.name).join(', '))
+  const addon = named ?? (theme.name === cfg.theme ? skinOf(cfg) : (theme.addons[BASIC] as AddOn))
+  const problem = await writeSettings($, [['theme', theme.name], ['addon', addon.id]])
+  if (problem) return problem
+  const place = addon.look?.scene ? addon.look.place : addon.look ? 'app' : 'bar'
+  const said = s.themeSet(theme.name, place)
+  if (Object.keys(theme.addons).length < 2 || !cfg.look) return said
+  if (named) return `${said}\n${s.addonKept(named.name)}`
+  const kept = await askAddOn($, theme)
+  const refused = kept && kept.id !== addon.id ? await writeSettings($, [['addon', kept.id]]) : undefined
+  return `${said}\n${refused ?? (kept ? s.addonKept(kept.name) : s.addonLeft(addon.name, theme.name, Object.keys(theme.addons)))}`
+}
+
+/** Imports a pack, puts its theme on, and says what came of it. */
+async function runImport($: $, given: string): Promise<string> {
+  const s = t((await read($, configAtom)).lang)
+  const r = await importPack($, given, lastJson)
+  if ('looked' in r) return s.importNone(r.looked)
+  if ('problems' in r) return s.importRefused(r.problems)
+  lastJson = undefined
+  const names = Object.values(r.theme.addons).map(a => a.name)
+  const problem = await writeSettings($, [['theme', r.theme.name], ['addon', r.addon]])
+  return problem ?? s.importDone(r.theme.title, r.isNew, names, r.theme.addons[r.addon]?.name ?? '')
+}
+
 /** The diagnosis's line on the app's look: which, and whether an app draws it. */
 function lookLine(cfg: Config, en: boolean): string {
-  const th = themeOf(cfg.theme)
+  const th = skinOf(cfg)
   const r = getLookResult()
   const head = en ? '  app look' : '  apparence de l’app'
   if (!th.look) return `${head} : ${en ? 'none with this theme' : 'aucune avec ce thème'}`
   if (!cfg.look) return `${head} : ${en ? 'off (look false)' : 'désactivée (look false)'}`
-  const name = sceneName(th.look, cfg.variant)
+  const name = th.look.id
   if (r.name !== name) return `${head} : ${name} · ${en ? 'not set yet' : 'pas encore appliquée'}`
   const drawn = r.isDrawn ? (en ? 'an app draws it' : 'une app la dessine') : `${en ? 'not drawn here' : 'non dessinée ici'}${r.reason ? ` (${r.reason})` : ''}`
   const where = lastDrawn?.scene === name ? ` · ${en ? 'scene drawn for' : 'scène dessinée pour'} ${lastDrawn.surface}` : ''
-  return `${head} : ${name} · ${drawn}${where}${r.refused ? ` · ${en ? 'refused part' : 'partie refusée'} : ${r.refused}` : ''}`
+  const trouble = sceneProblem ? ` · ${en ? 'scene refused' : 'dessin refusé'} : ${sceneProblem}` : ''
+  return `${head} : ${name} · ${drawn}${where}${trouble}${r.refused ? ` · ${en ? 'refused part' : 'partie refusée'} : ${r.refused}` : ''}`
 }
 
 async function doctor($: $): Promise<string> {

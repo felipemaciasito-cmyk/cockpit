@@ -4,12 +4,16 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, SessionMeasureInput } from 'claude-code'
 
 import type { Action, Candidate, Config, CostSample, Gauges, GitInfo, IconSet, Pin, Review, ReviewItem } from '../../types'
-import { DEFAULTS, parseConfig, parseThemeFile, resolveIcons, THEMES } from './config'
-import type { Theme } from './config'
+import { DEFAULTS, parseConfig, resolveIcons } from './config'
 import { addCostSample, candidates, clip, continuity, fencedOrAll, fmtTokens, guessActions, packPins, parsePick, parsePorcelainV2, slug } from './core'
 import type { Msg } from './core'
+import { held, IMPORTS, runField } from './formula'
+import type { FieldExports } from './formula'
 import { t } from './i18n'
-import { lookArgs, sceneName } from './looks'
+import { AUTO, BASIC, mergePacks, packWithin, readPack, themeFrom } from './packs'
+import type { Look, Pack, Skin, Theme } from './packs'
+import { compileScene } from './scene'
+import type { Runs, Scene } from './scene'
 
 // The values the drawings read (types/index.d.ts), declared where they are used so the checker can read them.
 const configAtom = atom({ plugin: 'cockpit', key: 'config' } as const, DEFAULTS as Config)
@@ -33,14 +37,22 @@ type $ = EngineInterface
 export const REVIEW_PANE = 'cockpit-review'
 
 // Module values: rebuilt at each load by session.start, never drawn from directly.
-let extraThemes: Record<string, Theme> = {}
+let ownPacks: Record<string, Pack> | undefined // the ones cockpit brings, read once
+let ownThemes: Record<string, Theme> = {}
+let themes: Record<string, Theme> = { auto: AUTO }
 let themeProblems: string[] = []
 let reviewCandidates: Candidate[] = []
 let repoNotes: string[] = []
 let sessionKey = 'default'
 
-export const allThemes = (): Record<string, Theme> => ({ ...THEMES, ...extraThemes })
-export const themeOf = (name: string): Theme => allThemes()[name] ?? (THEMES.auto as Theme)
+export const allThemes = (): Record<string, Theme> => themes
+/** The theme set, under the AddOn set; a name that is no longer there falls back to the plain one. */
+export const skinOf = (config: Config): Skin => {
+  const theme = held(themes, config.theme) ?? AUTO
+  return { ...((held(theme.addons, config.addon) ?? theme.addons[BASIC]) as Skin), theme }
+}
+/** The skin's look, unless the person keeps the app as it is. */
+export const lookOf = (config: Config): Look | undefined => (config.look ? skinOf(config).look : undefined)
 export const getThemeProblems = () => themeProblems
 export const getRepoNotes = () => repoNotes
 
@@ -66,29 +78,44 @@ async function readText($: $, path: string): Promise<string | null> {
   }
 }
 
-/** Reads the settings file and the theme files; never throws. */
+/** The packs of a folder, by theme; what cannot be read is told in `problems`. */
+async function readPacks($: $, dir: string, problems: string[]): Promise<Record<string, Pack>> {
+  const packs: Record<string, Pack> = {}
+  let names: string[] = []
+  try {
+    names = (await $.fs.list(dir)).map(e => e.name).filter(n => n.toLowerCase().endsWith('.json'))
+  } catch {
+    return packs // no such folder
+  }
+  for (const name of names.sort()) {
+    const text = await readText($, `${dir}/${name}`)
+    if (text === null) continue
+    const { pack, problem } = readPack(name, text)
+    if (pack) packs[pack.theme] = pack
+    if (problem) problems.push(problem)
+  }
+  return packs
+}
+
+/** Reads the settings file and the packs, cockpit's own then the person's over them; never throws. */
 export async function loadConfig($: $): Promise<Config> {
   const text = await readText($, await configFile($))
   const { config: fromFile, problems } = parseConfig(text)
-  // A cloud session starts on a new machine, with no settings file: its environment can name the theme.
-  const envTheme = await $.env.get('COCKPIT_THEME')
-  const config = envTheme && fromFile.theme === DEFAULTS.theme && !/"theme"\s*:/.test(text ?? '') ? { ...fromFile, theme: envTheme.trim() } : fromFile
-  extraThemes = {}
+  // A cloud session starts on a new machine, with no settings file: its environment can name the theme, and an AddOn after it.
+  const [envTheme, envAddOn] = ((await $.env.get('COCKPIT_THEME')) ?? '').trim().split(/[\s/]+/)
+  const config = envTheme && fromFile.theme === DEFAULTS.theme && !/"theme"\s*:/.test(text ?? '') ? { ...fromFile, theme: envTheme, addon: envAddOn || BASIC } : fromFile
   themeProblems = []
-  const dir = await themesDir($)
-  try {
-    for (const entry of await $.fs.list(dir)) {
-      if (!entry.name.toLowerCase().endsWith('.json')) continue
-      const text = await readText($, `${dir}/${entry.name}`)
-      if (text === null) continue
-      const r = parseThemeFile(entry.name, text)
-      if (r.theme) extraThemes[r.theme.name] = r.theme
-      if (r.problem) themeProblems.push(r.problem)
-    }
-  } catch {
-    // no themes folder: built-in themes only
+  if (!ownPacks) {
+    ownPacks = await readPacks($, `${$.plugin.root}/themes`, themeProblems)
+    ownThemes = Object.fromEntries(Object.values(ownPacks).map(p => [p.theme, themeFrom(p).theme]))
   }
-  if (!allThemes()[config.theme]) problems.push(`theme : « ${config.theme} » introuvable (${Object.keys(allThemes()).join(', ')})`)
+  themes = { auto: AUTO, ...ownThemes }
+  for (const [name, pack] of Object.entries(await readPacks($, await themesDir($), themeProblems))) {
+    const r = themeFrom(mergePacks(held(ownPacks, name), pack), ownPacks)
+    themes[name] = r.theme
+    themeProblems.push(...r.problems)
+  }
+  if (!held(themes, config.theme)) problems.push(`theme : « ${config.theme} » introuvable (${Object.keys(themes).join(', ')})`)
   const env = {
     TERM: await $.env.get('TERM'),
     LANG: await $.env.get('LANG'),
@@ -104,18 +131,19 @@ export async function loadConfig($: $): Promise<Config> {
 
 /** What the last look call came to, for the diagnosis. */
 let lookResult: { name: string | null; isDrawn?: boolean; reason?: string; refused?: string } = { name: null }
+let lookMark = ''
 export const getLookResult = () => lookResult
 
 /**
- * Sets the app's look the theme brings (colors, scene, messages, sounds), or clears the
+ * Sets the app's look the AddOn brings (colors, scene, messages, sounds), or clears the
  * one cockpit set when the theme brings none or `look` is off. A build that refuses a
  * part (sound, then style) gets the look without it. Never throws.
  */
 export async function applyLook($: $, config: Config): Promise<void> {
-  const th = allThemes()[config.theme]
-  const want = config.look && th?.look ? sceneName(th.look, config.variant) : null
+  const look = lookOf(config)
+  const want = look?.id ?? null
   const had = await read($, lookAtom)
-  if (want === null) {
+  if (!look || want === null) {
     if (had !== null) {
       try {
         await $.theme.clear()
@@ -127,9 +155,19 @@ export async function applyLook($: $, config: Config): Promise<void> {
     lookResult = { name: null }
     return
   }
-  if (want === had && lookResult.name === want) return
+  // A pack imported over another keeps its name: what it sets tells them apart.
+  let sets: ReturnType<Look['sets']>
+  try {
+    sets = look.sets()
+  } catch (err) {
+    lookResult = { name: want, isDrawn: false, reason: (err as Error).message }
+    return
+  }
+  const mark = JSON.stringify(sets[0])
+  if (want === had && lookResult.name === want && lookMark === mark) return
+  lookMark = mark
   let refused: string | undefined
-  for (const args of lookArgs(want)) {
+  for (const args of sets) {
     try {
       const r = await $.theme.set(args)
       await update($, lookAtom, () => want)
@@ -140,6 +178,118 @@ export async function applyLook($: $, config: Config): Promise<void> {
     }
   }
   lookResult = { name: want, isDrawn: false, reason: refused, refused }
+}
+
+type Live = { scene: Scene; runs: Runs }
+/** The scenes made ready to draw, by the pack's own object: a pack read again is made again. */
+const lives = new WeakMap<object, Promise<Live>>()
+
+/** Makes a scene ready to draw: its formulas read, its fields compiled. Rejects, saying what is wrong and where. */
+export function liveScene($: $, raw: object, place: string): Promise<Live> {
+  const known = lives.get(raw)
+  if (known) return known
+  const making = (async () => {
+    const scene = compileScene(raw, place)
+    const ready: FieldExports[] = []
+    for (const field of scene.fields) {
+      const module = await $.wasm.compile(field.bytes)
+      ready.push(new WebAssembly.Instance(module, { m: IMPORTS }).exports as unknown as FieldExports)
+    }
+    const runs: Runs = (k, values, points) => runField(scene.fields[k] as Scene['fields'][number], ready[k] as FieldExports, values, points)
+    return { scene, runs }
+  })()
+  lives.set(raw, making)
+  return making
+}
+
+/** A picture at moments a scene goes through, to refuse a pack that would draw nothing later. */
+const TRIALS = [
+  { t: 3, energy: 0, ctx: 8, cacheMin: 0, isWorking: false, tools: 0, errors: 0, pulses: [] },
+  { t: 14.7, energy: 1, ctx: 64, five: 24, seven: 41, cacheMin: 41, isWorking: true, tools: 12, errors: 1, pulses: [400, 3000], errAge: 500 },
+]
+/** The app leaves out a drawing past 131,072 characters. */
+const MAX_SVG = 120_000
+
+/** Checks every AddOn of a theme by drawing it; the problems, none when it is sound. */
+async function checkTheme($: $, theme: Theme): Promise<string[]> {
+  const problems: string[] = []
+  for (const addon of Object.values(theme.addons)) {
+    try {
+      addon.look?.sets()
+    } catch (err) {
+      problems.push(`${theme.name}.addons.${addon.id}.app : ${(err as Error).message}`)
+    }
+    for (const part of ['scene', 'horizon'] as const) {
+      const raw = addon.look?.[part]
+      if (!raw) continue
+      const place = `${theme.name}.addons.${addon.id}.${part}`
+      try {
+        const { scene, runs } = await liveScene($, raw, place)
+        for (const d of TRIALS) {
+          const svg = scene.draw(d, runs)
+          if (svg.length > MAX_SVG) throw new Error(`${place} : dessin trop lourd (${svg.length} caractères, ${MAX_SVG} au plus)`)
+          if (/NaN|Infinity|undefined/.test(svg)) throw new Error(`${place} : une formule ne donne pas de nombre`)
+        }
+      } catch (err) {
+        problems.push((err as Error).message)
+      }
+    }
+  }
+  return problems
+}
+
+/** The .json file a message names, however an app writes an attachment's path. */
+export const jsonPathIn = (text: string): string | undefined => /@?"([^"]+\.json)"/i.exec(text)?.[1] ?? /(?:^|\s)@?((?:\/|~\/|\.{1,2}\/)?[^\s"{}]+\.json)\b/i.exec(text)?.[1]
+
+/** Where the apps leave the files joined to a message; the newest pack found there, two folders deep. */
+async function newestPack($: $): Promise<{ path?: string; looked: string[] }> {
+  const home = (await $.env.get('HOME')) ?? ''
+  const looked = [`${await configDir($)}/uploads`, '/mnt/user-data/uploads', `${home}/uploads`]
+  const found: { path: string; at: number }[] = []
+  const walk = async (dir: string, depth: number): Promise<void> => {
+    const entries = await $.fs.list(dir).catch(() => [])
+    for (const e of entries) {
+      if (e.kind === 'dir' && depth > 0) await walk(`${dir}/${e.name}`, depth - 1)
+      else if (e.kind === 'file' && /\.json$/i.test(e.name)) found.push({ path: `${dir}/${e.name}`, at: e.mtimeMs })
+    }
+  }
+  for (const dir of looked) await walk(dir, 2)
+  for (const f of found.sort((a, b) => b.at - a.at).slice(0, 20)) {
+    const text = await readText($, f.path)
+    if (text !== null && packWithin(text) && readPack(f.path, text).pack) return { path: f.path, looked }
+  }
+  return { looked }
+}
+
+export type Imported = { theme: Theme; addon: string; isNew: boolean } | { problems: string[] } | { looked: string[] }
+
+/**
+ * Imports a pack: written in `given`, in the file it names, in the one the last message named,
+ * or in the newest one joined to a message. It is checked whole, then kept beside the person's
+ * other packs; one for a theme cockpit has already joins its AddOns. The caller applies it.
+ */
+export async function importPack($: $, given: string, remembered: string | undefined): Promise<Imported> {
+  let text = packWithin(given) ?? null
+  let from = 'pack'
+  if (text === null) {
+    const named = jsonPathIn(given) ?? (given.trim() || remembered)
+    const { path, looked } = named ? { path: named, looked: [] } : await newestPack($)
+    if (!path) return { looked }
+    from = path
+    text = await readText($, path.replace(/^~(?=\/)/, (await $.env.get('HOME')) ?? '~'))
+    if (text === null) return { problems: [`${path} : fichier introuvable ou illisible`] }
+  }
+  const { pack, problem } = readPack(from.split('/').pop() ?? from, text)
+  if (!pack || pack.cockpit === undefined) return { problems: [problem ?? `${from} : ce n’est pas un pack cockpit (il manque "cockpit": 1)`] }
+  const under = held(ownPacks ?? {}, pack.theme)
+  const { theme, problems } = themeFrom(mergePacks(under, pack), ownPacks)
+  const wrong = [...problems, ...(await checkTheme($, theme))]
+  if (wrong.length) return { problems: wrong }
+  const isNew = !held(themes, theme.name)
+  await $.fs.write(`${await themesDir($)}/${theme.name}.json`, text)
+  // The AddOn to show: the pack's basic, or the first it adds to a theme already here.
+  const brought = Object.keys((pack.addons as Record<string, unknown> | undefined) ?? {})
+  return { theme, addon: brought.includes(BASIC) ? BASIC : (brought[0] ?? BASIC), isNew }
 }
 
 /** Loads what this session pinned and wrote, kept across restarts under its id. */

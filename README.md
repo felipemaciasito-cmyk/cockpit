@@ -86,7 +86,9 @@ Cette demande passe par un tour du modèle : elle consomme ta limite d'utilisati
 | `/cockpit:prompt <brouillon>` | Réécriture du brouillon par Claude, avec le contexte. |
 | `/cockpit:transfert` | Préparation du transfert de conversation (voir plus haut). |
 | `/cockpit:brouillon` | Réaffiche ton brouillon d'origine et le remet dans la saisie si elle est vide. |
-| `/cockpit:theme [nom]` | Liste les thèmes ou en applique un. |
+| `/cockpit:theme [nom] [AddOn]` | Liste les thèmes ou en applique un. |
+| `/cockpit:theme import` | Importe le pack `.json` joint au message. |
+| `/cockpit:addon [nom]` | Choisit un AddOn du thème actuel (aussi `/cockpit:ao` et `/cockpit:addo`). |
 | `/cockpit:config [réglage valeur \| reset réglage]` | Affiche ou modifie un réglage. |
 | `/cockpit:doctor` | Diagnostic : réglages, seuil de compaction, git, gh, épingles. |
 
@@ -107,6 +109,7 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 | --- | --- | --- |
 | `lang` | `"fr"` | `"fr"` ou `"en"` : textes de la barre, des notifications et des commandes. |
 | `theme` | `"auto"` | `auto` (couleurs de Claude Code), `aurora`, `nord`, `gruvbox`, `daylight`, `mono`, les thèmes vivants `phosphore`, `bayer`, `crepuscule`, `thermique`, `panneau`, ou un thème à toi. |
+| `addon` | `"basic"` | L'AddOn du thème. |
 | `look` | `true` | Les thèmes vivants changent aussi l'apparence de l'app (voir plus bas). `false` ne garde que la barre. |
 | `variant` | `"fondu"` | Fond de `thermique` : `fondu`, `bandes` ou `organic`. |
 | `icons` | `"auto"` | `unicode`, `nerd` ou `ascii` ; `auto` passe en ASCII si le terminal ne gère pas l'Unicode. |
@@ -152,19 +155,26 @@ Cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les co
 
 **Les fonds réagissent aux lettres** (pour ta frappe : dans le terminal ; claude.ai dans un navigateur ne la transmet pas) **:** leur animation atteint un pic pendant que tu écris, quand tu envoies un message et pendant que Claude envoie son texte, puis retombe en deux secondes environ. Pendant que Claude prépare sa réponse, elle ne monte que légèrement. cockpit redessine le fond une fois par seconde au calme et quatre fois au pic, puis le laisse au repos après 10 minutes sans activité.
 
-**Variantes de `thermique` :** `/cockpit:theme thermique` pose une question dans la conversation. ↑ et ↓ pour choisir, Entrée pour garder : le fond change à ce moment-là. `/cockpit:theme thermique bandes` choisit directement.
+**AddOns :** un AddOn est une déclinaison d'un thème. Chaque thème a le sien par défaut, « *Thème* basic ». Quand un thème en a plusieurs, `/cockpit:theme <nom>` pose une question dans la conversation : ↑ et ↓ pour choisir, Entrée pour garder. `/cockpit:theme thermique bandes` choisit directement, et `/cockpit:ao bandes` change l'AddOn du thème actuel (`/cockpit:addon` et `/cockpit:addo` font la même chose).
 
-| Variante | Fond |
+| AddOn de `thermique` | Fond |
 | --- | --- |
-| `fondu` | Champ de chaleur entier, flouté derrière la conversation. |
-| `bandes` | La chaleur monte du bas de l'écran, à la hauteur du contexte. |
-| `organic` | Champ de chaleur entier, assombri, sans flou ni colonne. |
+| Thermique basic | Champ de chaleur entier, flouté derrière la conversation. |
+| Bandes | La chaleur monte du bas de l'écran, à la hauteur du contexte. |
+| Organic | Champ de chaleur entier, assombri, sans flou ni colonne. |
 
-**Garder un thème dans les sessions cloud :** chaque nouvelle session cloud démarre sur une machine neuve, sans tes réglages. Ajoute la variable `COCKPIT_THEME` (par exemple `thermique`) à ton environnement cloud : cockpit la lit quand aucun thème n'a été choisi dans la session.
+**Garder un thème dans les sessions cloud :** chaque nouvelle session cloud démarre sur une machine neuve, sans tes réglages. Ajoute la variable `COCKPIT_THEME` (par exemple `thermique`, ou `thermique bandes`) à ton environnement cloud : cockpit la lit quand aucun thème n'a été choisi dans la session.
 
-### Thèmes à toi
+### Importer un pack
 
-Dépose un fichier JSON dans `~/.claude/cockpit/themes/` (exemple : [`themes/exemple.json`](themes/exemple.json)), puis lance `/cockpit:theme <nom>`. Rôles de couleur : `text`, `muted`, `sep`, `ok`, `warn`, `crit`, `accent`, `model`, `git`, `cost`, `time`, `cache` (cache chaud), `cold` (cache froid). Avec `"base"` sur un thème vivant, ton thème garde sa barre et son apparence.
+Un pack est un seul fichier `.json` : un thème et tous ses AddOns. Les thèmes de cockpit sont eux-mêmes des packs, dans [`themes/`](themes/), où [le format est décrit](themes/README.md).
+
+1. Dans une conversation Claude Code, joins le `.json` à ton message.
+2. Écris `/cockpit:theme import`, puis envoie.
+
+On peut aussi donner un chemin (`/cockpit:theme import /chemin/pack.json`) ou coller le contenu du fichier après la commande. Un pack ne peut pas lancer de code. S'il a un défaut, il est refusé en entier et cockpit dit où est le problème.
+
+Un pack importé est rangé dans `~/.claude/cockpit/themes/`. Dans une session cloud, ce dossier disparaît avec la session : pour garder un pack, il faut l'ajouter au dossier `themes/` de cockpit et réenregistrer `cockpit.plugin`.
 
 ## Limites connues
 

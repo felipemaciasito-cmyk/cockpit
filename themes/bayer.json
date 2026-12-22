@@ -1,0 +1,109 @@
+{
+  "cockpit": 1,
+  "theme": "bayer",
+  "description": {
+    "fr": "1 bit, deux tons ; dans les apps, fond noir, lune et mer tramées dans la conversation",
+    "en": "1-bit, two tones; in the apps, black behind, a dithered moon and sea in the conversation"
+  },
+  "colors": {
+    "text": "#e8e4d8",
+    "muted": "#8a877d",
+    "sep": "#4a4840",
+    "ok": "#e8e4d8",
+    "warn": "#e8e4d8",
+    "crit": "#ff3b1f",
+    "accent": "#e8e4d8",
+    "model": "#e8e4d8",
+    "git": "#b9b5a8",
+    "cost": "#e8e4d8",
+    "time": "#8a877d",
+    "cache": "#e8e4d8",
+    "cold": "#8a877d"
+  },
+  "band": {"full": "█", "part": ["▓", "▒"], "empty": "░", "sep": "╎", "model": "◐"},
+  "app": {
+    "alt": "Une lune tramée au-dessus de la mer ; elle grossit avec le contexte",
+    "roles": {"accent": "#e8e4d8", "danger": "#ff3b1f", "success": "#9cc28f", "warning": "#d8b45a", "pro": "#b9b5a8"},
+    "grays": ["#000000", "#0a0a09", "#121210", "#1b1b18", "#e8e4d8", "#c4c0b4", "#a09d93"],
+    "style": {
+      "Text": {"fontFamily": ["mono"]},
+      "UserMessage": {
+        "backgroundColor": "#e8e4d8",
+        "color": "#0e0e0c",
+        "fill": {
+          "vector": {
+            "viewBox": [56,48],
+            "slice": [16,8,16,40],
+            "repeat": true,
+            "paths": [
+              {
+                "d": "M8 0h1v1h-1zM10 0h1v1h-1zM12 0h1v1h-1zM14 0h1v1h-1zM16 0h1v1h-1zM18 0h1v1h-1zM20 0h1v1h-1zM22 0h1v1h-1zM24 0h3v1h-3zM28 0h12v1h-12zM17 1h1v1h-1zM21 1h1v1h-1zM23 1h1v1h-1zM25 1h1v1h-1zM27 1h1v1h-1zM29 1h1v1h-1zM31 1h1v1h-1zM33 1h1v1h-1zM35 1h5v1h-5zM10 2h1v1h-1zM14 2h1v1h-1zM16 2h1v1h-1zM18 2h1v1h-1zM20 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM30 2h10v1h-10zM19 3h1v1h-1zM23 3h1v1h-1zM25 3h1v1h-1zM27 3h1v1h-1zM29 3h1v1h-1zM31 3h1v1h-1zM33 3h1v1h-1zM35 3h1v1h-1zM37 3h3v1h-3zM4 4h1v1h-1zM8 4h1v1h-1zM12 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM18 4h1v1h-1zM20 4h1v1h-1zM22 4h1v1h-1zM24 4h1v1h-1zM26 4h1v1h-1zM28 4h12v1h-12zM21 5h1v1h-1zM23 5h1v1h-1zM25 5h1v1h-1zM27 5h1v1h-1zM29 5h1v1h-1zM31 5h1v1h-1zM33 5h1v1h-1zM35 5h5v1h-5zM10 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM24 6h1v1h-1zM26 6h1v1h-1zM28 6h1v1h-1zM30 6h10v1h-10zM23 7h1v1h-1zM25 7h1v1h-1zM27 7h1v1h-1zM29 7h1v1h-1zM31 7h1v1h-1zM33 7h1v1h-1zM35 7h1v1h-1zM37 7h3v1h-3zM8 8h1v1h-1zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h1v1h-1zM22 8h1v1h-1zM24 8h3v1h-3zM28 8h12v1h-12zM17 9h1v1h-1zM21 9h1v1h-1zM23 9h1v1h-1zM25 9h1v1h-1zM27 9h1v1h-1zM29 9h1v1h-1zM31 9h1v1h-1zM33 9h1v1h-1zM35 9h5v1h-5zM10 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h10v1h-10zM19 11h1v1h-1zM23 11h1v1h-1zM25 11h1v1h-1zM27 11h1v1h-1zM29 11h1v1h-1zM31 11h1v1h-1zM33 11h1v1h-1zM35 11h1v1h-1zM37 11h3v1h-3zM4 12h1v1h-1zM8 12h1v1h-1zM12 12h1v1h-1zM14 12h1v1h-1zM16 12h1v1h-1zM18 12h1v1h-1zM20 12h1v1h-1zM22 12h1v1h-1zM24 12h1v1h-1zM26 12h1v1h-1zM28 12h12v1h-12zM21 13h1v1h-1zM23 13h1v1h-1zM25 13h1v1h-1zM27 13h1v1h-1zM29 13h1v1h-1zM31 13h1v1h-1zM33 13h1v1h-1zM35 13h5v1h-5zM10 14h1v1h-1zM14 14h1v1h-1zM16 14h1v1h-1zM18 14h1v1h-1zM20 14h1v1h-1zM22 14h1v1h-1zM24 14h1v1h-1zM26 14h1v1h-1zM28 14h1v1h-1zM30 14h10v1h-10zM23 15h1v1h-1zM25 15h1v1h-1zM27 15h1v1h-1zM29 15h1v1h-1zM31 15h1v1h-1zM33 15h1v1h-1zM35 15h1v1h-1zM37 15h3v1h-3zM8 16h1v1h-1zM10 16h1v1h-1zM12 16h1v1h-1zM14 16h1v1h-1zM16 16h1v1h-1zM18 16h1v1h-1zM20 16h1v1h-1zM22 16h1v1h-1zM24 16h3v1h-3zM28 16h12v1h-12zM17 17h1v1h-1zM21 17h1v1h-1zM23 17h1v1h-1zM25 17h1v1h-1zM27 17h1v1h-1zM29 17h1v1h-1zM31 17h1v1h-1zM33 17h1v1h-1zM35 17h5v1h-5zM10 18h1v1h-1zM14 18h1v1h-1zM16 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM22 18h1v1h-1zM24 18h1v1h-1zM26 18h1v1h-1zM28 18h1v1h-1zM30 18h10v1h-10zM19 19h1v1h-1zM23 19h1v1h-1zM25 19h1v1h-1zM27 19h1v1h-1zM29 19h1v1h-1zM31 19h1v1h-1zM33 19h1v1h-1zM35 19h1v1h-1zM37 19h3v1h-3zM4 20h1v1h-1zM8 20h1v1h-1zM12 20h1v1h-1zM14 20h1v1h-1zM16 20h1v1h-1zM18 20h1v1h-1zM20 20h1v1h-1zM22 20h1v1h-1zM24 20h1v1h-1zM26 20h1v1h-1zM28 20h12v1h-12zM21 21h1v1h-1zM23 21h1v1h-1zM25 21h1v1h-1zM27 21h1v1h-1zM29 21h1v1h-1zM31 21h1v1h-1zM33 21h1v1h-1zM35 21h5v1h-5zM10 22h1v1h-1zM14 22h1v1h-1zM16 22h1v1h-1zM18 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM26 22h1v1h-1zM28 22h1v1h-1zM30 22h10v1h-10zM23 23h1v1h-1zM25 23h1v1h-1zM27 23h1v1h-1zM29 23h1v1h-1zM31 23h1v1h-1zM33 23h1v1h-1zM35 23h1v1h-1zM37 23h3v1h-3zM8 24h1v1h-1zM10 24h1v1h-1zM12 24h1v1h-1zM14 24h1v1h-1zM16 24h1v1h-1zM18 24h1v1h-1zM20 24h1v1h-1zM22 24h1v1h-1zM24 24h3v1h-3zM28 24h12v1h-12zM17 25h1v1h-1zM21 25h1v1h-1zM23 25h1v1h-1zM25 25h1v1h-1zM27 25h1v1h-1zM29 25h1v1h-1zM31 25h1v1h-1zM33 25h1v1h-1zM35 25h5v1h-5zM10 26h1v1h-1zM14 26h1v1h-1zM16 26h1v1h-1zM18 26h1v1h-1zM20 26h1v1h-1zM22 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h1v1h-1zM30 26h10v1h-10zM19 27h1v1h-1zM23 27h1v1h-1zM25 27h1v1h-1zM27 27h1v1h-1zM29 27h1v1h-1zM31 27h1v1h-1zM33 27h1v1h-1zM35 27h1v1h-1zM37 27h3v1h-3zM4 28h1v1h-1zM8 28h1v1h-1zM12 28h1v1h-1zM14 28h1v1h-1zM16 28h1v1h-1zM18 28h1v1h-1zM20 28h1v1h-1zM22 28h1v1h-1zM24 28h1v1h-1zM26 28h1v1h-1zM28 28h12v1h-12zM21 29h1v1h-1zM23 29h1v1h-1zM25 29h1v1h-1zM27 29h1v1h-1zM29 29h1v1h-1zM31 29h1v1h-1zM33 29h1v1h-1zM35 29h5v1h-5zM10 30h1v1h-1zM14 30h1v1h-1zM16 30h1v1h-1zM18 30h1v1h-1zM20 30h1v1h-1zM22 30h1v1h-1zM24 30h1v1h-1zM26 30h1v1h-1zM28 30h1v1h-1zM30 30h10v1h-10zM23 31h1v1h-1zM25 31h1v1h-1zM27 31h1v1h-1zM29 31h1v1h-1zM31 31h1v1h-1zM33 31h1v1h-1zM35 31h1v1h-1zM37 31h3v1h-3zM8 32h1v1h-1zM10 32h1v1h-1zM12 32h1v1h-1zM14 32h1v1h-1zM16 32h1v1h-1zM18 32h1v1h-1zM20 32h1v1h-1zM22 32h1v1h-1zM24 32h3v1h-3zM28 32h12v1h-12zM17 33h1v1h-1zM21 33h1v1h-1zM23 33h1v1h-1zM25 33h1v1h-1zM27 33h1v1h-1zM29 33h1v1h-1zM31 33h1v1h-1zM33 33h1v1h-1zM35 33h5v1h-5zM10 34h1v1h-1zM14 34h1v1h-1zM16 34h1v1h-1zM18 34h1v1h-1zM20 34h1v1h-1zM22 34h1v1h-1zM24 34h1v1h-1zM26 34h1v1h-1zM28 34h1v1h-1zM30 34h10v1h-10zM19 35h1v1h-1zM23 35h1v1h-1zM25 35h1v1h-1zM27 35h1v1h-1zM29 35h1v1h-1zM31 35h1v1h-1zM33 35h1v1h-1zM35 35h1v1h-1zM37 35h3v1h-3zM4 36h1v1h-1zM8 36h1v1h-1zM12 36h1v1h-1zM14 36h1v1h-1zM16 36h1v1h-1zM18 36h1v1h-1zM20 36h1v1h-1zM22 36h1v1h-1zM24 36h1v1h-1zM26 36h1v1h-1zM28 36h12v1h-12zM21 37h1v1h-1zM23 37h1v1h-1zM25 37h1v1h-1zM27 37h1v1h-1zM29 37h1v1h-1zM31 37h1v1h-1zM33 37h1v1h-1zM35 37h5v1h-5zM10 38h1v1h-1zM14 38h1v1h-1zM16 38h1v1h-1zM18 38h1v1h-1zM20 38h1v1h-1zM22 38h1v1h-1zM24 38h1v1h-1zM26 38h1v1h-1zM28 38h1v1h-1zM30 38h10v1h-10zM23 39h1v1h-1zM25 39h1v1h-1zM27 39h1v1h-1zM29 39h1v1h-1zM31 39h1v1h-1zM33 39h1v1h-1zM35 39h1v1h-1zM37 39h3v1h-3zM8 40h1v1h-1zM10 40h1v1h-1zM12 40h1v1h-1zM14 40h1v1h-1zM16 40h1v1h-1zM18 40h1v1h-1zM20 40h1v1h-1zM22 40h1v1h-1zM24 40h3v1h-3zM28 40h12v1h-12zM17 41h1v1h-1zM21 41h1v1h-1zM23 41h1v1h-1zM25 41h1v1h-1zM27 41h1v1h-1zM29 41h1v1h-1zM31 41h1v1h-1zM33 41h1v1h-1zM35 41h5v1h-5zM10 42h1v1h-1zM14 42h1v1h-1zM16 42h1v1h-1zM18 42h1v1h-1zM20 42h1v1h-1zM22 42h1v1h-1zM24 42h1v1h-1zM26 42h1v1h-1zM28 42h1v1h-1zM30 42h10v1h-10zM19 43h1v1h-1zM23 43h1v1h-1zM25 43h1v1h-1zM27 43h1v1h-1zM29 43h1v1h-1zM31 43h1v1h-1zM33 43h1v1h-1zM35 43h1v1h-1zM37 43h3v1h-3zM4 44h1v1h-1zM8 44h1v1h-1zM12 44h1v1h-1zM14 44h1v1h-1zM16 44h1v1h-1zM18 44h1v1h-1zM20 44h1v1h-1zM22 44h1v1h-1zM24 44h1v1h-1zM26 44h1v1h-1zM28 44h12v1h-12zM21 45h1v1h-1zM23 45h1v1h-1zM25 45h1v1h-1zM27 45h1v1h-1zM29 45h1v1h-1zM31 45h1v1h-1zM33 45h1v1h-1zM35 45h5v1h-5zM10 46h1v1h-1zM14 46h1v1h-1zM16 46h1v1h-1zM18 46h1v1h-1zM20 46h1v1h-1zM22 46h1v1h-1zM24 46h1v1h-1zM26 46h1v1h-1zM28 46h1v1h-1zM30 46h10v1h-10zM23 47h1v1h-1zM25 47h1v1h-1zM27 47h1v1h-1zM29 47h1v1h-1zM31 47h1v1h-1zM33 47h1v1h-1zM35 47h1v1h-1zM37 47h3v1h-3zM40 0h16v48h-16z",
+                "color": "#e8e4d8"
+              }
+            ]
+          }
+        },
+        "paddingLeft": 44,
+        "paddingRight": 14,
+        "paddingY": 9
+      }
+    },
+    "sound": {"cues": {"send": {"layers": [{"wave": "white", "gain": 0.12, "attack": 0.002, "release": 0.02, "filter": {"type": "highpass", "hz": 3000}}]}}}
+  },
+  "addons": {
+    "basic": {
+      "place": "conversation",
+      "ground": "#000000",
+      "scene": {
+        "size": [800,56],
+        "align": "xMaxYMid",
+        "sized": true,
+        "fn": {
+          "crater(d,r)": "if(d<r,0.45+0.4*d/r,1)",
+          "lit(l)": "if(l<=0,0,0.35+0.75*l^0.6)",
+          "moon(u,v)": "max(0.07,lit(u*sin(pi*(1-ctx/100))+sqrt(max(0,1-u*u-v*v))*cos(pi*(1-ctx/100)))*crater(hypot(u-0.3,v+0.28),0.24)*crater(hypot(u+0.24,v-0.22),0.2)*crater(hypot(u-0.36,v-0.38),0.15)*crater(hypot(u+0.05,v+0.5),0.13)*crater(hypot(u+0.5,v+0.16),0.12)*crater(hypot(u-0.05,v-0.05),0.1))",
+          "crest(x)": "39+1.6*sin(x*0.035+t*0.9)-if(energy>0,energy*37*min(1,1.2*max(peaks(x/800,t),peaks(fract(x/340+0.4),t+50))^2.2),0)",
+          "swell(x,y,k)": "0.5+0.5*sin(x*(0.08-k*0.035)+y*1.1+t*1.6+1.5*sin(x*0.0155-t*0.5))",
+          "sea(s,x,k)": "0.05+0.3*s*s*(1-0.35*k)+exp(0-((x-748)/(12+24*k))^2)*(0.2+0.008*ctx)*(0.25+0.7*s)",
+          "water(x,y,top)": "if(y<top+1,0.55+0.4*energy,if(y<39,0.16+0.5*(1-(y-top)/(39-top)),sea(swell(x,y,(y-39)/17),x,(y-39)/17)))"
+        },
+        "layers": [
+          {
+            "repeat": 80,
+            "let": {"sx": "floor(rand(i)*800)", "sy": "floor(rand(i+300)*36)"},
+            "if": "hypot(sx-748,sy-26)>28 && noise(i*3.7,t*0.5)>0.25 && sy<crest(sx)",
+            "path": "M{sx} {sy}.5h1",
+            "svg": "<path d=\"{path}\" stroke=\"#e8e4d8\"/>"
+          },
+          {
+            "cols": 800,
+            "rows": 56,
+            "ink": "#e8e4d8",
+            "let": {"top": "crest(x)"},
+            "shade": "if(y>=ceil(top),water(x,y,top),if((x-748)^2+(y-26)^2<=529,moon((x-748)/23,(y-26)/23),0))"
+          }
+        ]
+      },
+      "horizon": {
+        "size": [800,30],
+        "sized": true,
+        "fn": {
+          "crater(d,r)": "if(d<r,0.45+0.4*d/r,1)",
+          "lit(l)": "if(l<=0,0,0.35+0.75*l^0.6)",
+          "moon(u,v)": "max(0.07,lit(u*sin(pi*(1-ctx/100))+sqrt(max(0,1-u*u-v*v))*cos(pi*(1-ctx/100)))*crater(hypot(u-0.3,v+0.28),0.24)*crater(hypot(u+0.24,v-0.22),0.2)*crater(hypot(u-0.36,v-0.38),0.15)*crater(hypot(u+0.05,v+0.5),0.13)*crater(hypot(u+0.5,v+0.16),0.12)*crater(hypot(u-0.05,v-0.05),0.1))",
+          "line(far,x,k)": "if(k==0,1.05-far,if(k>0 && k<9,0.4*(1-far*1.2)*(1-k/9)*(0.55+0.45*sin(x*0.16+k)),0))"
+        },
+        "let": {"right": "432+8*if(round(ctx)>=100,4,if(round(ctx)>=10,3,2))"},
+        "layers": [
+          {"text": "{round(ctx)}%", "x": 426, "y": 10, "px": 2, "svg": "<path d=\"{path}\" fill=\"#e8e4d8\"/>"},
+          {
+            "cols": 800,
+            "rows": 30,
+            "ink": "#e8e4d8",
+            "shade": "if((x-400)^2+(y-15)^2<=196,moon((x-400)/14,(y-15)/14),if(x>=378 && x<=right,0,line(if(x<378,378-x,x-right)/190,x,y-15)))"
+          }
+        ]
+      }
+    }
+  }
+}

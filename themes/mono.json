@@ -1,0 +1,23 @@
+{
+  "cockpit": 1,
+  "theme": "mono",
+  "description": {"fr": "sans couleur, seuils en gras", "en": "no color, thresholds in bold"},
+  "colors": {
+    "text": "text",
+    "muted": "inactive",
+    "sep": "subtle",
+    "ok": "text",
+    "warn": "text",
+    "crit": "text",
+    "accent": "text",
+    "model": "text",
+    "git": "text",
+    "cost": "text",
+    "time": "inactive",
+    "cache": "text",
+    "cold": "inactive"
+  },
+  "addons": {
+    "basic": {}
+  }
+}
