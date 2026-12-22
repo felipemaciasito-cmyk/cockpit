@@ -8,7 +8,6 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Config, Connector, CostSample, Counters, Extensions, Gauges, GitInfo, IconSet, Level, Pin, PluginRow, Review, ToolRun, TopState } from '../types'
 import {
   allThemes,
-  applyLook,
   applyMeasure,
   beep,
   cancelReview,
@@ -38,7 +37,7 @@ import type { Role, Theme } from './lib/config'
 import { mcpKey, parsePluginList, prettyServer, serverOfTool } from './lib/core'
 import { bar, styledBar, clockTime, contextPercent, costBuckets, fmtDuration, fmtPct, fmtTokens, fmtUsd, isNum, level, minutesLeft, prettyModel, ring, shortPath, sparkline } from './lib/core'
 import { STATE_WORDS, t } from './lib/i18n'
-import { isVariant, sceneAlt, sceneName, sceneSvg, VARIANTS } from './lib/looks'
+import { isVariant, sceneAlt, sceneName, sceneSvg, VARIANT_PREVIEWS, VARIANTS } from './lib/looks'
 import type { SceneData, Variant } from './lib/looks'
 import { VERSION } from './lib/version'
 
@@ -57,7 +56,6 @@ const homeAtom = atom({ plugin: 'cockpit', key: 'home' } as const, '')
 const iconsAtom = atom({ plugin: 'cockpit', key: 'icons' } as const, 'unicode' as IconSet)
 const isCompactingAtom = atom({ plugin: 'cockpit', key: 'isCompacting' } as const, false)
 const sceneClockAtom = atom({ plugin: 'cockpit', key: 'sceneClock' } as const, 0)
-const variantPickAtom = atom({ plugin: 'cockpit', key: 'variantPick' } as const, null as Variant | null)
 const isWorkingAtom = atom({ plugin: 'cockpit', key: 'isWorking' } as const, false)
 const isRewritingAtom = atom({ plugin: 'cockpit', key: 'isRewriting' } as const, false)
 const lastDraftAtom = atom({ plugin: 'cockpit', key: 'lastDraft' } as const, null as string | null)
@@ -72,7 +70,6 @@ const topStateAtom = atom({ plugin: 'cockpit', key: 'topState' } as const, 'full
 type $ = EngineInterface
 
 const EXT_PANE = 'cockpit-extensions'
-const VARIANT_PANE = 'cockpit-variant'
 const DISABLED_KEY = 'connectors:disabled'
 
 /** The connectors cockpit holds back at a session's start (their keys), kept across sessions. */
@@ -125,43 +122,18 @@ async function refreshExtensions($: $): Promise<void> {
   })
 }
 
-/** Opens the choice of Thermique's variant, on the one in use. */
-async function openVariantPane($: $): Promise<void> {
-  const cfg = await read($, configAtom)
-  await update($, variantPickAtom, () => cfg.variant)
-  const mine = ++variantAsk
-  // Resolves when the pane closes, whoever closes it; a kept variant has already ended the choice.
-  const ended = $.ui.open({ id: VARIANT_PANE, title: t(cfg.lang).variantTitle, focus: true, closeOnEscape: true, holdToasts: true, rows: 9, wait: true })
-  bg(ended.catch(() => undefined).then(() => (mine === variantAsk ? undoVariantPick($) : undefined)))
-}
-
-/** Escape, or the pane's close mark: back to the variant in use. */
-async function undoVariantPick($: $): Promise<void> {
-  if ((await read($, variantPickAtom)) === null) return
-  await update($, variantPickAtom, () => null)
-  await applyLook($, await read($, configAtom))
-}
-
-/** Shows a variant behind the app without keeping it. */
-async function showVariant($: $, v: Variant): Promise<void> {
-  const pick = await read($, variantPickAtom)
-  if (pick === null || pick === v) return
-  await update($, variantPickAtom, () => v)
-  await applyLook($, { ...(await read($, configAtom)), variant: v })
-}
-
-async function keepVariant($: $, v: Variant): Promise<void> {
-  const problem = await writeSetting($, 'variant', v)
-  await dropVariantPick($)
-  const s = t((await read($, configAtom)).lang)
-  $.ui.toast(problem ?? s.variantKept(s.variantNames[v]))
-}
-
-/** Closes the choice, if open, with nothing to go back to. */
-async function dropVariantPick($: $): Promise<void> {
-  if ((await read($, variantPickAtom)) === null) return
-  await update($, variantPickAtom, () => null)
-  await $.ui.close({ id: VARIANT_PANE }).catch(() => undefined)
+/**
+ * Asks which variant of Thermique to keep, in Claude's own question: the arrows move, Enter
+ * keeps. Null when it was left, or when nobody can be asked.
+ */
+async function askVariant($: $, cfg: Config): Promise<Variant | null> {
+  const s = t(cfg.lang)
+  try {
+    const said = (await $.ui.ask(s.variantQuestion, { options: VARIANTS.map(v => s.variantNames[v]), header: 'Thermique' })).toLowerCase()
+    return VARIANTS.find(v => said.includes(v)) ?? null
+  } catch {
+    return null
+  }
 }
 
 /** Opens the window of plugins and connectors, read afresh. */
@@ -286,8 +258,6 @@ let lastActivity = 0
 /** A frame a second; the scene rests after this long with nothing happening, to spare data. */
 const FRAME_MS = 1000
 const REST_AFTER_MS = 10 * 60_000
-/** Which opening of the variants' pane is the latest: an earlier one's end changes nothing. */
-let variantAsk = 0
 /** Where the scene was last drawn, for the diagnosis. */
 let lastBackdrop: { scene: string; surface: string } | undefined
 
@@ -438,20 +408,17 @@ export const register: Register = on => {
     const [, variant] = /^thermique\s+(\S+)$/i.exec(typed) ?? []
     const name = variant ? 'thermique' : allThemes()[typed] ? typed : typed.toLowerCase()
     if (name) {
-      await dropVariantPick($)
-      if (variant) {
-        const v = variant.toLowerCase()
-        if (!isVariant(v)) return { text: s.variantUnknown(variant), ...display }
-        const problem = await writeSetting($, 'variant', v)
-        if (problem) return { text: problem, ...display }
-      }
+      const wanted = variant?.toLowerCase()
+      if (wanted !== undefined && !isVariant(wanted)) return { text: s.variantUnknown(variant ?? ''), ...display }
       if (!allThemes()[name]) return { text: `${s.themeUnknown(name)}\n${Object.keys(allThemes()).join(', ')}`, ...display }
       const problem = await writeSetting($, 'theme', name)
       if (problem) return { text: problem, ...display }
       const said = s.themeSet(name, themeOf(name).look !== undefined)
-      if (variant || !cfg.look || themeOf(name).look !== 'thermique') return { text: said, ...display }
-      await openVariantPane($)
-      return { text: `${said}\n${s.variantAsk}`, ...display }
+      if (!cfg.look || themeOf(name).look !== 'thermique') return { text: said, ...display }
+      // The theme is on already, so the question stands over it.
+      const kept = wanted ?? (await askVariant($, cfg))
+      const refused = kept && kept !== cfg.variant ? await writeSetting($, 'variant', kept) : undefined
+      return { text: `${said}\n${refused ?? (kept ? s.variantKept(s.variantNames[kept]) : s.variantLeft(s.variantNames[cfg.variant]))}`, ...display }
     }
     const line = (th: Theme) => `${th.name === cfg.theme ? '●' : '○'} ${th.name.padEnd(10)} ${th.description[cfg.lang]}`
     const all = Object.values(allThemes())
@@ -596,30 +563,19 @@ export const register: Register = on => {
     )
   })
 
-  // Choosing Thermique's variant: the arrows move the ring, each move shows the variant behind the
-  // app, Enter keeps it, Escape goes back. A press on one not yet shown only shows it, for a
-  // surface that moves its ring without saying so.
-  on('ui.render', { component: 'Pane', requestId: VARIANT_PANE }, async ($, e) => {
-    const { Box, Button, Text } = $.ui.resolve(e)
+  // `$.ui.ask` takes the choices' names alone: the question about Thermique's variants, and no
+  // other, is drawn with what each one does and a small picture of it.
+  on('ui.render', { component: 'AskUserQuestion' }, async ($, e, next) => {
     const cfg = await read($, configAtom)
     const s = t(cfg.lang)
-    const pick = (await read($, variantPickAtom)) ?? cfg.variant
-    return (
-      <Box flexDirection="column" gap="sm">
-        {VARIANTS.map(v => (
-          <Box key={`row-${v}`} columnGap={1} alignItems="center">
-            <Button key={v} {...(v === pick ? { autoFocus: true as const } : {})} label={`${v === pick ? '●' : '○'} ${s.variantNames[v]}`} onPress={() => void (v === pick ? keepVariant($, v) : showVariant($, v))} />
-            <Text dimColor>{s.variantInfo[v]}</Text>
-          </Box>
-        ))}
-        <Text dimColor>{s.variantHint}</Text>
-      </Box>
-    )
-  })
-  on('ui.focus', { requestId: VARIANT_PANE }, async ($, e, next) => {
-    const r = await next(e)
-    if (isVariant(e.element) && !('deny' in r)) bg(showVariant($, e.element))
-    return r
+    const [q, ...others] = e.props.questions as { question?: string; options?: { label: string }[] }[]
+    if (!q || others.length > 0 || q.question !== s.variantQuestion) return next(e)
+    const options = (q.options ?? []).map(o => {
+      const v = VARIANTS.find(name => s.variantNames[name] === o.label)
+      return v ? { ...o, description: `${s.variantInfo[v]}${v === cfg.variant ? s.variantCurrent : ''}`, preview: VARIANT_PREVIEWS[v].replaceAll(' ', '\u00a0') } : o
+    })
+    // No-break spaces above: a drawing's indent is not a code block's.
+    return next({ ...e, props: { ...e.props, questions: [{ ...q, options }] } })
   })
 
   on('ui.render', { component: 'Pane', requestId: TOOLS_PANE }, async ($, e) => {

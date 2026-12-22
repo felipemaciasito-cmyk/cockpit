@@ -139,91 +139,76 @@ describe('the living themes', () => {
     expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'thermique' } as never))).toMatch(/barre et fond/)
   })
 
-  test('/cockpit:theme thermique offers three variants: the arrows show one, Enter keeps it, Escape goes back', async ($, on) => {
-    const sets: { scene: string; glass: { blur: number; opacity: number } }[] = []
-    const toasts: string[] = []
-    const opened: Record<string, unknown>[] = []
+  test('/cockpit:theme thermique asks in the conversation which of three variants to keep', async ($, on) => {
+    const scenes: string[] = []
     on('theme.set', (_, e) => {
-      sets.push((e as { backdrop: never }).backdrop)
+      scenes.push((e as { backdrop: { scene: string } }).backdrop.scene)
       return { value: { isDrawn: true, requestId: 'backdrop' } } as never
     })
-    // The pane stays open until something closes it: Escape here, or cockpit's own close.
-    let close = () => {}
-    on('ui.open', async (_, e) => {
-      opened.push(e as never)
-      await new Promise<void>(done => (close = done))
-      return { value: { isPlaced: true, origin: { kind: 'person' } } } as never
+    type Asked = { question: string; options: { label: string }[] }
+    const asked: Asked[] = []
+    const over: (string | undefined)[] = [] // what stood behind each question
+    let answer: string | null = 'Bandes'
+    on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
+      const q = (e as unknown as { questions: Asked[] }).questions[0] as Asked
+      asked.push(q)
+      over.push(scenes[scenes.length - 1])
+      return (answer === null ? { deny: 'dismissed' } : { result: { questions: [q], answers: { [q.question]: answer } } }) as never
     })
-    on('ui.close', () => {
-      close()
-      return { value: undefined } as never
+    const opened: unknown[] = []
+    on('ui.open', (_, e) => {
+      opened.push(e)
+      return { value: { isPlaced: true } } as never
     })
-    on('ui.focus', { plugin: '*' }, () => ({ value: {} }) as never)
-    on('ui.toast', (_, e) => {
-      toasts.push(JSON.stringify(e))
-      return { value: undefined } as never
-    })
-    const { clock, files } = world(on)
+    const { files } = world(on)
     await $.session.start(start as never)
-    const shown = () => sets[sets.length - 1]?.scene
-    const run = (args: string) => $.command.run({ command: 'cockpit:theme', args } as never)
-    const arrowTo = async (element: string) => {
-      await $.ui.focus({ component: 'Pane', requestId: 'cockpit-variant', plugin: 'cockpit', element, origin: { kind: 'person' } } as never)
-      await clock.settle()
+    const run = async (args: string) => JSON.stringify(await $.command.run({ command: 'cockpit:theme', args } as never))
+
+    expect(await run('thermique')).toMatch(/Variante Bandes gardée/)
+    expect(asked[0]?.options.map(o => o.label)).toEqual(['Fondu', 'Bandes', 'Organic'])
+    expect(over[0]).toBe('thermique') // the theme is on before the question
+    expect(scenes[scenes.length - 1]).toBe('thermique-bandes')
+    expect(files[CONFIG]).toMatch(/"variant": "bandes"/)
+    expect(opened).toEqual([]) // no side pane
+
+    // Left without an answer: nothing changes, and the direct way is named.
+    answer = null
+    expect(await run('thermique')).toMatch(/Variante inchangée : Bandes/)
+    expect(files[CONFIG]).toMatch(/"variant": "bandes"/)
+    // Typed under “Other”.
+    answer = 'plutôt organic'
+    expect(await run('thermique')).toMatch(/Variante Organic gardée/)
+
+    // Named outright, or another theme: no question.
+    const before = asked.length
+    expect(await run('thermique fondu')).toMatch(/Variante Fondu gardée/)
+    expect(scenes[scenes.length - 1]).toBe('thermique')
+    expect(await run('thermique vagues')).toMatch(/inconnue/)
+    expect(await run('panneau')).not.toMatch(/Variante/)
+    expect(asked.length).toBe(before)
+  })
+
+  test('the question about the variants is drawn with descriptions and pictures, any other as it was asked', async ($, on) => {
+    on('theme.set', () => ({ value: { isDrawn: true, requestId: 'backdrop' } }) as never)
+    type Q = { question: string; options: { label: string; description?: string; preview?: string }[] }
+    const drawn: Q[] = []
+    on('ui.render', { component: 'AskUserQuestion' }, (_, e, next) => {
+      drawn.push((e.props.questions as Q[])[0] as Q)
+      return next(e)
+    })
+    world(on, { files: { [CONFIG]: '{ "theme": "thermique", "variant": "bandes" }' } })
+    await $.session.start(start as never)
+    const draw = async (question: string, labels: string[]) => {
+      const questions = [{ question, header: 'x', multiSelect: false, options: labels.map(label => ({ label, description: '' })) }]
+      const ui = await $.ui.mount({ plugin: 'cockpit', component: 'AskUserQuestion', requestId: 'q', surface: 'desktop', props: { tool: 'AskUserQuestion', questions } } as never)
+      await ui.unmount()
+      return drawn[drawn.length - 1]
     }
-    expect(JSON.stringify(await run('thermique'))).toMatch(/Choisis une variante/)
-    expect(opened[0]).toMatchObject({ id: 'cockpit-variant', focus: true, closeOnEscape: true })
-    expect(shown()).toBe('thermique')
-    const pane = await $.ui.mount({ plugin: 'cockpit', component: 'Pane', requestId: 'cockpit-variant', surface: 'desktop', props: { title: 'x', isFocused: true, bodyColumns: 80, placement: 'inline', scroll: { offset: 0, bodyRows: 9 }, view: {} } } as never)
-    const label = async (key: string) => (await pane.find({ key }))?.props?.label
-    expect([await label('fondu'), await label('bandes'), await label('organic')]).toEqual(['● Fondu', '○ Bandes', '○ Organic'])
-
-    // Moving shows, and keeps nothing.
-    await arrowTo('bandes')
-    expect(shown()).toBe('thermique-bandes')
-    expect(await label('bandes')).toBe('● Bandes')
-    await arrowTo('organic')
-    expect(shown()).toBe('thermique-organic')
-    expect(sets[sets.length - 1]?.glass.blur).toBe(0)
-    expect(files[CONFIG]).not.toMatch(/variant/)
-
-    // Escape: back to the one in use, and a late move of the ring changes nothing.
-    close()
-    await clock.settle()
-    expect(shown()).toBe('thermique')
-    expect(files[CONFIG]).not.toMatch(/variant/)
-    const shownSoFar = sets.length
-    await arrowTo('organic')
-    expect(sets.length).toBe(shownSoFar)
-
-    // Asked twice, the second choice stands. Enter on the one shown keeps it.
-    await run('thermique')
-    await run('thermique')
-    await clock.settle()
-    await arrowTo('bandes')
-    await pane.press({ key: 'bandes' } as never)
-    await clock.settle()
-    expect(files[CONFIG]).toMatch(/"variant": "bandes"/)
-    expect(shown()).toBe('thermique-bandes')
-    expect(toasts.join()).toMatch(/Variante Bandes gardée/)
-
-    // A press on another one, with no word of the ring: shown first, kept by the next press.
-    await run('thermique')
-    await pane.press({ key: 'organic' } as never)
-    await clock.settle()
-    expect(shown()).toBe('thermique-organic')
-    expect(files[CONFIG]).toMatch(/"variant": "bandes"/)
-    await pane.press({ key: 'organic' } as never)
-    await clock.settle()
-    expect(files[CONFIG]).toMatch(/"variant": "organic"/)
-    await pane.unmount()
-
-    // Named outright, no choice is asked.
-    const before = opened.length
-    expect(JSON.stringify(await run('thermique fondu'))).not.toMatch(/Choisis/)
-    expect(opened.length).toBe(before)
-    expect(shown()).toBe('thermique')
-    expect(JSON.stringify(await run('thermique vagues'))).toMatch(/inconnue/)
+    const q = await draw('Quel fond veux-tu pour Thermique ?', ['Fondu', 'Bandes', 'Organic'])
+    expect(q?.options.map(o => o.description)).toEqual(['flouté derrière le texte', 'la chaleur monte avec le contexte (actuel)', 'tout le fond, assombri'])
+    for (const o of q?.options ?? []) expect(new Set((o.preview ?? '').split('\n').map(l => l.length)).size).toBe(1)
+    const other = await draw('Et ceci ?', ['Fondu', 'Autre'])
+    expect(other?.options.every(o => o.preview === undefined && o.description === '')).toBe(true)
   })
 
   test('the three variants draw three scenes, each under the size an app takes', async () => {

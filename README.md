@@ -150,7 +150,7 @@ Cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les co
 
 `/cockpit:doctor` dit si une app dessine l'apparence (« apparence de l'app »). Revenir à un thème sans apparence (par exemple `auto`) rend à l'app son apparence d'origine.
 
-**Variantes de `thermique` :** `/cockpit:theme thermique` ouvre un choix. ↑ et ↓ affichent la variante derrière l'app, Entrée la garde, Échap revient à la précédente. `/cockpit:theme thermique bandes` choisit directement.
+**Variantes de `thermique` :** `/cockpit:theme thermique` pose une question dans la conversation. ↑ et ↓ pour choisir, Entrée pour garder : le fond change à ce moment-là. `/cockpit:theme thermique bandes` choisit directement.
 
 | Variante | Fond |
 | --- | --- |

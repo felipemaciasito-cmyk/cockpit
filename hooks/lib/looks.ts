@@ -35,6 +35,13 @@ export const VARIANTS = ['fondu', 'bandes', 'organic'] as const
 export type Variant = (typeof VARIANTS)[number]
 export const isVariant = (v: unknown): v is Variant => (VARIANTS as readonly unknown[]).includes(v)
 
+/** Each variant in a few characters, for the question that offers them: the lines are the conversation. */
+export const VARIANT_PREVIEWS: Record<Variant, string> = {
+  fondu: ['▓▓▒░                ░▒▓██', '█▓▒░   ─────────    ░▒▓█▓', '▓▒░    ──────       ░▒▓██', '░      ────────    ░▒▓██▓', '▒░     ─────       ░▒▓█▓▒', '▓▒░                 ░▒▓▒░'].join('\n'),
+  bandes: ['                         ', '       ─────────         ', '       ──────            ', '░▒░░   ────────    ░▒▒░░ ', '▓▓▒▒░░░░░░░░░░░░░▒▒▓▓▓▒▒░', '██▓▓▓▒▒▒▒▒▒▒▒▒▒▓▓▓███▓▓▓▒'].join('\n'),
+  organic: ['░░░░░░          ░░░▒▒▒▒░░', '░▒▒░░  ─────────░░▒▒▓▓▒░░', '░░░    ──────░  ░▒▒▓▒▒░░ ', '       ────────░░▒▒▒▒░░  ', ' ░░    ─────    ░░▒▒▒▒░░ ', '░▒▒░             ░░▒▒░░  '].join('\n'),
+}
+
 /** The app's panels over the scene: frosted, a plain veil over the rising heat, or next to nothing. */
 const GLASS: Record<Variant, { blur: number; opacity: number }> = {
   fondu: { blur: 12, opacity: 0.72 },

@@ -117,8 +117,6 @@ declare module 'claude-code' {
       extensions: Extensions
       isWorking: boolean
       sceneClock: number
-      /** The variant shown while the person chooses one; null when no choice is open. */
-      variantPick: Config['variant'] | null
       look: string | null
     }
   }
