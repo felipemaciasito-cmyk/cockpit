@@ -150,7 +150,7 @@ Cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les co
 
 `/cockpit:doctor` dit si une app dessine l'apparence (« apparence de l'app »). Revenir à un thème sans apparence (par exemple `auto`) rend à l'app son apparence d'origine.
 
-**Les fonds réagissent aux lettres :** leur animation atteint un pic pendant que tu écris et pendant que Claude envoie son texte, puis retombe en deux secondes environ. Pendant que Claude prépare sa réponse, elle ne monte que légèrement. cockpit redessine le fond une fois par seconde au calme et quatre fois au pic, puis le laisse au repos après 10 minutes sans activité.
+**Les fonds réagissent aux lettres** (pour ta frappe : dans le terminal ; claude.ai dans un navigateur ne la transmet pas) **:** leur animation atteint un pic pendant que tu écris et pendant que Claude envoie son texte, puis retombe en deux secondes environ. Pendant que Claude prépare sa réponse, elle ne monte que légèrement. cockpit redessine le fond une fois par seconde au calme et quatre fois au pic, puis le laisse au repos après 10 minutes sans activité.
 
 **Variantes de `thermique` :** `/cockpit:theme thermique` pose une question dans la conversation. ↑ et ↓ pour choisir, Entrée pour garder : le fond change à ce moment-là. `/cockpit:theme thermique bandes` choisit directement.
 

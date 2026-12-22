@@ -356,7 +356,7 @@ function thermique(d: SceneData, variant: Variant): string {
     for (let c = 0; c < cols; c++) {
       const u = (c + 0.5) / cols
       const side = Math.min(1, Math.abs(u - 0.5) * 3)
-      top.push(0.48 - (clamp(d.ctx) / 100) * 0.26 - e * (0.05 + (0.42 + 0.26 * side) * peaks(u, t)) - (noise(Math.abs(u - 0.5) * 6 + t * 0.12, t * 0.1) - 0.5) * 0.2)
+      top.push(0.74 - (clamp(d.ctx) / 100) * 0.13 - e * (0.08 + (0.56 + 0.28 * side) * peaks(u, t)) - (noise(Math.abs(u - 0.5) * 6 + t * 0.12, t * 0.1) - 0.5) * 0.1)
     }
   for (let r = 0; r < rows; r++) {
     let from = 0

@@ -298,6 +298,12 @@ describe('the living themes', () => {
       for (const svg of all) expect(svg.length).toBeLessThan(55_000)
     }
     expect(at('thermique-bandes', 10)).toMatch(/xMidYMax slice/)
+    // The bands: a third of the screen or so at rest, and up to its top when letters come.
+    const highest = (ctx: number, energy: number) => Math.min(...[3, 5, 8].flatMap(t => [...(sceneSvg('thermique-bandes', { ...DATA, errAge: undefined, ctx, t, energy })?.split('</defs>')[1] ?? '').matchAll(/M\d+ (\d+)\.5h/g)].map(m => Number(m[1])))) / 70
+    expect(highest(0, 0)).toBeGreaterThan(0.65)
+    expect(highest(64, 0)).toBeGreaterThan(0.55)
+    expect(highest(64, 0)).toBeLessThan(0.7)
+    expect(highest(64, 1)).toBeLessThan(0.05)
   })
 
   test('look false keeps the band theme and leaves the app as it is', async ($, on) => {
