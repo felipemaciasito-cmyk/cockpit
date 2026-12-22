@@ -55,7 +55,7 @@ const gitAtom = atom({ plugin: 'cockpit', key: 'git' } as const, null as GitInfo
 const homeAtom = atom({ plugin: 'cockpit', key: 'home' } as const, '')
 const iconsAtom = atom({ plugin: 'cockpit', key: 'icons' } as const, 'unicode' as IconSet)
 const isCompactingAtom = atom({ plugin: 'cockpit', key: 'isCompacting' } as const, false)
-const sceneClockAtom = atom({ plugin: 'cockpit', key: 'sceneClock' } as const, 0)
+const sceneFrameAtom = atom({ plugin: 'cockpit', key: 'sceneFrame' } as const, { t: 0, energy: 0 })
 const isWorkingAtom = atom({ plugin: 'cockpit', key: 'isWorking' } as const, false)
 const isRewritingAtom = atom({ plugin: 'cockpit', key: 'isRewriting' } as const, false)
 const lastDraftAtom = atom({ plugin: 'cockpit', key: 'lastDraft' } as const, null as string | null)
@@ -252,12 +252,26 @@ const limitAlerted = new Set<string>()
 let cacheTimer: { cancel: () => void } | undefined
 let pendingFill = false
 let sawStatusCommand = false
-/** The frame-by-frame scene's timer, and when the person or Claude last did something. */
+/** The scenes' timer, when the person or Claude last did something, and when letters last came from either. */
 let sceneTimer: { cancel: () => void } | undefined
 let lastActivity = 0
-/** A frame a second; the scene rests after this long with nothing happening, to spare data. */
-const FRAME_MS = 1000
+let lastLetters = -Infinity
+/** The scene's time and energy, and when it was last redrawn. */
+const scene = { t: 0, energy: 0, drawnAt: 0 }
+/**
+ * Four pictures a second while letters come, one otherwise: each is a download. Never more than
+ * four, so that no spot of a peak can flash over twice a second. After ten minutes with nothing
+ * happening the scene rests.
+ */
+const BEAT_MS = 250
+const CALM_MS = 1000
 const REST_AFTER_MS = 10 * 60_000
+/** How long after the last letter the peaks hold, before they fall. */
+const LETTERS_MS = 900
+/** Claude at work with nothing to read yet: a discreet stir. */
+const PREPARING = 0.15
+/** The draft's length at the last autocomplete ask, to tell a letter from a move of the caret. */
+let draftLength = 0
 /** Where the scene was last drawn, for the diagnosis. */
 let lastBackdrop: { scene: string; surface: string } | undefined
 
@@ -313,6 +327,26 @@ export const register: Register = on => {
     const kind = e.origin?.kind
     if (e.command || e.isMeta || !(kind === undefined || kind === 'composer' || kind === 'sdk' || kind === 'bridge')) return next(e)
     return coldCacheGuard($, e.text, () => next(e))
+  })
+
+  // Letters the person types, in the terminal or in an app's own box: a bare move of the caret
+  // brings none. Nothing here waits, so typing never does either.
+  on('prompt.edit', ($, e, next) => {
+    if (e.inputText !== '') bg(noteLetters($))
+    return next(e)
+  })
+  // For an app that reports its box through its autocomplete alone: the draft grew.
+  on('prompt.autocomplete', ($, e, next) => {
+    if (e.text.length > draftLength) bg(noteLetters($))
+    draftLength = e.text.length
+    return next(e)
+  })
+  // Claude's answer as it is sent, passed on untouched: its text only, not its thinking or a tool's arguments.
+  on('turn.step', async function* ($, e, next) {
+    for await (const chunk of next(e)) {
+      if (chunk.kind === 'text' && e.agentId === undefined) bg(noteLetters($))
+      yield chunk
+    }
   })
 
   on('turn.start', async ($, e, next) => {
@@ -660,8 +694,8 @@ export const register: Register = on => {
     if ((e.surface !== 'desktop' && e.surface !== 'mobile') || e.props.plugin !== 'cockpit') return next(e)
     const live = await sceneData($)
     // A browser tab calls itself `desktop` too, and holds shaders and CSS animations still there:
-    // Thermique moves by being redrawn, frame by frame, on every surface.
-    const data: SceneData = e.props.scene.startsWith('thermique') ? { ...live, t: (await read($, sceneClockAtom)) / 10 } : live
+    // the scenes move by being redrawn, frame by frame, on every surface.
+    const data: SceneData = { ...live, ...(await read($, sceneFrameAtom)) }
     const key = `${e.props.scene}|${JSON.stringify(data)}`
     const svg = key === lastScene.key ? lastScene.svg : sceneSvg(e.props.scene, data)
     if (svg === undefined) return next(e)
@@ -976,28 +1010,38 @@ export const register: Register = on => {
 type Part = [text: string, color: string, bold?: boolean]
 type Detail = { name: string; prio: number; parts: Part[]; opens?: 'all' | 'errors' | 'model' | 'ext' }
 
+/** Letters are appearing, typed by the person or sent by Claude: the scene's energy leaps at the next beat. */
+async function noteLetters($: $): Promise<void> {
+  lastLetters = lastActivity = await $.clock.now()
+}
+
 /**
- * Runs the clock of a scene drawn frame by frame (Thermique), while its theme is on:
- * the scene's time moves a second a frame, faster while Claude works, and rests after
- * ten minutes with nothing happening.
+ * Runs the scenes' clock while a theme with a background is on. Its energy leaps when letters
+ * come and falls back in about two seconds; time runs faster with it, and pictures come closer.
  */
 function syncSceneClock($: $, cfg: Config): void {
-  const wanted = cfg.look && themeOf(cfg.theme).look === 'thermique'
+  const wanted = cfg.look && themeOf(cfg.theme).look !== undefined
   if (!wanted) {
     sceneTimer?.cancel()
     sceneTimer = undefined
     return
   }
   if (sceneTimer) return
-  sceneTimer = $.clock.every(FRAME_MS, () => {
-    bg(
-      (async () => {
-        if ((await $.clock.now()) - lastActivity > REST_AFTER_MS) return
-        const step = (working ? 18 : 10) * (FRAME_MS / 1000)
-        await update($, sceneClockAtom, n => (n + step) % 1_000_000)
-      })(),
-    )
-  })
+  sceneTimer = $.clock.every(BEAT_MS, () => bg(beat($)))
+}
+
+async function beat($: $): Promise<void> {
+  const at = await $.clock.now()
+  if (at - lastActivity > REST_AFTER_MS) return
+  const goal = at - lastLetters < LETTERS_MS ? 1 : working ? PREPARING : 0
+  scene.energy += (goal - scene.energy) * (goal > scene.energy ? 0.75 : 0.3)
+  if (scene.energy < 0.02) scene.energy = 0
+  const since = at - scene.drawnAt
+  if (since < (scene.energy > PREPARING + 0.05 ? BEAT_MS : CALM_MS)) return
+  scene.drawnAt = at
+  scene.t = (scene.t + (Math.min(since, CALM_MS) / 1000) * (1 + 1.6 * scene.energy)) % 100_000
+  const frame = { t: Math.round(scene.t * 100) / 100, energy: Math.round(scene.energy * 20) / 20 }
+  await update($, sceneFrameAtom, () => frame)
 }
 
 /** The figures a scene shows, rounded so that small changes do not redraw it. */

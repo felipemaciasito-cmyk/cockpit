@@ -142,13 +142,15 @@ Cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les co
 
 | Thème | Barre | Scène en fond |
 | --- | --- | --- |
-| `phosphore` | `▮▮▮▯▯` vert, `┊` | Radar : l'anneau se remplit avec le contexte, chaque appel d'outil allume un écho, le balayage accélère quand Claude travaille. |
-| `bayer` | `██▓░░` deux tons, `╎` | Lune en 1 bit : elle grossit avec le contexte (pleine lune = compaction). |
-| `crepuscule` | `▰▰▱▱` en dégradé, `╱` | Soleil rayé qui se couche à mesure que le contexte se remplit, grille qui défile plus vite quand Claude travaille. |
-| `thermique` | `▆▆▁▁` du violet au jaune, `┆` | Champ de chaleur tramé qui dérive et chauffe avec le contexte ; une erreur fait une tache brûlante. Redessiné une fois par seconde (pause après 10 min sans activité). |
-| `panneau` | `●●··` ambre, `╏` | Panneau à LED : le contexte en grand, les limites, le cache, les outils et les erreurs qui défilent, « EN COURS » quand Claude travaille. |
+| `phosphore` | `▮▮▮▯▯` vert, `┊` | Radar et tracé d'électrocardiogramme : l'anneau se remplit avec le contexte, chaque appel d'outil allume un écho. Au pic, le tracé bat haut et les échos fourmillent. |
+| `bayer` | `██▓░░` deux tons, `╎` | Lune en 1 bit qui grossit avec le contexte (pleine lune = compaction), au-dessus de la mer. Au pic, les vagues se dressent en crêtes. |
+| `crepuscule` | `▰▰▱▱` en dégradé, `╱` | Soleil rayé qui se couche à mesure que le contexte se remplit, sur une grille qui défile. Au pic, les barres d'un visualiseur audio jaillissent de l'horizon. |
+| `thermique` | `▆▆▁▁` du violet au jaune, `┆` | Champ de chaleur tramé qui chauffe avec le contexte ; une erreur fait une tache brûlante. Au pic, des points chauds foisonnent (`fondu`, `organic`) ou les bandes montent en pics (`bandes`). |
+| `panneau` | `●●··` ambre, `╏` | Panneau à LED : le contexte en grand, les limites, le cache, les outils et les erreurs qui défilent, « EN COURS » quand Claude travaille. Au pic, un vumètre monte du bas. |
 
 `/cockpit:doctor` dit si une app dessine l'apparence (« apparence de l'app »). Revenir à un thème sans apparence (par exemple `auto`) rend à l'app son apparence d'origine.
+
+**Les fonds réagissent aux lettres :** leur animation atteint un pic pendant que tu écris et pendant que Claude envoie son texte, puis retombe en deux secondes environ. Pendant que Claude prépare sa réponse, elle ne monte que légèrement. cockpit redessine le fond une fois par seconde au calme et quatre fois au pic, puis le laisse au repos après 10 minutes sans activité.
 
 **Variantes de `thermique` :** `/cockpit:theme thermique` pose une question dans la conversation. ↑ et ↓ pour choisir, Entrée pour garder : le fond change à ce moment-là. `/cockpit:theme thermique bandes` choisit directement.
 
@@ -168,7 +170,7 @@ Dépose un fichier JSON dans `~/.claude/cockpit/themes/` (exemple : [`themes/exe
 
 - **Coût** : c'est une estimation de Claude Code, pas une facture.
 - **Seuil de compaction** : il vient d'une estimation locale de Claude Code. S'il est inconnu, la jauge se rapporte à la fenêtre entière (voir `/cockpit:doctor`).
-- **Thèmes vivants** : dans un onglet de navigateur, les animations internes d'une scène semblent rester figées ; seul `thermique` est redessiné image par image pour l'éviter. Chaque image pèse environ 33 Ko.
+- **Thèmes vivants** : dans un onglet de navigateur, les animations internes d'une scène restent figées ; cockpit redessine donc le fond image par image. Chaque image pèse 8 à 42 Ko selon le thème, soit jusqu'à environ 165 Ko/s au pic.
 - **Icônes Nerd Font** : leurs points de code n'ont pas été vérifiés sur toutes les polices. L'Unicode est utilisé par défaut.
 - **Langue** : les descriptions des commandes dans l'autocomplétion et les messages d'erreur des réglages restent en français.
 - **PR** : il faut la CLI `gh`, connectée à GitHub.

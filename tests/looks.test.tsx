@@ -32,15 +32,13 @@ describe('the living themes', () => {
     expect(ring(80)).toBe('80')
     const sunY = (ctx: number) => Number(/<circle cx="236" cy="([\d.]+)"/.exec(sceneSvg('crepuscule', { ...DATA, ctx }) ?? '')?.[1])
     expect(sunY(90)).toBeGreaterThan(sunY(10)) // it sets as the context fills
-    // The radar sweeps faster while Claude works.
-    expect(sceneSvg('phosphore', { ...DATA, isWorking: true })).toMatch(/animation:sw 2\.5s/)
     // The thermal scene heats with the context, moves with its clock, and a fresh failure flares.
     expect(sceneSvg('thermique', { ...DATA, ctx: 90 })).not.toBe(sceneSvg('thermique', { ...DATA, ctx: 10 }))
     expect(sceneSvg('thermique', { ...DATA, t: 3 })).not.toBe(sceneSvg('thermique', { ...DATA, t: 4 }))
     expect(sceneSvg('thermique', { ...DATA, t: 3 })).toBe(sceneSvg('thermique', { ...DATA, t: 3, tools: 99 }))
     expect(sceneSvg('thermique', DATA)).not.toBe(sceneSvg('thermique', { ...DATA, errAge: undefined }))
     // The board says whether Claude works.
-    expect(sceneSvg('panneau', { ...DATA, isWorking: true })).toMatch(/class="bk"/)
+    expect(sceneSvg('panneau', { ...DATA, isWorking: true })).not.toBe(sceneSvg('panneau', DATA))
   })
 
   test('choosing a living theme sets its look, draws its scene, restyles the band; leaving it clears the look', async ($, on) => {
@@ -209,6 +207,87 @@ describe('the living themes', () => {
     for (const o of q?.options ?? []) expect(new Set((o.preview ?? '').split('\n').map(l => l.length)).size).toBe(1)
     const other = await draw('Et ceci ?', ['Fondu', 'Autre'])
     expect(other?.options.every(o => o.preview === undefined && o.description === '')).toBe(true)
+  })
+
+  test('every scene moves with time alone, no animation of its own, and swells with energy within the size an app takes', async () => {
+    for (const scene of [...NAMES, 'thermique-bandes', 'thermique-organic']) {
+      const at = (t: number, energy: number) => sceneSvg(scene, { ...DATA, errAge: undefined, ctx: 64, t, energy }) ?? ''
+      expect(at(3, 0)).not.toBe(at(4, 0))
+      expect(at(3, 1)).not.toBe(at(3, 0))
+      expect(at(3, 1)).not.toBe(at(3.4, 1))
+      expect(at(3, 1)).not.toMatch(/animation|@keyframes|<animate|NaN|undefined/)
+      for (const t of [3, 5.5, 9]) expect(at(t, 1).length).toBeLessThan(55_000)
+    }
+  })
+
+  test('letters make the background leap, typed by the person or sent by Claude; preparing only stirs it', async ($, on) => {
+    on('theme.set', () => ({ value: { isDrawn: true, requestId: 'backdrop' } }) as never)
+    on('prompt.edit', (_, e) => ({ text: e.text + e.inputText, cursor: 0 }))
+    on('prompt.autocomplete', () => ({ suggestions: [] }))
+    on('turn.start', (_, e) => ({ turnId: e.turnId }))
+    const pieces = [{ kind: 'thinking', index: 0, text: 'hm' }, { kind: 'text', index: 1, text: 'Bon' }, { kind: 'text', index: 1, text: 'jour' }]
+    let only = pieces.length
+    on('turn.step', async function* () {
+      for (const p of pieces.slice(0, only)) yield p as never
+      return { turnId: 't', index: 0, answer: 'Bonjour', toolUses: [], stopReason: 'end_turn', usage: null } as never
+    })
+    const { clock } = world(on, { files: { [CONFIG]: '{ "theme": "crepuscule" }' } })
+    await $.session.start(start as never)
+    const ui = await $.ui.mount({ plugin: 'cockpit', component: 'Backdrop', requestId: 'backdrop', surface: 'desktop', props: { scene: 'crepuscule', plugin: 'cockpit', glass: false } } as never)
+    const wait = async (ms: number) => {
+      await clock.advance(ms)
+      await clock.settle()
+    }
+    // The tallest bar of the meter on the horizon: what the energy lifts.
+    const tallest = async () => Math.max(0, ...[...String((await ui.find({ type: 'Svg' }))?.props?.source).matchAll(/M[\d.]+ 130v-([\d.]+)/g)].map(m => Number(m[1])))
+    const calm = async () => {
+      await wait(8000)
+      expect(await tallest()).toBe(0)
+    }
+    const prompt = $.prompt as unknown as Record<'edit' | 'autocomplete', (e: unknown) => Promise<unknown>>
+    const edit = (inputText: string) => prompt.edit({ origin: { kind: 'composer' }, text: 'a', cursor: 1, start: 1, end: 1, inputText })
+    await calm()
+
+    // A move of the caret is nothing; a letter leaps within half a second, then falls back.
+    await edit('')
+    await wait(500)
+    expect(await tallest()).toBe(0)
+    await edit('b')
+    await wait(500)
+    expect(await tallest()).toBeGreaterThan(40)
+    await calm()
+
+    // An app that reports its box by its autocomplete alone.
+    await prompt.autocomplete({ text: 'salut', cursor: 5, token: 'salut', start: 0 })
+    await wait(500)
+    expect(await tallest()).toBeGreaterThan(40)
+    await calm()
+
+    // Claude prepares: a stir. Its text comes: a leap, and the answer goes through untouched.
+    const step = async () => {
+      const got: unknown[] = []
+      const stream = ($ as unknown as { turn: { step: (e: unknown) => AsyncGenerator<unknown, unknown> } }).turn.step({ turnId: 't', index: 0, model: 'm', messageCount: 1 })
+      let r = await stream.next()
+      while (!r.done) {
+        got.push(r.value)
+        r = await stream.next()
+      }
+      return { got, result: r.value }
+    }
+    await $.turn.start({ turnId: 't', prompt: 'x' } as never)
+    only = 1
+    await step()
+    await wait(3000)
+    const stir = await tallest()
+    expect(stir).toBeGreaterThan(0)
+    expect(stir).toBeLessThan(25)
+    only = pieces.length
+    const sent = await step()
+    expect(sent.got).toEqual(pieces)
+    expect(sent.result).toMatchObject({ turnId: 't', index: 0, answer: 'Bonjour' })
+    await wait(500)
+    expect(await tallest()).toBeGreaterThan(40)
+    await ui.unmount()
   })
 
   test('the three variants draw three scenes, each under the size an app takes', async () => {
