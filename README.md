@@ -138,12 +138,12 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 
 ### Thèmes vivants
 
-Cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les couleurs de l'interface, une **scène animée en fond** qui suit les chiffres de cockpit, la forme de tes messages (app ordinateur) et quelques sons discrets (app ordinateur, après appui sur le haut-parleur). Dans le terminal, seule la barre change : jauge, séparateurs et glyphe du modèle.
+Cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les couleurs de l'interface, une **scène animée** qui suit les chiffres de cockpit (en fond, ou dans la conversation pour `bayer`), la forme de tes messages (app ordinateur) et quelques sons discrets (app ordinateur, après appui sur le haut-parleur). Dans le terminal, seule la barre change : jauge, séparateurs et glyphe du modèle.
 
-| Thème | Barre | Scène en fond |
+| Thème | Barre | Scène |
 | --- | --- | --- |
 | `phosphore` | `▮▮▮▯▯` vert, `┊` | Radar et tracé d'électrocardiogramme : l'anneau se remplit avec le contexte, chaque appel d'outil allume un écho. Au pic, le tracé bat haut et les échos fourmillent. |
-| `bayer` | `██▓░░` deux tons, `╎` | Lune en 1 bit qui grossit avec le contexte (pleine lune = compaction), au-dessus de la mer. Au pic, les vagues se dressent en crêtes. |
+| `bayer` | `██▓░░` deux tons, `╎` | Fond noir uni : le décor est dans la conversation, tramé en 1 bit. Une lune sur la mer, au-dessus de la barre, grossit avec le contexte (pleine lune = compaction) ; au pic, les vagues se dressent comme un électrocardiogramme. Chaque réponse se termine par un horizon, avec la lune et le pourcentage du contexte à ce moment-là. Tes bulles se dissolvent en pixels. Barre réduite ou masquée : la lune et la mer disparaissent. |
 | `crepuscule` | `▰▰▱▱` en dégradé, `╱` | Soleil rayé qui se couche à mesure que le contexte se remplit, sur une grille qui défile. Au pic, les barres d'un visualiseur audio jaillissent de l'horizon. |
 | `thermique` | `▆▆▁▁` du violet au jaune, `┆` | Champ de chaleur tramé qui chauffe avec le contexte ; une erreur fait une tache brûlante. Au pic, des points chauds foisonnent (`fondu`, `organic`) ou les bandes montent en pics (`bandes`). |
 | `panneau` | `●●··` ambre, `╏` | Panneau à LED : le contexte en grand, les limites, le cache, les outils et les erreurs qui défilent, « EN COURS » quand Claude travaille. Au pic, un vumètre monte du bas. |

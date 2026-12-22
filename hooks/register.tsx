@@ -3,7 +3,7 @@
 // the recap after it, the cold-cache guard and the alerts.
 
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, Register, RenderNode } from 'claude-code'
 
 import type { Config, Connector, CostSample, Counters, Extensions, Gauges, GitInfo, IconSet, Level, Pin, PluginRow, Review, ToolRun, TopState } from '../types'
 import {
@@ -37,7 +37,7 @@ import type { Role, Theme } from './lib/config'
 import { mcpKey, parsePluginList, prettyServer, serverOfTool } from './lib/core'
 import { bar, styledBar, clockTime, contextPercent, costBuckets, fmtDuration, fmtPct, fmtTokens, fmtUsd, isNum, level, minutesLeft, prettyModel, ring, shortPath, sparkline } from './lib/core'
 import { STATE_WORDS, t } from './lib/i18n'
-import { isVariant, sceneAlt, sceneName, sceneSvg, VARIANT_PREVIEWS, VARIANTS } from './lib/looks'
+import { HORIZON_HEIGHT, horizonSvg, isInConversation, isVariant, sceneAlt, sceneName, sceneSvg, SKY, VARIANT_PREVIEWS, VARIANTS } from './lib/looks'
 import type { SceneData, Variant } from './lib/looks'
 import { VERSION } from './lib/version'
 
@@ -275,7 +275,8 @@ const PREPARING = 0.15
 /** The draft's length at the last autocomplete ask, to tell a letter from a move of the caret. */
 let draftLength = 0
 /** Where the scene was last drawn, for the diagnosis. */
-let lastBackdrop: { scene: string; surface: string } | undefined
+let lastDrawn: { scene: string; surface: string } | undefined
+let lastScene = { key: '', svg: '' }
 
 /** Runs work in the background; a failure there (the session ended) is dropped. */
 const bg = (p: Promise<unknown>) => void p.catch(() => undefined)
@@ -378,6 +379,7 @@ export const register: Register = on => {
       if (cfg.alerts.taskToast) $.ui.toast(t(cfg.lang).taskDone(fmtDuration(e.durationMs)))
       if (cfg.alerts.taskBeep) bg(beep($))
     }
+    if (!e.isAborted && cfg.look && isInConversation(themeOf(cfg.theme).look)) bg(placeHorizon($))
     bg(refreshGit($, true))
     return result
   })
@@ -695,20 +697,22 @@ export const register: Register = on => {
 
   // ------------------------------------------------ the scene behind the app
   // The look's moving scene (desktop and mobile apps), redrawn when the figures it shows change.
-  let lastScene = { key: '', svg: '' }
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
     if ((e.surface !== 'desktop' && e.surface !== 'mobile') || e.props.plugin !== 'cockpit') return next(e)
-    const live = await sceneData($)
-    // A browser tab calls itself `desktop` too, and holds shaders and CSS animations still there:
-    // the scenes move by being redrawn, frame by frame, on every surface.
-    const data: SceneData = { ...live, ...(await read($, sceneFrameAtom)) }
-    const key = `${e.props.scene}|${JSON.stringify(data)}`
-    const svg = key === lastScene.key ? lastScene.svg : sceneSvg(e.props.scene, data)
+    const svg = await drawScene($, e.props.scene, e.surface)
     if (svg === undefined) return next(e)
-    lastScene = { key, svg }
     const { Svg } = $.ui.resolve(e)
-    lastBackdrop = { scene: e.props.scene, surface: e.surface }
     return <Svg source={svg} alt={sceneAlt(e.props.scene)} isInteractive />
+  })
+
+  // The horizon that closes an answer, under a look drawn in the conversation (`placeHorizon`).
+  on('ui.render', { component: 'Placed' }, async ($, e, next) => {
+    const ctx = e.props.plugin === 'cockpit' ? /^horizon-(\d+)-/.exec(e.props.id)?.[1] : undefined
+    if (ctx === undefined || (e.surface !== 'desktop' && e.surface !== 'mobile')) return next(e)
+    const cfg = await read($, configAtom)
+    if (!cfg.look || !isInConversation(themeOf(cfg.theme).look)) return next(e)
+    const { Svg } = $.ui.resolve(e)
+    return <Svg source={horizonSvg(Number(ctx))} alt={`${t(cfg.lang).context} ${fmtPct(Number(ctx))}`} height={HORIZON_HEIGHT} />
   })
 
   // ---------------------------------------------------- the band above prompt
@@ -730,6 +734,13 @@ export const register: Register = on => {
     const narrow = isTerminal && e.props.bodyColumns < (await fullWidth($, cfg, g, ctx, at, ascii))
     const reduced = state === 'reduced' || narrow || (cfg.top.autoReduce && e.props.isWorking)
     const ctxLevel = level(ctx, cfg.thresholds.context)
+    // A look drawn in the conversation has its scene here, over the figures; folding the band folds it too.
+    let sky: RenderNode | null = null
+    if ((e.surface === 'desktop' || e.surface === 'mobile') && state === 'full' && !e.props.isCollapsed && cfg.look && th.look && isInConversation(th.look)) {
+      const { Svg } = $.ui.resolve(e)
+      const svg = await drawScene($, th.look, e.surface)
+      if (svg) sky = <Svg source={svg} alt={sceneAlt(th.look)} height={SKY.height} />
+    }
     const isMono = cfg.theme === 'mono'
     const strong = (l: Level) => isMono && (l === 'warn' || l === 'crit')
 
@@ -862,9 +873,10 @@ export const register: Register = on => {
           {compactButton}
         </Box>
       )
-      if (!detailsLine) return small
+      if (!detailsLine && !sky) return small
       return (
         <Box flexDirection="column">
+          {sky}
           {above}
           {small}
         </Box>
@@ -996,9 +1008,10 @@ export const register: Register = on => {
         {buttons}
       </Box>
     )
-    if (!detailsLine) return row
+    if (!detailsLine && !sky) return row
     return (
       <Box flexDirection="column" rowGap={1}>
+        {sky}
         {above}
         {row}
       </Box>
@@ -1049,6 +1062,29 @@ async function beat($: $): Promise<void> {
   scene.t = (scene.t + (Math.min(since, CALM_MS) / 1000) * (1 + 1.6 * scene.energy)) % 100_000
   const frame = { t: Math.round(scene.t * 100) / 100, energy: Math.round(scene.energy * 20) / 20 }
   await update($, sceneFrameAtom, () => frame)
+}
+
+/**
+ * A look's picture of this moment, for the backdrop or the band. A browser tab calls itself
+ * `desktop` too, and holds shaders and CSS animations still there: the scenes move by being
+ * redrawn, frame by frame, on every surface.
+ */
+async function drawScene($: $, scene: string, surface: string): Promise<string | undefined> {
+  const data: SceneData = { ...(await sceneData($)), ...(await read($, sceneFrameAtom)) }
+  const key = `${scene}|${JSON.stringify(data)}`
+  const svg = key === lastScene.key ? lastScene.svg : sceneSvg(scene, data)
+  if (svg === undefined) return undefined
+  lastScene = { key, svg }
+  lastDrawn = { scene, surface }
+  return svg
+}
+
+/** Closes an answer with a horizon row, for the apps alone: its id carries the context it was placed at. */
+async function placeHorizon($: $): Promise<void> {
+  const surfaces: readonly string[] = await $.session.surfaces()
+  if (!surfaces.includes('desktop') && !surfaces.includes('mobile')) return
+  const { ctx } = await sceneData($)
+  await $.ui.place({ id: `horizon-${ctx}-${(await $.clock.now()).toString(36)}` })
 }
 
 /** The figures a scene shows, rounded so that small changes do not redraw it. */
@@ -1272,7 +1308,7 @@ function lookLine(cfg: Config, en: boolean): string {
   const name = sceneName(th.look, cfg.variant)
   if (r.name !== name) return `${head} : ${name} · ${en ? 'not set yet' : 'pas encore appliquée'}`
   const drawn = r.isDrawn ? (en ? 'an app draws it' : 'une app la dessine') : `${en ? 'not drawn here' : 'non dessinée ici'}${r.reason ? ` (${r.reason})` : ''}`
-  const where = lastBackdrop ? ` · ${en ? 'scene drawn for' : 'scène dessinée pour'} ${lastBackdrop.surface}` : ''
+  const where = lastDrawn?.scene === name ? ` · ${en ? 'scene drawn for' : 'scène dessinée pour'} ${lastDrawn.surface}` : ''
   return `${head} : ${name} · ${drawn}${where}${r.refused ? ` · ${en ? 'refused part' : 'partie refusée'} : ${r.refused}` : ''}`
 }
 

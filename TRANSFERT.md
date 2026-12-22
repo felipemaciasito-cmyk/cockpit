@@ -6,7 +6,7 @@ Dernière mise à jour : 22 décembre 2026.
 
 **cockpit** est un plugin (mod d'interface) pour Claude Code. Il ajoute une barre au-dessus de la zone de saisie : jauges du contexte et des limites 5 h et 7 j, état du cache, boutons. S'y ajoutent une ligne de détails, une revue avant compaction, des alertes, la préparation d'un transfert de conversation et une gestion des plugins et connecteurs. Le dépôt est public : `felipemaciasito-cmyk/cockpit`, sous licence Elastic 2.0.
 
-## État actuel (version 0.1.32, branche `main`)
+## État actuel (version 0.1.33, branche `main`)
 
 ### Barre du dessus (jauges et boutons)
 
@@ -46,9 +46,11 @@ Dernière mise à jour : 22 décembre 2026.
 - **Énergie des fonds (0.1.30) :** toutes les scènes (`looks.ts`) sont des images fixes calculées pour un instant `t` et une énergie `energy` (0 à 1), sans animation CSS. `beat` (`register.tsx`, toutes les 250 ms) fait monter l'énergie à 1 quand des lettres arrivent (`prompt.edit`, ou `prompt.autocomplete` si l'app ne signale que ça ; `turn.step`, morceaux `text` de Claude), à 0,15 (`PREPARING`) quand Claude prépare, puis la laisse retomber. Une image par seconde au calme, quatre au pic : pas plus, pour ne jamais dépasser deux éclairs par seconde. `peaks` dessine les pics (visualiseur audio, électrocardiogramme). Demande de l'utilisateur, valable pour tous les thèmes et variantes.
 - **Safari reçoit et remplace chaque image :** vérifié dans les événements de session (`ui_render` du fond chaque seconde, avec l'empreinte de l'image affichée qui change). **La frappe n'arrive pas depuis Safari** (vérifié le 22 décembre : aucun `ui_prompt_edit` ni `ui_prompt_autocomplete` pendant que l'utilisateur écrivait, et le fond est resté à une image par seconde) ; elle marche dans le terminal d'après les tests. La réponse de Claude, elle, fait bien réagir le fond (confirmé par l'utilisateur), à environ deux images par seconde reçues au pic. À la place, un pic à l'envoi d'un message (0.1.32, choix de l'utilisateur ; l'autre piste, un champ de saisie propre à cockpit, a été écartée). Safari ne répond pas à `ui_prompt_read` : `$.prompt.read` y donne sans doute un texte vide, donc le bouton **prompt** ne doit pas y marcher (à vérifier).
 - **Variantes de Thermique (0.1.28) :** `fondu`, `bandes` (ex « Marée »), `organic` (ex « Voile uniforme »), choisies et nommées par l'utilisateur d'après https://claude.ai/artifact/XpR2k8peywtF1qoVZXK4bV. Réglage `variant`. `/cockpit:theme thermique` pose la question native de Claude (`$.ui.ask`), choix de l'utilisateur (0.1.29) : le fond change après Entrée, sans aperçu en direct. `$.ui.ask` ne prend que des noms (l'API refuse `$.tool.call` pour cet outil) : descriptions et dessins (`VARIANT_PREVIEWS`) sont ajoutés par le hook `ui.render` sur `AskUserQuestion`. La 0.1.28 passait par un panneau avec aperçu en direct : il s'ouvrait à droite dans Safari, refusé (« directement dans la conversation, comme dans un terminal »). **Non vérifié en vrai :** que Safari affiche les descriptions et les dessins.
+- **Bayer dans la conversation (0.1.33, demande de l'utilisateur) :** fond noir uni (`ground`, `backdrop: { color }`) et plus de scène derrière. Trois éléments, en trame de Bayer 8×8 à un pixel par point (`looks.ts`) : `bayer`, la lune et la mer au-dessus de la barre (hook `AbovePrompt`, apps seulement, barre complète seulement, même horloge et même énergie que les fonds) ; `horizonSvg`, une ligne posée à la fin de chaque réponse (`placeHorizon`, `$.ui.place`, hook `ui.render` sur `Placed`), dont le contexte est écrit dans l'identifiant (`horizon-64-…`) : aucun état à garder ; `dissolvingBubble`, la bulle de l'utilisateur, dessin en neuf morceaux dans `style.UserMessage.fill`, accepté par le vrai moteur (`claude --plugin-dir . -p "/cockpit:doctor"` avec `COCKPIT_THEME=bayer` : cette commande montre les refus de `$.theme.set`, que les tests simulent). Safari applique bien `style` (bulle orange de Thermique vue sur une capture). **Non vérifié en vrai :** les trois éléments dans Safari, et un éventuel clignotement de l'image de la barre quand elle change.
+- **Zone de saisie :** un plugin ne peut ni la masquer ni la remplacer. L'utilisateur garde la vraie zone, sans champ cockpit en plus (22 décembre).
 - **Tester une nouvelle version :** toujours dans une session créée après « Save plugin ». Deux tests de l'utilisateur ont été faits dans une session restée sur l'ancienne version.
 - **Thème gardé entre sessions :** une session cloud démarre sans `~/.claude/cockpit.json`, donc sur `auto`. cockpit lit la variable d'environnement `COCKPIT_THEME` quand aucun thème n'est choisi dans la session.
-- **Non vérifié en vrai :** que Safari affiche bien chaque nouvelle image de Thermique ; l'app ordinateur et l'app iPhone ; les sons ; le style des messages.
+- **Non vérifié en vrai :** que Safari affiche bien chaque nouvelle image de Thermique ; l'app ordinateur et l'app iPhone ; les sons.
 
 ### Le reste
 
@@ -85,7 +87,7 @@ Dernière mise à jour : 22 décembre 2026.
 - `hooks/lib/version.ts` et `scripts/version.sh` : numéro de version.
 - `types/index.d.ts` : contrat d'état (`PluginState.cockpit`).
 - `commands/*.md` : les commandes `/cockpit:*`.
-- `tests/*.test.ts(x)` : 55 tests.
+- `tests/*.test.ts(x)` : 70 tests.
 - `README.md` : documentation en français.
 
 ## Commandes utiles

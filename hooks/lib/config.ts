@@ -283,7 +283,7 @@ export const THEMES: Record<string, Theme> = {
   },
   bayer: {
     name: 'bayer',
-    description: { fr: '1 bit, deux tons ; dans les apps, une lune tramée en fond', en: '1-bit, two tones; in the apps, a dithered moon behind' },
+    description: { fr: '1 bit, deux tons ; dans les apps, fond noir, lune et mer tramées dans la conversation', en: '1-bit, two tones; in the apps, black behind, a dithered moon and sea in the conversation' },
     colors: { text: '#e8e4d8', muted: '#8a877d', sep: '#4a4840', ok: '#e8e4d8', warn: '#e8e4d8', crit: '#ff3b1f', accent: '#e8e4d8', model: '#e8e4d8', git: '#b9b5a8', cost: '#e8e4d8', time: '#8a877d', cache: '#e8e4d8', cold: '#8a877d' },
     band: { full: '█', part: ['▓', '▒'], empty: '░', sep: '╎', model: '◐' },
     look: 'bayer',

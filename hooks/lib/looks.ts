@@ -1,8 +1,8 @@
 // The looks of the five living themes: the app's colors, a moving scene behind
-// the conversation that follows cockpit's figures, the messages' style and a
+// the conversation (in it for Bayer) that follows cockpit's figures, the messages' style and a
 // few sounds. Pure: the scenes are SVG text built from the figures given.
 
-import type { ThemeSetArgs, ThemeSound, ThemeStyle } from 'claude-code'
+import type { ThemeMessageRule, ThemeSetArgs, ThemeSound, ThemeStyle } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
 
@@ -29,6 +29,8 @@ type LookDef = {
   style: ThemeStyle
   sound: ThemeSound
   scene: (d: SceneData, variant: Variant) => string
+  /** One flat color behind the app: the scene is then drawn in the conversation, over cockpit's band. */
+  ground?: string
 }
 
 /** How Thermique's scene meets the conversation; the other scenes have the first alone. */
@@ -225,46 +227,125 @@ function phosphore(d: SceneData): string {
   return svg(body, defs)
 }
 
-/** One bit: a moon that waxes with the context (full moon, time to compact) over a sea whose lines rise into crests with energy. */
+// Bayer: one ink on black, every shade an 8×8 ordered dither, one pixel a point.
+const INK = '#e8e4d8'
+const B8 = [
+  0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22, 3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39,
+  13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21,
+]
+const inked = (x: number, y: number, shade: number) => shade * 64 > (B8[(y & 7) * 8 + (x & 7)] ?? 64) + 0.5
+
+/** The inked pixels as one path, a stroke of 1 along each run of a row. */
+function pixels(cols: number, rows: number, on: (x: number, y: number) => boolean): string {
+  let d = ''
+  for (let y = 0; y < rows; y++) {
+    let pen = -1
+    for (let x = 0; x < cols; x++) {
+      if (!on(x, y)) continue
+      const start = x
+      while (x + 1 < cols && on(x + 1, y)) x++
+      d += pen < 0 ? `M${start} ${y}.5h${x - start + 1}` : `m${start - pen} 0h${x - start + 1}`
+      pen = x + 1
+    }
+  }
+  return d
+}
+const inkSvg = (cols: number, rows: number, align: 'xMid' | 'xMax', on: (x: number, y: number) => boolean) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${cols}" height="${rows}" viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="${align}YMid slice" shape-rendering="crispEdges"><path d="${pixels(cols, rows, on)}" fill="none" stroke="${INK}" stroke-width="1"/></svg>`
+
+// The moon's seas and craters: where, and how wide, on a disk of radius 1.
+const CRATERS: [number, number, number][] = [
+  [0.3, -0.28, 0.24], [-0.24, 0.22, 0.2], [0.36, 0.38, 0.15], [-0.05, -0.5, 0.13], [-0.5, -0.16, 0.12], [0.05, 0.05, 0.1],
+]
+/** The moon's shade at u, v from its center, `p` of its disk lit from the right; undefined off the disk. */
+function moonShade(u: number, v: number, p: number): number | undefined {
+  const q = u * u + v * v
+  if (q > 1) return undefined
+  const z = Math.sqrt(1 - q)
+  const sun = Math.PI * (1 - p)
+  const light = u * Math.sin(sun) + z * Math.cos(sun)
+  let shade = light <= 0 ? 0 : 0.35 + 0.75 * light ** 0.6
+  for (const [x, y, r] of CRATERS) {
+    const d = Math.hypot(u - x, v - y) / r
+    if (d < 1) shade *= 0.45 + 0.4 * d
+  }
+  return Math.max(shade, 0.07)
+}
+
+export const SKY = { width: 800, height: 56 }
+/** A moon over the sea, along cockpit's band: it waxes with the context (full: compaction), and with energy the waves rear up in crests. */
 function bayer(d: SceneData): string {
   const t = d.t ?? 7
   const e = d.energy ?? 0
-  const ink = '#e8e4d8'
-  const bg = '#0e0e0c'
-  const cx = 248
-  const cy = 52
-  const r = 30
   const p = clamp(d.ctx) / 100
-  const rx = r1(Math.abs(1 - 2 * p) * r)
-  const lit = p >= 0.99 ? `M${cx} ${cy - r}A${r} ${r} 0 1 1 ${cx} ${cy + r}A${r} ${r} 0 1 1 ${cx} ${cy - r}Z` : `M${cx} ${cy - r}A${r} ${r} 0 0 1 ${cx} ${cy + r}A${rx} ${r} 0 0 ${p > 0.5 ? 1 : 0} ${cx} ${cy - r}Z`
-  const defs = dither('d2', ink, 2) + dither('d6', bg, 6) + dither('d4', ink, 4) + `<clipPath id="lit"><path d="${lit}"/></clipPath>`
-  let stars = ''
-  for (let i = 0; i < 46 + e * 90; i++) {
-    const x = Math.round(rand(i) * W)
-    const y = Math.round(rand(i + 300) * 100)
-    if (Math.hypot(x - cx, y - cy) < r + 10 || noise(i * 3.7, t * 0.5) < 0.25) continue
-    stars += `M${x} ${y}h1v1h-1z`
+  const { width, height } = SKY
+  const cells = new Uint8Array(width * height)
+  const [R, mx, my, sea] = [23, width - 52, 26, 39]
+  for (let i = 0; i < 80; i++) {
+    const x = Math.floor(rand(i) * width)
+    const y = Math.floor(rand(i + 300) * (sea - 3))
+    if (Math.hypot(x - mx, y - my) > R + 5 && noise(i * 3.7, t * 0.5) > 0.25) cells[y * width + x] = 1
   }
-  // Each line hides what stands behind it, so the crests read as depth.
-  let sea = ''
-  for (let y = 112, k = 0; y < H + 30; y += 5 + k * 0.9, k++) {
-    let line = ''
-    const height = e * (26 + k * 7)
-    for (let x = 0; x <= W; x += 4) line += `${x ? 'L' : 'M'}${x} ${r1(y - height * peaks(fract(x / W + k * 0.137), t + k * 0.6) - 0.6 * Math.sin(x * 0.08 + t + k))}`
-    const dash = 2 + k
-    const gap = r1((12 + k * 2) * Math.max(0, 1 - e * 2.5))
-    sea += `<path d="${line}V${H + 40}H0Z" fill="${bg}"/><path d="${line}" fill="none" stroke="${ink}" stroke-width="${r1(0.8 + e * 0.5)}"${gap > 0 ? ` stroke-dasharray="${dash} ${gap}" stroke-dashoffset="${r1(-t * 4)}"` : ''} opacity="${r1(Math.min(1, 0.4 + k * 0.05 + e * 0.5))}"/>`
-    const w = 6 + k * 3
-    if (e < 0.5) sea += `<path d="M${cx - w} ${r1(y)}h${2 * w}" stroke="${ink}" stroke-dasharray="${r1(1 + p * 6)} ${r1(8 - p * 5)}" stroke-dashoffset="${r1(-t * 5)}"/>`
+  for (let y = my - R; y <= my + R; y++) {
+    for (let x = mx - R; x <= mx + R; x++) {
+      const shade = moonShade((x - mx) / R, (y - my) / R, p)
+      if (shade !== undefined && inked(x, y, shade)) cells[y * width + x] = 1
+    }
   }
-  const body =
-    `<rect width="${W}" height="${H}" fill="${bg}"/><path d="${stars}" fill="${ink}"/>` +
-    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#d2)"/>` +
-    `<path d="${lit}" fill="${ink}"/>` +
-    `<g clip-path="url(#lit)"><circle cx="${cx + 9}" cy="${cy - 8}" r="7" fill="url(#d6)"/><circle cx="${cx - 6}" cy="${cy + 10}" r="5" fill="url(#d6)"/><circle cx="${cx + 12}" cy="${cy + 14}" r="4" fill="url(#d6)"/></g>` +
-    `<rect x="0" y="107" width="${W}" height="1" fill="url(#d4)"/>${sea}` +
-    `<path d="${pixText(`${Math.round(d.ctx)}%`, 18, 18, 2)}" fill="${ink}"/>`
-  return svg(body, defs)
+  // Two trains of peaks, thinned to needles: a heartbeat's trace rather than hills.
+  const crest = (x: number) => Math.min(1, 1.2 * Math.max(peaks(x / width, t), peaks(fract(x / 340 + 0.4), t + 50)) ** 2.2)
+  // Each column of water hides what stands behind it.
+  for (let x = 0; x < width; x++) {
+    const top = sea + 1.6 * Math.sin(x * 0.035 + t * 0.9) - (e > 0 ? e * (sea - 2) * crest(x) : 0)
+    for (let y = Math.max(0, Math.ceil(top)); y < height; y++) {
+      const depth = Math.max(0, (y - sea) / (height - sea))
+      let shade: number
+      if (y < top + 1) shade = 0.55 + 0.4 * e
+      else if (y < sea) shade = 0.16 + 0.5 * (1 - (y - top) / (sea - top))
+      else {
+        const swell = 0.5 + 0.5 * Math.sin(x * (0.08 - depth * 0.035) + y * 1.1 + t * 1.6 + 1.5 * Math.sin(x * 0.0155 - t * 0.5))
+        const glint = Math.exp(-(((x - mx) / (12 + 24 * depth)) ** 2)) * (0.2 + 0.8 * p)
+        shade = 0.05 + 0.3 * swell * swell * (1 - 0.35 * depth) + glint * (0.25 + 0.7 * swell)
+      }
+      cells[y * width + x] = inked(x, y, shade) ? 1 : 0
+    }
+  }
+  return inkSvg(width, height, 'xMax', (x, y) => cells[y * width + x] === 1)
+}
+
+export const HORIZON_HEIGHT = 30
+/** The line that closes an answer: a horizon fading at both ends, the moon as the context stood then, and its figure. */
+export function horizonSvg(ctx: number): string {
+  const [cols, R, my, len, foot] = [800, 14, 15, 190, 9]
+  const mx = cols / 2
+  const p = clamp(ctx) / 100
+  const text = `${Math.round(ctx)}%`
+  const figure = new Set(textCells(text).flatMap(([c, r]) => [0, 1, 2, 3].map(k => (my - 5 + r * 2 + (k >> 1)) * cols + mx + 26 + c * 2 + (k & 1))))
+  const [lo, hi] = [mx - 22, mx + 32 + text.length * 8]
+  return inkSvg(cols, HORIZON_HEIGHT, 'xMid', (x, y) => {
+    const moon = moonShade((x - mx) / R, (y - my) / R, p)
+    if (moon !== undefined) return inked(x, y, moon)
+    if (x >= lo && x <= hi) return figure.has(y * cols + x)
+    const far = (x < lo ? lo - x : x - hi) / len
+    const dy = y - my
+    if (dy === 0) return inked(x, y, 1.05 - far)
+    return dy > 0 && dy < foot && inked(x, y, 0.4 * (1 - far * 1.2) * (1 - dy / foot) * (0.55 + 0.45 * Math.sin(x * 0.16 + dy)))
+  })
+}
+
+/** The person's bubble: plain ink under the words, dissolving pixel by pixel at its left. */
+function dissolvingBubble(): ThemeMessageRule {
+  const [edge, width, height] = [40, 56, 48]
+  let d = ''
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < edge; x++) {
+      const start = x
+      while (x < edge && inked(x, y, ((x + 0.5) / edge) ** 1.5)) x++
+      if (x > start) d += `M${start} ${y}h${x - start}v1h${start - x}z`
+    }
+  }
+  const vector = { viewBox: [width, height] as const, slice: [16, 8, 16, edge] as const, repeat: true, paths: [{ d: `${d}M${edge} 0h${width - edge}v${height}h${edge - width}z`, color: INK as `#${string}` }] }
+  return { backgroundColor: INK, color: '#0e0e0c', fill: { vector }, paddingLeft: 44, paddingRight: 14, paddingY: 9 }
 }
 
 /** A striped sun that sets as the context fills (set, time to compact) over a running grid; with energy a meter's bars leap from the horizon. */
@@ -472,10 +553,11 @@ export const LOOKS: Record<string, LookDef> = {
   },
   bayer: {
     label: 'cockpit Bayer',
-    alt: 'Une lune en pixels au-dessus de la mer ; elle grossit avec le contexte',
+    alt: 'Une lune tramée au-dessus de la mer ; elle grossit avec le contexte',
+    ground: '#000000',
     roles: { accent: '#e8e4d8', danger: '#ff3b1f', success: '#9cc28f', warning: '#d8b45a', pro: '#b9b5a8' },
-    grays: ['#0e0e0c', '#151512', '#1b1b18', '#21211d', '#e8e4d8', '#c4c0b4', '#a09d93'],
-    style: { Text: mono, UserMessage: { backgroundColor: '#e8e4d8', color: '#0e0e0c', radius: 0 } },
+    grays: ['#000000', '#0a0a09', '#121210', '#1b1b18', '#e8e4d8', '#c4c0b4', '#a09d93'],
+    style: { Text: mono, UserMessage: dissolvingBubble() },
     sound: { cues: { send: { layers: [{ wave: 'white', gain: 0.12, attack: 0.002, release: 0.02, filter: { type: 'highpass', hz: 3000 } }] } } },
     scene: bayer,
   },
@@ -535,9 +617,12 @@ export function lookArgs(scene: string): ThemeSetArgs[] {
     roles: def.roles,
     dark: { gray: { anchors: { 'surface-0': s0, 'surface-1': s1, 'surface-2': s2, 'surface-3': s3, 'text-primary': tp, 'text-secondary': ts, 'text-muted': tm } } },
   })
-  const base: ThemeSetArgs = { colors: theme, overrideColorScheme: 'dark', backdrop: { scene, glass: { ...GLASS[variant], tint: s0 } } }
+  const base: ThemeSetArgs = { colors: theme, overrideColorScheme: 'dark', backdrop: def.ground ? { color: def.ground as `#${string}` } : { scene, glass: { ...GLASS[variant], tint: s0 } } }
   return [{ ...base, style: def.style, sound: def.sound }, { ...base, style: def.style }, base]
 }
+
+/** Whether a look draws its scene in the conversation, over the band, rather than behind the app. */
+export const isInConversation = (look: string | undefined) => look !== undefined && LOOKS[look]?.ground !== undefined
 
 /** The scene's SVG, or undefined for a name cockpit does not draw. */
 export function sceneSvg(scene: string, d: SceneData): string | undefined {

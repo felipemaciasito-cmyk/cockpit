@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { lookArgs, LOOKS, sceneSvg } from '../hooks/lib/looks'
+import { horizonSvg, lookArgs, LOOKS, sceneSvg } from '../hooks/lib/looks'
 import type { SceneData } from '../hooks/lib/looks'
 import { BAND, CONFIG, world } from './helpers'
 
@@ -17,11 +17,12 @@ describe('the living themes', () => {
         expect(svg.startsWith('<svg')).toBe(true)
         expect(svg.length).toBeLessThan(55_000)
         expect(svg).not.toMatch(/<image|<script|<!\[CDATA|<text|<!--/)
-        expect(svg).toMatch(/preserveAspectRatio="xMidYMid slice"/)
+        // Bayer's lies along the band, its moon kept in view at the right.
+        expect(svg).toMatch(name === 'bayer' ? /preserveAspectRatio="xMaxYMid slice"/ : /preserveAspectRatio="xMidYMid slice"/)
       }
       const args = lookArgs(name)
       expect(args.length).toBe(3) // with sound and style, with style, bare
-      expect(args[2]?.backdrop).toEqual({ scene: name, glass: expect.anything() })
+      expect(args[2]?.backdrop).toEqual(name === 'bayer' ? { color: '#000000' } : { scene: name, glass: expect.anything() })
     }
     expect(sceneSvg('nope', DATA)).toBeUndefined()
   })
@@ -75,6 +76,100 @@ describe('the living themes', () => {
     expect(JSON.stringify(r)).toMatch(/nord/)
     expect(files[CONFIG]).toMatch(/"theme": "nord"/)
     expect(clears).toBe(1)
+  })
+
+  test('Bayer: plain black behind, its moon and sea in the conversation, over the band and at each answer’s end', async ($, on) => {
+    const sets: { backdrop?: unknown; style?: unknown }[] = []
+    on('theme.set', (_, e) => {
+      sets.push(e as never)
+      return { value: { isDrawn: true, requestId: 'theme' } } as never
+    })
+    const placed: string[] = []
+    on('ui.place', (_, e) => {
+      placed.push((e as { id: string }).id)
+      return { value: { isPlaced: true, requestId: 'r' } } as never
+    })
+    let surfaces = ['terminal']
+    on('session.surfaces', () => ({ value: surfaces }) as never)
+    on('turn.start', (_, e) => ({ turnId: e.turnId }))
+    on('turn.complete', () => ({ text: 'ok' }))
+    const { clock } = world(on, { tokens: 88_000, threshold: 160_000, files: { [CONFIG]: '{ "theme": "bayer" }' } })
+    await $.session.start(start as never)
+    expect(sets.map(x => x.backdrop)).toEqual([{ color: '#000000' }])
+
+    // The scene sits over the figures in the apps, moves with the clock, and never shows in the terminal.
+    const ui = await $.ui.mount({ ...BAND(), surface: 'desktop' } as never)
+    const picture = async () => String((await ui.find({ type: 'Svg' }))?.props?.source ?? '')
+    const first = await picture()
+    expect(first).toMatch(/^<svg/)
+    expect(await ui.find({ type: 'Text', text: 'Contexte' })).toBeDefined()
+    await clock.advance(1000)
+    await clock.settle()
+    expect(await picture()).not.toBe(first)
+    await ui.unmount()
+    const term = await $.ui.mount({ ...BAND(), surface: 'terminal' } as never)
+    expect(await term.find({ type: 'Svg' })).toBeUndefined()
+    await term.unmount()
+
+    // Each answer closes on a horizon with the context's figure; an aborted one, or a terminal alone, gets none.
+    const turn = async (over: object = {}) => {
+      await $.turn.complete({ turnId: 't', answer: 'ok', durationMs: 10, isAborted: false, ...over } as never)
+      await clock.settle()
+    }
+    await turn()
+    expect(placed).toEqual([])
+    surfaces = ['desktop']
+    await turn({ isAborted: true })
+    await turn({ agentId: 'a1' })
+    expect(placed).toEqual([])
+    await turn()
+    expect(placed.length).toBe(1)
+    expect(placed[0]).toMatch(/^horizon-55-[0-9a-z]+$/)
+    const ROW = (id: string, plugin = 'cockpit') => ({ plugin: 'cockpit', component: 'Placed', requestId: 'r', surface: 'desktop', props: { id, plugin } }) as never
+    const row = await $.ui.mount(ROW(placed[0] ?? ''))
+    expect((await row.find({ type: 'Svg' }))?.props?.source).toBe(horizonSvg(55))
+    await row.unmount()
+
+    // Another theme: no scene over the band, and the rows already placed draw nothing.
+    await $.command.run({ command: 'cockpit:theme', args: 'nord' } as never)
+    const plain = await $.ui.mount({ ...BAND(), surface: 'desktop' } as never)
+    expect(await plain.find({ type: 'Svg' })).toBeUndefined()
+    await plain.unmount()
+    const gone = await $.ui.mount(ROW(placed[0] ?? ''))
+    expect(await gone.find({ type: 'Svg' })).toBeUndefined()
+    await gone.unmount()
+    await turn()
+    expect(placed.length).toBe(1)
+  })
+
+  test('Bayer’s moon waxes with the context, its waves rear up with the letters, its bubble keeps within what a style takes', async () => {
+    const at = (over: Partial<SceneData>) => sceneSvg('bayer', { ...DATA, t: 5, energy: 0, ...over }) ?? ''
+    /** The inked pixels between two columns and two rows. */
+    const ink = (svg: string, x0: number, x1: number, y0: number, y1: number) => {
+      let n = 0
+      let x = 0
+      let y = 0
+      for (const [, move, a, b, h] of svg.matchAll(/([Mm])([\d.]+) ([\d.]+)h(\d+)/g)) {
+        if (move === 'M') [x, y] = [Number(a), Math.floor(Number(b))]
+        else x += Number(a)
+        for (let i = 0; i < Number(h); i++, x++) if (x >= x0 && x < x1 && y >= y0 && y < y1) n++
+      }
+      return n
+    }
+    const moon = [0, 25, 50, 75, 100].map(ctx => ink(at({ ctx }), 725, 772, 3, 36))
+    expect(moon).toEqual([...moon].sort((a, b) => a - b))
+    expect(moon[4]).toBeGreaterThan((moon[0] ?? 0) * 4)
+    const sky = (energy: number) => ink(at({ energy }), 0, 700, 0, 30)
+    expect(sky(0)).toBeLessThan(90) // stars alone
+    expect(sky(1)).toBeGreaterThan(sky(0) * 5)
+    expect(horizonSvg(12)).not.toBe(horizonSvg(80))
+
+    const rule = LOOKS.bayer?.style.UserMessage as { fill?: { vector?: { viewBox: number[]; slice: number[]; paths: { d: string }[] } } }
+    const v = rule.fill?.vector
+    expect(v?.slice.every(n => n <= 48)).toBe(true)
+    expect(v?.viewBox.every(n => n <= 256)).toBe(true)
+    for (const path of v?.paths ?? []) expect(path.d.length).toBeLessThan(16_384)
+    expect(JSON.stringify(LOOKS.bayer?.style).length).toBeLessThan(65_536)
   })
 
   test('Thermique moves frame by frame on the surface a browser gives (desktop) and on phones, and rests when nothing happens', async ($, on) => {
