@@ -1,0 +1,13 @@
+{
+  "name": "cockpit-theme-crepuscule",
+  "version": "1.0.0",
+  "description": "Thème Crépuscule pour cockpit : coucher de soleil électronique ; dans les apps, un soleil qui se couche avec le contexte.",
+  "author": {
+    "name": "felipemaciasito-cmyk"
+  },
+  "license": "Elastic-2.0",
+  "keywords": [
+    "cockpit",
+    "theme"
+  ]
+}

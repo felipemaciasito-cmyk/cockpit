@@ -1,0 +1,13 @@
+{
+  "name": "cockpit-theme-thermique",
+  "version": "1.0.0",
+  "description": "Thème Thermique pour cockpit : caméra infrarouge ; dans les apps, des taches de chaleur en fond.",
+  "author": {
+    "name": "felipemaciasito-cmyk"
+  },
+  "license": "Elastic-2.0",
+  "keywords": [
+    "cockpit",
+    "theme"
+  ]
+}

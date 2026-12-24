@@ -10,8 +10,10 @@ import {
   allThemes,
   importPack,
   jsonPathIn,
+  listPlugins,
   liveScene,
   lookOf,
+  refreshThemes,
   applyMeasure,
   beep,
   cancelReview,
@@ -33,12 +35,11 @@ import {
   setItemAction,
   showDraftRow,
   skinOf,
-  themesDir,
   toMsgs,
 } from './lib/actions'
 import { DEFAULTS, GLYPHS, levelColor, parseValue, setInFile } from './lib/config'
 import type { Role } from './lib/config'
-import { mcpKey, parsePluginList, prettyServer, serverOfTool } from './lib/core'
+import { mcpKey, prettyServer, serverOfTool } from './lib/core'
 import { bar, styledBar, clockTime, contextPercent, costBuckets, fmtDuration, fmtPct, fmtTokens, fmtUsd, isNum, level, minutesLeft, prettyModel, ring, shortPath, sparkline } from './lib/core'
 import { STATE_WORDS, t } from './lib/i18n'
 import { BASIC, findAddOn, findTheme } from './lib/packs'
@@ -103,13 +104,10 @@ async function refreshExtensions($: $): Promise<void> {
   const commands = await $.command.list().catch(() => [])
   const perPlugin: Record<string, number> = {}
   for (const c of commands) if (c.plugin) perPlugin[c.plugin] = (perPlugin[c.plugin] ?? 0) + 1
-  let listed: ReturnType<typeof parsePluginList> = []
-  try {
-    const r = await $.process.run(['claude', 'plugin', 'list', '--json'], { timeoutMs: 10_000 })
-    if (r.exitCode === 0) listed = parsePluginList(r.stdout)
-  } catch {
-    // no CLI here: the commands name the plugins that are on
-  }
+  // With no CLI here, the commands name the plugins that are on.
+  const listing = listPlugins($)
+  await refreshThemes($, listing)
+  const listed = await listing
   // Claude Code's own bundled plugins (cc-plugin-…) are not the person's to manage here.
   const plugins: PluginRow[] = (
     listed.length
@@ -468,6 +466,8 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: CMD.theme }, async ($, e) => {
+    // A theme may have been installed since: it is there at once.
+    await refreshThemes($)
     const cfg = await read($, configAtom)
     const s = t(cfg.lang)
     const typed = (e.args ?? '').trim()
@@ -475,7 +475,7 @@ export const register: Register = on => {
     if (given !== undefined) return { text: await runImport($, given), ...display }
     if (typed) {
       const { theme, addon } = findTheme(allThemes(), typed)
-      if (!theme) return { text: `${s.themeUnknown(typed)}\n${Object.keys(allThemes()).join(', ')}`, ...display }
+      if (!theme) return { text: s.themeUnknown(typed, Object.keys(allThemes()).join(', ')), ...display }
       return { text: await chooseTheme($, theme, addon), ...display }
     }
     const line = (th: Theme) => {
@@ -486,11 +486,13 @@ export const register: Register = on => {
     const isLiving = (th: Theme) => Object.values(th.addons).some(a => a.look)
     const living = all.filter(isLiving).map(line)
     const plain = all.filter(th => !isLiving(th)).map(line)
-    return { text: [s.themesHead, '', s.themesLiving, ...living, '', s.themesPlain, ...plain, '', s.themeFilesHint(await themesDir($))].join('\n'), ...display }
+    const part = (head: string, lines: string[]) => (lines.length ? ['', head, ...lines] : [])
+    return { text: [s.themesHead, ...part(s.themesLiving, living), ...part(s.themesPlain, plain), '', all.length > 1 ? s.themeFilesHint : s.themesNone].join('\n'), ...display }
   })
 
   // “AddOn”, “AO”, “AddO”: one command under three names, over the theme that is on.
   on('command.run', { command: [CMD.addon, CMD.ao, CMD.addo] }, async ($, e) => {
+    await refreshThemes($)
     const cfg = await read($, configAtom)
     const s = t(cfg.lang)
     const { theme, id } = skinOf(cfg)

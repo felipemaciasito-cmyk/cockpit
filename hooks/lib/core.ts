@@ -356,7 +356,7 @@ export function prettyServer(name: string): string {
 }
 
 /** `claude plugin list --json`, read leniently: id, name, version, whether it is on. */
-export function parsePluginList(stdout: string): { id: string; name: string; version: string; enabled: boolean }[] {
+export function parsePluginList(stdout: string): { id: string; name: string; version: string; enabled: boolean; path?: string }[] {
   try {
     const rows: unknown = JSON.parse(stdout)
     if (!Array.isArray(rows)) return []
@@ -365,7 +365,7 @@ export function parsePluginList(stdout: string): { id: string; name: string; ver
       const id = typeof o.id === 'string' ? o.id : ''
       if (!id) return []
       const version = typeof o.version === 'string' && o.version !== 'unknown' ? o.version : ''
-      return [{ id, name: id.split('@')[0] ?? id, version, enabled: o.enabled !== false }]
+      return [{ id, name: id.split('@')[0] ?? id, version, enabled: o.enabled !== false, ...(typeof o.installPath === 'string' ? { path: o.installPath } : {}) }]
     })
   } catch {
     return []

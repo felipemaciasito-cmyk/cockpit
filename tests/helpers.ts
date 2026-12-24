@@ -9,7 +9,7 @@ export const T0 = Date.parse('2026-12-20T10:00:00Z')
 
 export const PORCELAIN = ['# branch.oid 1234567890', '# branch.head feat/auth', '# branch.ab +2 -0', '1 .M N... 1 1 1 a b src/a.ts', '? notes.md', ''].join('\n')
 
-const HOME = '/home/me'
+const ALL = Object.keys(PACKS).map(file => file.replace('.json', ''))
 
 export type World = {
   tokens?: number
@@ -25,6 +25,8 @@ export type World = {
   env?: Record<string, string>
   store?: Record<string, unknown>
   model?: string
+  /** The themes installed, each a plugin of its own: all of them unless said; `off` after a name: turned off. None: no CLI to ask. */
+  installed?: string[]
 }
 
 export const usageOf = (w: World) => ({
@@ -47,6 +49,7 @@ export function world(on: On, w: World = {}) {
   mock.store(on, w.store ?? {})
   mock.env(on, { HOME: '/home/me', LANG: 'fr_FR.UTF-8', ...(w.env ?? {}) })
   const files: Record<string, string> = { ...(w.files ?? {}) }
+  const installed = w.installed ?? ALL
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.id', () => ({ value: 's1' }))
   on('session.cwd', () => ({ value: '/home/me/code/app' }))
@@ -61,19 +64,25 @@ export function world(on: On, w: World = {}) {
   on('process.run', (_, e) => {
     const argv = (e as { argv: readonly string[] }).argv
     if (argv[0] === 'git' && argv.includes('status')) return { value: { exitCode: 0, stdout: PORCELAIN, stderr: '' } } as never
+    if (argv.join(' ') === 'claude plugin list --json' && installed.length > 0) {
+      const rows = installed.map(t => t.split(' ')).map(([name, off]) => ({ id: `cockpit-theme-${name}@synced`, version: '1.0.0', enabled: !off, installPath: `/plugins/${name}` }))
+      return { value: { exitCode: 0, stdout: JSON.stringify([{ id: 'ponytail@synced', version: 'unknown', enabled: true, installPath: '/plugins/ponytail' }, ...rows]), stderr: '' } } as never
+    }
     return { value: { exitCode: 1, stdout: '', stderr: 'not here' } } as never
   })
   on('fs.read', (_, e) => {
     const path = e.path
     if (path in files) return { value: files[path] } as never
-    // cockpit's own packs, in the folder it was loaded from.
-    const own = path.startsWith(HOME) ? undefined : PACKS[/\/themes\/([^/]+)$/.exec(path)?.[1] ?? '']
+    // A theme's plugin holds one pack, under its name.
+    const own = PACKS[/^\/plugins\/([^/]+)\/cockpit-themes\/\1\.json$/.exec(path)?.[1]?.concat('.json') ?? '']
     if (own !== undefined) return { value: own } as never
     throw new Error(`ENOENT: ${path}`)
   })
+  on('fs.exists', (_, e) => ({ value: ALL.some(name => e.path === `/plugins/${name}/cockpit-themes`) }) as never)
   on('fs.list', (_, e) => {
     const dir = String((e as { path?: string }).path)
-    if (!dir.startsWith(HOME) && dir.endsWith('/themes')) return { value: Object.keys(PACKS).map(name => ({ name, kind: 'file', size: 1, mtimeMs: 0, isLink: false })) } as never
+    const theme = /^\/plugins\/([^/]+)\/cockpit-themes$/.exec(dir)?.[1]
+    if (theme) return { value: [{ name: `${theme}.json`, kind: 'file', size: 1, mtimeMs: 0, isLink: false }] } as never
     const inside = Object.keys(files).filter(f => f.startsWith(`${dir}/`)).map(f => f.slice(dir.length + 1))
     if (inside.length === 0) throw new Error(`ENOENT: ${dir}`)
     const names = [...new Set(inside.map(f => f.split('/')[0] ?? ''))]

@@ -1,6 +1,7 @@
 {
   "cockpit": 1,
   "theme": "crepuscule",
+  "title": "Crépuscule",
   "description": {
     "fr": "coucher de soleil électronique ; dans les apps, un soleil qui se couche avec le contexte",
     "en": "electronic sunset; in the apps, a sun that sets as the context fills"

@@ -10,7 +10,7 @@ import { PACKS } from './packs'
 
 const start = { cwd: '/home/me/code/app', surface: 'desktop', isInteractive: true } as const
 const DATA: SceneData = { ctx: 32, five: 22, seven: 58, cacheMin: 41, isWorking: false, tools: 14, errors: 2, pulses: [500, 9000], errAge: 800 }
-const NAMES = ['phosphore', 'bayer', 'crepuscule', 'thermique', 'panneau']
+const NAMES = ['phosphore', 'bayer', 'crepuscule', 'thermique', 'panneau', 'lave', 'boreal', 'abysses', 'circuit', 'kintsugi', 'holo']
 const THEMES_DIR = '/home/me/.claude/cockpit/themes'
 const packs = Object.fromEntries(Object.entries(PACKS).map(([file, text]) => [file.replace('.json', ''), readPack(file, text).pack as Pack]))
 const themes = Object.fromEntries(Object.entries(packs).map(([name, pack]) => [name, themeFrom(pack, packs).theme]))
@@ -52,7 +52,7 @@ describe('the formulas of a pack', () => {
 })
 
 describe('the packs', () => {
-  test('each one cockpit brings is sound: every AddOn named, colored, drawn from its own file', () => {
+  test('each one is sound: every AddOn named, colored, drawn from its own file', () => {
     expect(Object.keys(packs).sort()).toEqual(['aurora', 'daylight', 'gruvbox', 'mono', 'nord', ...NAMES].sort())
     for (const [name, pack] of Object.entries(packs)) {
       const { theme, problems } = themeFrom(pack, packs)
@@ -60,6 +60,7 @@ describe('the packs', () => {
       expect(theme.addons.basic?.name).toBe(`${theme.title} basic`)
       for (const addon of Object.values(theme.addons)) {
         expect(addon.look !== undefined).toBe(NAMES.includes(name))
+        expect(new Set((addon.preview ?? '').split('\n').map(l => l.length)).size).toBe(1)
         if (!addon.look) continue
         expect(addon.look.sets().length).toBe(3) // with sound and style, with style, bare
         for (const part of [addon.look.scene, addon.look.horizon]) if (part) compileScene(part, name)
@@ -96,6 +97,7 @@ describe('the packs', () => {
     expect(findTheme(themes, 'Thermique')).toEqual({ theme: themes.thermique })
     expect(findTheme(themes, 'thermique bandes')).toEqual({ theme: themes.thermique, addon: 'bandes' })
     expect(findTheme(themes, 'zzz')).toEqual({})
+    expect(findTheme(themes, 'Boréal blizzard')).toEqual({ theme: themes.boreal, addon: 'blizzard' })
     expect(findTheme(themes, 'constructor')).toEqual({}) // what every object has is no theme
     const thermique = themes.thermique as NonNullable<(typeof themes)[string]>
     expect(findAddOn(thermique, 'Thermique basic')?.id).toBe('basic')
@@ -379,7 +381,7 @@ describe('the living themes', () => {
     expect(other?.options.every(o => o.preview === undefined && o.description === '')).toBe(true)
   })
 
-  for (const [theme, addon] of [...NAMES.map(n => [n, 'basic'] as const), ['thermique', 'bandes'], ['thermique', 'organic']] as const) {
+  for (const [theme, addon] of NAMES.flatMap(n => Object.keys(themes[n]?.addons ?? {}).map(a => [n, a] as const))) {
     test(`${theme} ${addon} moves with time alone, swells with letters, and stays within what an app takes`, async ($, on) => {
       on('theme.set', () => drawn)
       on('prompt.edit', (_, e) => ({ text: e.text + e.inputText, cursor: 0 }))
@@ -519,10 +521,46 @@ describe('the living themes', () => {
   })
 })
 
+describe('installed themes', () => {
+  test('cockpit has none of its own; each plugin with a cockpit-themes folder brings its themes, a plugin turned off does not', async ($, on) => {
+    on('theme.set', () => drawn)
+    const installed: string[] = []
+    world(on, { installed })
+    await $.session.start(start as never)
+    const list = async () => JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: '' } as never))
+    expect(await list()).toMatch(/● auto/)
+    expect(await list()).toMatch(/Aucun thème installé/)
+    expect(await list()).not.toMatch(/Barre et fond/)
+    expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'nord' } as never))).toMatch(/« nord » introuvable.*cockpit-theme/)
+
+    // Installed while the session runs: there at the next command.
+    installed.push('nord', 'boreal', 'lave off')
+    expect(await list()).toMatch(/○ boreal /)
+    expect(await list()).toMatch(/○ nord /)
+    expect(await list()).not.toMatch(/lave/)
+    expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'boréal blizzard' } as never))).toMatch(/AddOn Blizzard gardé/)
+  })
+
+  test('a chosen theme that is no longer installed leaves the plain one, and the diagnosis names its plugin', async ($, on) => {
+    let sets = 0
+    on('theme.set', () => {
+      sets++
+      return drawn
+    })
+    on('session.version', () => ({ value: { version: '2' } }) as never)
+    on('session.repo', () => ({ value: null }) as never)
+    on('session.surfaces', () => ({ value: ['desktop'] }) as never)
+    world(on, { installed: ['nord'], files: { [CONFIG]: '{ "theme": "bayer" }' } })
+    await $.session.start(start as never)
+    expect(sets).toBe(0)
+    expect(JSON.stringify(await $.command.run({ command: 'cockpit:doctor', args: '' } as never))).toMatch(/« bayer » n’est pas installé \(plugin cockpit-theme-bayer\)/)
+  })
+})
+
 describe('importing a pack', () => {
-  const LAVE = JSON.stringify({
+  const ESSAI = JSON.stringify({
     cockpit: 1,
-    theme: 'lave',
+    theme: 'essai',
     description: 'roche et braise',
     colors: { accent: '#ff5a1f' },
     app: { roles: { accent: '#ff5a1f', danger: '#ff3d3d', success: '#8fd16f', warning: '#ffb84d', pro: '#d08bff' }, grays: ['#0a0503', '#120906', '#1a0e09', '#22130d', '#ffe9dc', '#dcbca9', '#b0907e'] },
@@ -548,35 +586,35 @@ describe('importing a pack', () => {
 
   test('pasted after the command: checked, kept, put on and drawn', async ($, on) => {
     const { files, scenes, run } = await session($, on)
-    expect(await run(`import ${LAVE}`)).toMatch(/Pack Lave importé : 2 AddOns \(Lave basic, Braise\)\. Lave basic est appliqué/)
-    expect(files[`${THEMES_DIR}/lave.json`]).toBe(LAVE)
-    expect(files[CONFIG]).toMatch(/"theme": "lave"/)
-    expect(scenes).toEqual(['lave'])
-    const ui = await $.ui.mount(BACKDROP('lave'))
+    expect(await run(`import ${ESSAI}`)).toMatch(/Pack Essai importé : 2 AddOns \(Essai basic, Braise\)\. Essai basic est appliqué/)
+    expect(files[`${THEMES_DIR}/essai.json`]).toBe(ESSAI)
+    expect(files[CONFIG]).toMatch(/"theme": "essai"/)
+    expect(scenes).toEqual(['essai'])
+    const ui = await $.ui.mount(BACKDROP('essai'))
     expect(String((await ui.find({ type: 'Svg' }))?.props?.source)).toMatch(/url\(#f0_\d\)/)
     await ui.unmount()
-    expect(await run('lave braise')).toMatch(/AddOn Braise gardé/)
-    expect(scenes[1]).toBe('lave-braise')
+    expect(await run('essai braise')).toMatch(/AddOn Braise gardé/)
+    expect(scenes[1]).toBe('essai-braise')
   })
 
   test('by its path, by the file the last message named, or by the newest one joined', async ($, on) => {
-    const { run, send } = await session($, on, { '/tmp/x/Lave v2.json': LAVE, '/home/me/.claude/uploads/s1/ab-lave.json': LAVE, '/home/me/.claude/uploads/s1/zz.json': '{ "a": 1 }' })
-    expect(await run('import')).toMatch(/Pack Lave importé/) // the newest .json there is no pack: passed over
+    const { run, send } = await session($, on, { '/tmp/x/Essai v2.json': ESSAI, '/home/me/.claude/uploads/s1/ab-essai.json': ESSAI, '/home/me/.claude/uploads/s1/zz.json': '{ "a": 1 }' })
+    expect(await run('import')).toMatch(/Pack Essai importé/) // the newest .json there is no pack: passed over
     expect(await run('import /nulle/part.json')).toMatch(/introuvable/)
-    await send('regarde ce fichier @"/tmp/x/Lave v2.json"')
-    expect(await run('import')).toMatch(/Pack Lave mis à jour/)
+    await send('regarde ce fichier @"/tmp/x/Essai v2.json"')
+    expect(await run('import')).toMatch(/Pack Essai mis à jour/)
   })
 
   test('an app that writes the file before the command is understood; a sentence about the command is not one', async ($, on) => {
-    const { files, send } = await session($, on, { '/up/lave.json': LAVE })
+    const { files, send } = await session($, on, { '/up/essai.json': ESSAI })
     expect(await send('comment marche /cockpit:theme import ?')).toMatch(/comment marche/)
-    expect(await send('@"/up/lave.json" que penses-tu de /cockpit:theme import ?')).toMatch(/que penses-tu/)
-    expect(files[`${THEMES_DIR}/lave.json`]).toBeUndefined()
-    expect(await send('@"/up/lave.json" /cockpit:theme import')).toMatch(/"drop":"Pack Lave importé/)
-    expect(files[`${THEMES_DIR}/lave.json`]).toBe(LAVE)
+    expect(await send('@"/up/essai.json" que penses-tu de /cockpit:theme import ?')).toMatch(/que penses-tu/)
+    expect(files[`${THEMES_DIR}/essai.json`]).toBeUndefined()
+    expect(await send('@"/up/essai.json" /cockpit:theme import')).toMatch(/"drop":"Pack Essai importé/)
+    expect(files[`${THEMES_DIR}/essai.json`]).toBe(ESSAI)
   })
 
-  test('for a theme cockpit has: its AddOns join, the first one it brings is put on', async ($, on) => {
+  test('for a theme already installed: its AddOns join, the first one it brings is put on', async ($, on) => {
     const { files, run } = await session($, on)
     const more = JSON.stringify({ cockpit: 1, theme: 'thermique', addons: { calme: { name: 'Calme', scene: { size: [10, 10], layers: [{ svg: '<rect width="{t}" height="4"/>' }] } } } })
     expect(await run(`import ${more}`)).toMatch(/Pack Thermique mis à jour : 4 AddOns \(Thermique basic, Bandes, Organic, Calme\)\. Calme est appliqué/)
@@ -586,9 +624,9 @@ describe('importing a pack', () => {
 
   test('a pack with something wrong is refused whole, with where and why, and nothing changes', async ($, on) => {
     const { files, scenes, run } = await session($, on)
-    const wrong = (scene: object, more: object = {}) => run(`import ${JSON.stringify({ ...JSON.parse(LAVE), ...more, addons: { basic: { scene } } })}`)
+    const wrong = (scene: object, more: object = {}) => run(`import ${JSON.stringify({ ...JSON.parse(ESSAI), ...more, addons: { basic: { scene } } })}`)
     const layer = (l: object) => ({ size: [80, 50], layers: [l] })
-    expect(await wrong(layer({ svg: '<rect width="{largeur}"/>' }))).toMatch(/lave\.addons\.basic\.scene\.layers\[0\] : nom inconnu « largeur »/)
+    expect(await wrong(layer({ svg: '<rect width="{largeur}"/>' }))).toMatch(/essai\.addons\.basic\.scene\.layers\[0\] : nom inconnu « largeur »/)
     expect(await wrong(layer({ svg: '<script>alert(1)</script>' }))).toMatch(/n’est pas permis/)
     expect(await wrong(layer({ svg: '<rect onclick="x()"/>' }))).toMatch(/n’est pas permis/)
     expect(await wrong(layer({ svg: '<rect width="{1/0}"/>' }))).toMatch(/ne donne pas de nombre/)

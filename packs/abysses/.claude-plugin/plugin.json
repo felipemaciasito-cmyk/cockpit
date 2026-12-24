@@ -1,0 +1,13 @@
+{
+  "name": "cockpit-theme-abysses",
+  "version": "1.0.0",
+  "description": "Thème Abysses pour cockpit : on descend dans le noir à mesure que le contexte se remplit.",
+  "author": {
+    "name": "felipemaciasito-cmyk"
+  },
+  "license": "Elastic-2.0",
+  "keywords": [
+    "cockpit",
+    "theme"
+  ]
+}

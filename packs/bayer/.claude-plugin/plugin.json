@@ -1,0 +1,13 @@
+{
+  "name": "cockpit-theme-bayer",
+  "version": "1.0.0",
+  "description": "Thème Bayer pour cockpit : 1 bit, deux tons ; dans les apps, fond noir, lune et mer tramées dans la conversation.",
+  "author": {
+    "name": "felipemaciasito-cmyk"
+  },
+  "license": "Elastic-2.0",
+  "keywords": [
+    "cockpit",
+    "theme"
+  ]
+}

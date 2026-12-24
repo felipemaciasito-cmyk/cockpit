@@ -5,12 +5,12 @@ import type { EngineInterface, SessionMeasureInput } from 'claude-code'
 
 import type { Action, Candidate, Config, CostSample, Gauges, GitInfo, IconSet, Pin, Review, ReviewItem } from '../../types'
 import { DEFAULTS, parseConfig, resolveIcons } from './config'
-import { addCostSample, candidates, clip, continuity, fencedOrAll, fmtTokens, guessActions, packPins, parsePick, parsePorcelainV2, slug } from './core'
+import { addCostSample, candidates, clip, continuity, fencedOrAll, fmtTokens, guessActions, packPins, parsePick, parsePluginList, parsePorcelainV2, slug } from './core'
 import type { Msg } from './core'
 import { held, IMPORTS, runField } from './formula'
 import type { FieldExports } from './formula'
 import { t } from './i18n'
-import { AUTO, BASIC, mergePacks, packWithin, readPack, themeFrom } from './packs'
+import { AUTO, BASIC, mergePacks, PACKS_FOLDER, packWithin, readPack, themeFrom } from './packs'
 import type { Look, Pack, Skin, Theme } from './packs'
 import { compileScene } from './scene'
 import type { Runs, Scene } from './scene'
@@ -37,8 +37,9 @@ type $ = EngineInterface
 export const REVIEW_PANE = 'cockpit-review'
 
 // Module values: rebuilt at each load by session.start, never drawn from directly.
-let ownPacks: Record<string, Pack> | undefined // the ones cockpit brings, read once
-let ownThemes: Record<string, Theme> = {}
+let packDirs: string[] | undefined // the folders of packs that installed plugins bring, once looked for
+let installed: Record<string, Pack> = {} // their packs, by theme
+const packFiles = new Map<string, { text: string } & ReturnType<typeof readPack>>() // as last read: an unchanged file keeps its compiled scenes
 let themes: Record<string, Theme> = { auto: AUTO }
 let themeProblems: string[] = []
 let reviewCandidates: Candidate[] = []
@@ -78,26 +79,61 @@ async function readText($: $, path: string): Promise<string | null> {
   }
 }
 
-/** The packs of a folder, by theme; what cannot be read is told in `problems`. */
-async function readPacks($: $, dir: string, problems: string[]): Promise<Record<string, Pack>> {
-  const packs: Record<string, Pack> = {}
-  let names: string[] = []
+/**
+ * Asks Claude Code which plugins are installed, and notes where those that are on keep packs
+ * for cockpit: a theme is a plugin like any other, with a `cockpit-themes` folder and no code.
+ */
+export async function listPlugins($: $): Promise<ReturnType<typeof parsePluginList>> {
+  let rows: ReturnType<typeof parsePluginList> = []
   try {
-    names = (await $.fs.list(dir)).map(e => e.name).filter(n => n.toLowerCase().endsWith('.json'))
+    const r = await $.process.run(['claude', 'plugin', 'list', '--json'], { timeoutMs: 10_000 })
+    if (r.exitCode === 0) rows = parsePluginList(r.stdout)
   } catch {
-    return packs // no such folder
+    // no CLI here: the plugins of the person's account stand side by side
   }
-  for (const name of names.sort()) {
-    const text = await readText($, `${dir}/${name}`)
-    if (text === null) continue
-    const { pack, problem } = readPack(name, text)
-    if (pack) packs[pack.theme] = pack
-    if (problem) problems.push(problem)
-  }
-  return packs
+  const paths = rows.length ? rows.filter(p => p.enabled).flatMap(p => p.path ?? []) : await besideCockpit($)
+  const dirs: string[] = []
+  for (const path of paths) if (await $.fs.exists(`${path}/${PACKS_FOLDER}`).catch(() => false)) dirs.push(`${path}/${PACKS_FOLDER}`)
+  packDirs = dirs.sort()
+  return rows
 }
 
-/** Reads the settings file and the packs, cockpit's own then the person's over them; never throws. */
+/** The other plugins of the person's account, the last copy of each (`name~g2` follows `name`). */
+async function besideCockpit($: $): Promise<string[]> {
+  const root = $.plugin.root
+  const parent = root.slice(0, root.lastIndexOf('/'))
+  if (!/\/plugins\/synced\//.test(`${parent}/`)) return []
+  const last = new Map<string, { path: string; copy: number }>()
+  for (const e of await $.fs.list(parent).catch(() => [])) {
+    if (e.kind !== 'dir') continue
+    const [, name = e.name, copy = '1'] = /^(.*?)(?:~g(\d+))?$/.exec(e.name) ?? []
+    if (Number(copy) >= (last.get(name)?.copy ?? 0)) last.set(name, { path: `${parent}/${e.name}`, copy: Number(copy) })
+  }
+  return [...last.values()].map(p => p.path)
+}
+
+/** Looks for the installed themes again, and loads them when some came or went. */
+export async function refreshThemes($: $, listing: Promise<unknown> = listPlugins($)): Promise<void> {
+  const before = packDirs?.join('\n')
+  await listing
+  if (packDirs?.join('\n') !== before) await loadConfig($)
+}
+
+/** Adds a folder's packs to these, by theme; what cannot be read is told in `problems`. */
+async function readPacks($: $, dir: string, packs: Record<string, Pack>, problems: string[]): Promise<void> {
+  const entries = await $.fs.list(dir).catch(() => [])
+  for (const name of entries.map(e => e.name).filter(n => /\.json$/i.test(n)).sort()) {
+    const path = `${dir}/${name}`
+    const text = await readText($, path)
+    if (text === null) continue
+    let file = packFiles.get(path)
+    if (file?.text !== text) packFiles.set(path, (file = { text, ...readPack(name, text) }))
+    if (file.pack) packs[file.pack.theme] = mergePacks(held(packs, file.pack.theme), file.pack)
+    if (file.problem) problems.push(file.problem)
+  }
+}
+
+/** Reads the settings file and the packs, the installed ones then the imported ones over them; never throws. */
 export async function loadConfig($: $): Promise<Config> {
   const text = await readText($, await configFile($))
   const { config: fromFile, problems } = parseConfig(text)
@@ -105,17 +141,18 @@ export async function loadConfig($: $): Promise<Config> {
   const [envTheme, envAddOn] = ((await $.env.get('COCKPIT_THEME')) ?? '').trim().split(/[\s/]+/)
   const config = envTheme && fromFile.theme === DEFAULTS.theme && !/"theme"\s*:/.test(text ?? '') ? { ...fromFile, theme: envTheme, addon: envAddOn || BASIC } : fromFile
   themeProblems = []
-  if (!ownPacks) {
-    ownPacks = await readPacks($, `${$.plugin.root}/themes`, themeProblems)
-    ownThemes = Object.fromEntries(Object.values(ownPacks).map(p => [p.theme, themeFrom(p).theme]))
-  }
-  themes = { auto: AUTO, ...ownThemes }
-  for (const [name, pack] of Object.entries(await readPacks($, await themesDir($), themeProblems))) {
-    const r = themeFrom(mergePacks(held(ownPacks, name), pack), ownPacks)
+  if (packDirs === undefined && config.theme !== AUTO.name) await listPlugins($)
+  installed = {}
+  for (const dir of packDirs ?? []) await readPacks($, dir, installed, themeProblems)
+  const packs = { ...installed }
+  await readPacks($, await themesDir($), packs, themeProblems)
+  themes = { auto: AUTO }
+  for (const [name, pack] of Object.entries(packs)) {
+    const r = themeFrom(pack, installed)
     themes[name] = r.theme
     themeProblems.push(...r.problems)
   }
-  if (!held(themes, config.theme)) problems.push(`theme : « ${config.theme} » introuvable (${Object.keys(themes).join(', ')})`)
+  if (!held(themes, config.theme)) problems.push(`theme : « ${config.theme} » n’est pas installé (plugin cockpit-theme-${config.theme}). Installés : ${Object.keys(themes).join(', ')}`)
   const env = {
     TERM: await $.env.get('TERM'),
     LANG: await $.env.get('LANG'),
@@ -266,7 +303,7 @@ export type Imported = { theme: Theme; addon: string; isNew: boolean } | { probl
 /**
  * Imports a pack: written in `given`, in the file it names, in the one the last message named,
  * or in the newest one joined to a message. It is checked whole, then kept beside the person's
- * other packs; one for a theme cockpit has already joins its AddOns. The caller applies it.
+ * other packs; one for a theme already installed joins its AddOns. The caller applies it.
  */
 export async function importPack($: $, given: string, remembered: string | undefined): Promise<Imported> {
   let text = packWithin(given) ?? null
@@ -281,8 +318,7 @@ export async function importPack($: $, given: string, remembered: string | undef
   }
   const { pack, problem } = readPack(from.split('/').pop() ?? from, text)
   if (!pack || pack.cockpit === undefined) return { problems: [problem ?? `${from} : ce n’est pas un pack cockpit (il manque "cockpit": 1)`] }
-  const under = held(ownPacks ?? {}, pack.theme)
-  const { theme, problems } = themeFrom(mergePacks(under, pack), ownPacks)
+  const { theme, problems } = themeFrom(mergePacks(held(installed, pack.theme), pack), installed)
   const wrong = [...problems, ...(await checkTheme($, theme))]
   if (wrong.length) return { problems: wrong }
   const isNew = !held(themes, theme.name)

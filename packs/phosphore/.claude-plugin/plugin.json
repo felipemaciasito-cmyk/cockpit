@@ -1,0 +1,13 @@
+{
+  "name": "cockpit-theme-phosphore",
+  "version": "1.0.0",
+  "description": "Thème Phosphore pour cockpit : écran cathodique vert ; dans les apps, un radar en fond.",
+  "author": {
+    "name": "felipemaciasito-cmyk"
+  },
+  "license": "Elastic-2.0",
+  "keywords": [
+    "cockpit",
+    "theme"
+  ]
+}

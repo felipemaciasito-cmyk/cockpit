@@ -1,0 +1,13 @@
+{
+  "name": "cockpit-theme-kintsugi",
+  "version": "1.0.0",
+  "description": "Thème Kintsugi pour cockpit : laque noire réparée à l’or ; l’or gagne les fissures avec le contexte.",
+  "author": {
+    "name": "felipemaciasito-cmyk"
+  },
+  "license": "Elastic-2.0",
+  "keywords": [
+    "cockpit",
+    "theme"
+  ]
+}

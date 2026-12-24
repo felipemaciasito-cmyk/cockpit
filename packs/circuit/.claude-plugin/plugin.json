@@ -1,0 +1,13 @@
+{
+  "name": "cockpit-theme-circuit",
+  "version": "1.0.0",
+  "description": "Thème Circuit pour cockpit : carte électronique ; chaque appel d’outil lance une impulsion dorée.",
+  "author": {
+    "name": "felipemaciasito-cmyk"
+  },
+  "license": "Elastic-2.0",
+  "keywords": [
+    "cockpit",
+    "theme"
+  ]
+}

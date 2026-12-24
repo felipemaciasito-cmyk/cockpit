@@ -1,6 +1,15 @@
 # Packs de thèmes
 
-Un pack est **un seul fichier `.json` : un thème et tous ses AddOns**. Ceux de ce dossier sont livrés avec cockpit. Les packs importés avec `/cockpit:theme import` vont dans `~/.claude/cockpit/themes/`.
+Un pack est **un seul fichier `.json` : un thème et tous ses AddOns**. cockpit n'en contient aucun : chaque dossier d'ici est un plugin à part, qui s'installe à côté de cockpit.
+
+```
+packs/lave/
+├─ .claude-plugin/plugin.json      nom du plugin : cockpit-theme-lave
+├─ README.md
+└─ cockpit-themes/lave.json        le pack ; cockpit lit tous les .json de ce dossier
+```
+
+cockpit demande à Claude Code la liste des plugins installés et activés, puis lit le dossier `cockpit-themes` de chacun. N'importe quel plugin peut donc apporter un thème, ou seulement un AddOn pour un thème déjà installé. `scripts/build.sh` prépare les archives à enregistrer.
 
 Un pack ne contient pas de code : ses dessins sont écrits en formules, que cockpit calcule. Il est vérifié en entier à l'import. S'il a un défaut, rien ne change et cockpit dit où il est.
 
@@ -22,7 +31,8 @@ Un pack ne contient pas de code : ses dessins sont écrits en formules, que cock
 | Clé | Contenu |
 | --- | --- |
 | `cockpit` | Version du format : `1`. Obligatoire. |
-| `theme` | Nom court, en minuscules. Si cockpit a déjà ce thème, le pack le complète : ses AddOns s'ajoutent. |
+| `theme` | Nom court, en minuscules. Si ce thème est déjà installé, le pack le complète : ses AddOns s'ajoutent. |
+| `title` | Nom affiché, s'il diffère de `theme` (`Boréal`). |
 | `colors` | Couleurs de la barre : `text`, `muted`, `sep`, `ok`, `warn`, `crit`, `accent`, `model`, `git`, `cost`, `time`, `cache` (cache chaud), `cold` (cache froid). |
 | `band` | Jauge de la barre : case pleine, vide, partielles (`part`), dégradé (`ramp`), séparateur, glyphe du modèle. |
 | `app` | Apparence de l'app : `roles` (`accent`, `danger`, `success`, `warning`, `pro`), `grays` (7 couleurs, de la surface la plus basse au texte discret), `style` et `sound` (attributs de `$.theme.set`), `mode` (`dark` ou `light`). |

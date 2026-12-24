@@ -6,7 +6,7 @@ Dernière mise à jour : 22 décembre 2026.
 
 **cockpit** est un plugin (mod d'interface) pour Claude Code. Il ajoute une barre au-dessus de la zone de saisie : jauges du contexte et des limites 5 h et 7 j, état du cache, boutons. S'y ajoutent une ligne de détails, une revue avant compaction, des alertes, la préparation d'un transfert de conversation et une gestion des plugins et connecteurs. Le dépôt est public : `felipemaciasito-cmyk/cockpit`, sous licence Elastic 2.0.
 
-## État actuel (version 0.2.0, branche `main`)
+## État actuel (version 0.3.0, branche `main`)
 
 ### Barre du dessus (jauges et boutons)
 
@@ -37,13 +37,13 @@ Dernière mise à jour : 22 décembre 2026.
 
 ### Packs et AddOns (0.2.0, demande de l'utilisateur)
 
-- **Un thème = un `.json`** (`themes/`), avec toutes ses déclinaisons, appelées **AddOns** (« AddO » et « AO » acceptés). AddOn par défaut : « *Thème* basic » (`basic`). `fondu` est devenu « Thermique basic ». Le réglage `variant` est devenu `addon` ; un ancien fichier est repris (`renamed`, `config.ts`). Seul `auto` reste dans le code. Format : `themes/README.md`.
+- **Un thème = un `.json`**, avec toutes ses déclinaisons, appelées **AddOns** (« AddO » et « AO » acceptés). AddOn par défaut : « *Thème* basic » (`basic`). `fondu` est devenu « Thermique basic ». Le réglage `variant` est devenu `addon` ; un ancien fichier est repris (`renamed`, `config.ts`). Seul `auto` reste dans le code. Format : `packs/README.md`.
 - **Pas de code dans un pack :** le moteur des mods interdit `eval`. Les dessins sont des formules (`hooks/lib/formula.ts`) et des calques (`hooks/lib/scene.ts`) ; `hooks/lib/packs.ts` lit les packs. `looks.ts` n'existe plus.
 - **Les champs de pixels sont compilés en WebAssembly** (`writeField`, `$.wasm.compile` dans `liveScene`, `actions.ts`) : le moteur des mods exécute le JavaScript 13 à 20 fois plus lentement que Node (mesuré), donc ne jamais juger une vitesse dans Node. Par image, au pic, dans ce moteur : Bayer environ 45 ms (55 avant), Thermique environ 22 à 28 ms (75 avant).
 - Les 5 dessins ont été comparés à ceux de la 0.1.33, pixel par pixel, à trois moments : 0,6 % de pixels différents au plus.
 - **Import :** `/cockpit:theme import` (`importPack`) prend le JSON collé, un chemin, le dernier `.json` nommé dans un message, ou le plus récent dans `~/.claude/uploads`, `/mnt/user-data/uploads` ou `~/uploads`. Le pack est vérifié en le dessinant (`checkTheme`), puis écrit dans `~/.claude/cockpit/themes/`. Un pack d'un thème existant ajoute ses AddOns (`mergePacks`). Vérifié avec le vrai Claude Code en ligne de commande. **Non vérifié :** où Safari dépose un `.json` joint, et si une commande « / » part avec un fichier joint.
-- **Garder un pack (choix 1A) :** un import disparaît avec la session cloud. Pour le garder, le copier dans `themes/`, lancer `scripts/packs.sh`, publier une version et renvoyer `cockpit.plugin`.
-- **Tests :** ils ne peuvent pas lire de `.json` ; `scripts/packs.sh` les recopie dans `tests/packs.ts` (lancé par `scripts/version.sh`).
+- **Thèmes hors de cockpit (0.3.0, demande de l'utilisateur, remplace le choix 1A) :** cockpit « utilise » les thèmes qu'on lui met à disposition ; ils s'installent comme des skills et ne font pas partie de son code. cockpit ne garde que `auto`. Chaque thème est un plugin sans code (`packs/<thème>/`, nom `cockpit-theme-<thème>`), avec un dossier `cockpit-themes/*.json`. `listPlugins` (`actions.ts`) lit `claude plugin list --json` (`installPath`, `enabled`, environ 0,4 s) et note ces dossiers ; sans CLI, il regarde les dossiers voisins de cockpit dans `plugins/synced`. `/cockpit:theme` et `/cockpit:ao` regardent à nouveau à chaque appel. `scripts/build.sh` écrit dans `dist/` : `cockpit.plugin`, un plugin par thème, `cockpit-themes-simples` (5 thèmes de barre) et `cockpit-themes` (les 16). Le dépôt sert aussi de marketplace. **Non vérifié :** que « Save plugin » accepte un plugin sans code ni commande.
+- **Tests :** ils ne peuvent pas lire de `.json` ; `scripts/packs.sh` recopie ceux de `packs/` dans `tests/packs.ts` (lancé par `scripts/version.sh`).
 
 ### Thèmes vivants (0.1.23)
 
@@ -97,12 +97,12 @@ Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `
 - `hooks/lib/core.ts` : fonctions pures (formats, `mcpKey`, `serverOfTool`, `prettyServer`, `parsePluginList`…).
 - `hooks/lib/config.ts` : réglages par défaut, rôles de couleur, glyphes.
 - `hooks/lib/packs.ts`, `scene.ts`, `formula.ts` : packs de thèmes, dessins, formules.
-- `themes/*.json` : les packs livrés.
+- `packs/*/` : les thèmes, chacun un plugin à part ; `packs/README.md` décrit leur format.
 - `hooks/lib/i18n.ts` : textes français et anglais.
 - `hooks/lib/version.ts` et `scripts/version.sh` : numéro de version.
 - `types/index.d.ts` : contrat d'état (`PluginState.cockpit`).
 - `commands/*.md` : les commandes `/cockpit:*`.
-- `tests/*.test.ts(x)` : 84 tests.
+- `tests/*.test.ts(x)` : 98 tests.
 - `README.md` : documentation en français.
 
 ## Commandes utiles
@@ -111,10 +111,10 @@ Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `
 claude plugin test .
 claude plugin validate .
 scripts/version.sh X.Y.Z
-git archive --format=zip -o cockpit.plugin HEAD -- .claude-plugin commands hooks themes fx types LICENSE README.md tsconfig.json
+scripts/build.sh   # après le commit : écrit cockpit.plugin et les thèmes dans dist/
 ```
 
-À chaque modification : tests et validation, `scripts/version.sh` (met le même numéro dans `plugin.json` et `hooks/lib/version.ts`), commit, push **avec l'accord de l'utilisateur**, puis archive `cockpit.plugin` envoyée à l'utilisateur pour « Save plugin ». L'archive est ignorée par git.
+À chaque modification : tests et validation, `scripts/version.sh` (met le même numéro dans `plugin.json` et `hooks/lib/version.ts`), commit, push **avec l'accord de l'utilisateur**, puis `scripts/build.sh` et archives envoyées à l'utilisateur pour « Save plugin ». L'archive est ignorée par git.
 
 La documentation de l'API des mods (types de chaque événement et élément) est écrite par la skill `plugin-authoring` dans `/tmp/claude-0/bundled-skills/<version>/<id>/plugin-authoring/types/claude-code.d.ts` : la charger, puis chercher le nom voulu (`'tool.call'`, `overflowX`, `Button`).
 

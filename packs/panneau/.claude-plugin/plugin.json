@@ -1,0 +1,13 @@
+{
+  "name": "cockpit-theme-panneau",
+  "version": "1.0.0",
+  "description": "Thème Panneau pour cockpit : LED ambre ; dans les apps, un panneau qui affiche tes chiffres.",
+  "author": {
+    "name": "felipemaciasito-cmyk"
+  },
+  "license": "Elastic-2.0",
+  "keywords": [
+    "cockpit",
+    "theme"
+  ]
+}

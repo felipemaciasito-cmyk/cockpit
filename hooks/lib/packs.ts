@@ -1,5 +1,5 @@
-// Theme packs: one .json for a theme and all its AddOns. cockpit brings some in its own
-// `themes` folder, the person adds others. Pure: the caller reads, writes and draws.
+// Theme packs: one .json for a theme and all its AddOns. cockpit holds none: it uses the ones
+// other plugins bring, and those the person imports. Pure: the caller reads, writes and draws.
 
 import type { ThemeSetArgs, ThemeSound, ThemeStyle } from 'claude-code'
 
@@ -34,6 +34,8 @@ export type Theme = { name: string; title: string; description: Said; addons: Re
 export type Skin = AddOn & { theme: Theme }
 
 export const BASIC = 'basic'
+/** The folder of an installed plugin where cockpit looks for packs. */
+export const PACKS_FOLDER = 'cockpit-themes'
 const titled = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const said = (v: unknown, or: Said): Said => (typeof v === 'string' ? { fr: v, en: v } : isObj(v) && typeof v.fr === 'string' ? { fr: v.fr, en: typeof v.en === 'string' ? v.en : v.fr } : or)
 
@@ -66,7 +68,7 @@ export function themeFrom(pack: Pack, packs: Record<string, Pack> = {}): { theme
   const problems: string[] = []
   const whole = typeof pack.base === 'string' && held(packs, pack.base) ? { ...mergePacks(held(packs, pack.base), pack), description: pack.description ?? pack.theme } : pack
   const name = pack.theme
-  const title = titled(name)
+  const title = typeof whole.title === 'string' && whole.title ? whole.title : titled(name)
   const description = said(whole.description, { fr: name, en: name })
 
   const paint = (over: unknown, under: Record<Role, string>, where: string): Record<Role, string> => {
@@ -146,7 +148,7 @@ export const AUTO: Theme = { name: 'auto', title: 'Auto', description: AUTO_THEM
 
 /** Reads “thermique bandes”: a theme, with an AddOn of its own or none. A theme's name may hold spaces. */
 export function findTheme(themes: Record<string, Theme>, typed: string): { theme?: Theme; addon?: string } {
-  const by = (n: string) => held(themes, n) ?? held(themes, n.toLowerCase())
+  const by = (n: string) => held(themes, n) ?? held(themes, n.toLowerCase()) ?? Object.values(themes).find(th => th.title.toLowerCase() === n.toLowerCase())
   const whole = by(typed)
   if (whole) return { theme: whole }
   const m = /^(.*\S)[\s/]+(\S+)$/.exec(typed)

@@ -86,7 +86,7 @@ Cette demande passe par un tour du modèle : elle consomme ta limite d'utilisati
 | `/cockpit:prompt <brouillon>` | Réécriture du brouillon par Claude, avec le contexte. |
 | `/cockpit:transfert` | Préparation du transfert de conversation (voir plus haut). |
 | `/cockpit:brouillon` | Réaffiche ton brouillon d'origine et le remet dans la saisie si elle est vide. |
-| `/cockpit:theme [nom] [AddOn]` | Liste les thèmes ou en applique un. |
+| `/cockpit:theme [nom] [AddOn]` | Liste les thèmes installés ou en applique un. |
 | `/cockpit:theme import` | Importe le pack `.json` joint au message. |
 | `/cockpit:addon [nom]` | Choisit un AddOn du thème actuel (aussi `/cockpit:ao` et `/cockpit:addo`). |
 | `/cockpit:config [réglage valeur \| reset réglage]` | Affiche ou modifie un réglage. |
@@ -108,7 +108,7 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 | Réglage | Défaut | Rôle |
 | --- | --- | --- |
 | `lang` | `"fr"` | `"fr"` ou `"en"` : textes de la barre, des notifications et des commandes. |
-| `theme` | `"auto"` | `auto` (couleurs de Claude Code), `aurora`, `nord`, `gruvbox`, `daylight`, `mono`, les thèmes vivants `phosphore`, `bayer`, `crepuscule`, `thermique`, `panneau`, ou un thème à toi. |
+| `theme` | `"auto"` | `auto` (couleurs de Claude Code) ou un thème installé (voir « Thèmes »). |
 | `addon` | `"basic"` | L'AddOn du thème. |
 | `look` | `true` | Les thèmes vivants changent aussi l'apparence de l'app (voir plus bas). `false` ne garde que la barre. |
 | `variant` | `"fondu"` | Fond de `thermique` : `fondu`, `bandes` ou `organic`. |
@@ -139,17 +139,32 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 | `bottom.mode` | `"replace"` | `off` retire la flèche ▾ et les détails. Toute autre valeur les garde. |
 | `bottom.segments` | `["model", "tools", "cost", "errors", "duration", "git", "pr", "cwd"]` (`tools` : plugins et connecteurs) | Segments de la ligne de détails (flèche ▾), dans l'ordre. Un clic sur le modèle déplie les autres au-dessus de lui (Opus, Sonnet, Haiku) pour en changer ; un clic sur « N plug. · N con. » ouvre la gestion des plugins et connecteurs ; un clic sur les erreurs ouvre leur liste. |
 
+### Thèmes
+
+**cockpit ne contient aucun thème**, sauf `auto`, qui suit les couleurs de Claude Code. Chaque thème est un petit plugin à part, sans code, qui s'installe comme cockpit : `cockpit-theme-kintsugi`, `cockpit-theme-bayer`… Une fois installé, cockpit le trouve tout seul, et `/cockpit:theme` le montre dans la liste. Le désinstaller le retire.
+
+- **Sur claude.ai :** « Save plugin » sur la carte du thème. Il est ensuite dans toutes les nouvelles sessions.
+- **Dans un terminal :** `/plugin marketplace add felipemaciasito-cmyk/cockpit`, puis `/plugin install cockpit-theme-kintsugi@cockpit`.
+
+Les sources sont dans [`packs/`](packs/), un dossier par thème, où [le format est décrit](packs/README.md). `cockpit-themes-simples` réunit cinq thèmes qui ne changent que la barre : `aurora`, `nord`, `gruvbox`, `daylight` et `mono`. `cockpit-themes` les contient tous.
+
 ### Thèmes vivants
 
-Cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les couleurs de l'interface, une **scène animée** qui suit les chiffres de cockpit (en fond, ou dans la conversation pour `bayer`), la forme de tes messages (app ordinateur) et quelques sons discrets (app ordinateur, après appui sur le haut-parleur). Dans le terminal, seule la barre change : jauge, séparateurs et glyphe du modèle.
+Onze thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les couleurs de l'interface, une **scène animée** qui suit les chiffres de cockpit (en fond, ou dans la conversation pour `bayer`), la forme de tes messages (app ordinateur) et quelques sons discrets (app ordinateur, après appui sur le haut-parleur). Dans le terminal, seule la barre change : jauge, séparateurs et glyphe du modèle.
 
 | Thème | Barre | Scène |
 | --- | --- | --- |
 | `phosphore` | `▮▮▮▯▯` vert, `┊` | Radar et tracé d'électrocardiogramme : l'anneau se remplit avec le contexte, chaque appel d'outil allume un écho. Au pic, le tracé bat haut et les échos fourmillent. |
 | `bayer` | `██▓░░` deux tons, `╎` | Fond noir uni : le décor est dans la conversation, tramé en 1 bit. Une lune sur la mer, au-dessus de la barre, grossit avec le contexte (pleine lune = compaction) ; au pic, les vagues se dressent comme un électrocardiogramme. Chaque réponse se termine par un horizon, avec la lune et le pourcentage du contexte à ce moment-là. Tes bulles se dissolvent en pixels. Barre réduite ou masquée : la lune et la mer disparaissent. |
 | `crepuscule` | `▰▰▱▱` en dégradé, `╱` | Soleil rayé qui se couche à mesure que le contexte se remplit, sur une grille qui défile. Au pic, les barres d'un visualiseur audio jaillissent de l'horizon. |
-| `thermique` | `▆▆▁▁` du violet au jaune, `┆` | Champ de chaleur tramé qui chauffe avec le contexte ; une erreur fait une tache brûlante. Au pic, des points chauds foisonnent (`fondu`, `organic`) ou les bandes montent en pics (`bandes`). |
+| `thermique` | `▆▆▁▁` du violet au jaune, `┆` | Champ de chaleur tramé qui chauffe avec le contexte ; une erreur fait une tache brûlante. Au pic, des points chauds foisonnent (`basic`, `organic`) ou les bandes montent en pics (`bandes`). |
 | `panneau` | `●●··` ambre, `╏` | Panneau à LED : le contexte en grand, les limites, le cache, les outils et les erreurs qui défilent, « EN COURS » quand Claude travaille. Au pic, un vumètre monte du bas. |
+| `lave` | `◆◆◇◇`, `⟋` | Fissures de magma qui s'ouvrent avec le contexte. AddOn Braise : des braises montent du bas. |
+| `boreal` | `◈◈◇◇`, `⁝` | Aurore dont les voiles s'allongent avec le contexte. AddOn Blizzard : la neige s'entasse avec le contexte. |
+| `abysses` | `●◉∘∘`, `∿` | La lumière du jour s'éteint avec le contexte, du plancton luit. AddOn Méduses : plus nombreuses avec le contexte. |
+| `circuit` | `■■□□`, `┤` | Chaque appel d'outil envoie une impulsion le long d'une piste. AddOn Puce : ses cellules s'allument avec le contexte. |
+| `kintsugi` | `━━┄┄`, `⟋` | L'or gagne les fissures d'une laque noire avec le contexte. AddOn Porcelaine : la même chose, en clair. |
+| `holo` | `▰▰▱▱`, `✧` | Thème clair, feuille holographique pastel. AddOn Bulles : des bulles de savon. |
 
 `/cockpit:doctor` dit si une app dessine l'apparence (« apparence de l'app »). Revenir à un thème sans apparence (par exemple `auto`) rend à l'app son apparence d'origine.
 
@@ -165,16 +180,16 @@ Cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les co
 
 **Garder un thème dans les sessions cloud :** chaque nouvelle session cloud démarre sur une machine neuve, sans tes réglages. Ajoute la variable `COCKPIT_THEME` (par exemple `thermique`, ou `thermique bandes`) à ton environnement cloud : cockpit la lit quand aucun thème n'a été choisi dans la session.
 
-### Importer un pack
+### Essayer un pack sans l'installer
 
-Un pack est un seul fichier `.json` : un thème et tous ses AddOns. Les thèmes de cockpit sont eux-mêmes des packs, dans [`themes/`](themes/), où [le format est décrit](themes/README.md).
+Un pack est un seul fichier `.json` : un thème et tous ses AddOns.
 
 1. Dans une conversation Claude Code, joins le `.json` à ton message.
 2. Écris `/cockpit:theme import`, puis envoie.
 
 On peut aussi donner un chemin (`/cockpit:theme import /chemin/pack.json`) ou coller le contenu du fichier après la commande. Un pack ne peut pas lancer de code. S'il a un défaut, il est refusé en entier et cockpit dit où est le problème.
 
-Un pack importé est rangé dans `~/.claude/cockpit/themes/`. Dans une session cloud, ce dossier disparaît avec la session : pour garder un pack, il faut l'ajouter au dossier `themes/` de cockpit et réenregistrer `cockpit.plugin`.
+Un pack importé est rangé dans `~/.claude/cockpit/themes/`. Dans une session cloud, il disparaît avec la session : pour le garder, il faut en faire un plugin de thème, sur le modèle de [`packs/lave`](packs/lave).
 
 ## Limites connues
 
