@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Aperçus des AddOns</title>
+<meta name="claude:search" content="Galerie d'essai des AddOns proposés pour cockpit : une fausse fenêtre Claude où chaque décor animé tourne en grand, puis 21 thèmes de quatre vignettes. On règle le contexte, on simule une réponse, on clique dans le fond, puis on garde, ajuste ou écarte chaque proposition. Autres noms : sélecteur de thèmes, showroom de fonds animés, theme picker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#161616);--ink:light-dark(#161616,#f1f1ef);--sub:light-dark(#5a5a57,#a9a9a4);--line:light-dark(#dededa,#33332f);--soft:light-dark(#f1f1ee,#222220);--yes:light-dark(#0b6b3f,#6fd79f);--mid:light-dark(#8a5200,#f0bd6a);--no:light-dark(#a3271c,#f0887c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;padding-bottom:88px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(28px,4.4vw,44px);line-height:1.05;font-weight:600;letter-spacing:-.02em}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.1;font-weight:600;letter-spacing:-.015em}
+h3{font-size:21px;line-height:1.2;font-weight:600}
+.wrap{width:min(1240px,100% - 32px);margin-inline:auto}
+header{padding-block:clamp(20px,3vw,36px) 18px;display:grid;gap:8px}
+header p{color:var(--sub);max-width:68ch}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button,select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 14px}
+:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+/* La scène prend les couleurs de l'AddOn affiché. */
+.stage{background:var(--g0);color:var(--g4);padding-block:16px 24px;transition:background-color .3s}
+.stage .wrap{display:grid;gap:14px}
+.stage button,.stage select,.stage textarea{background:var(--g2);border-color:color-mix(in srgb,var(--g4) 22%,transparent);color:var(--g4)}
+.stage option{background:var(--g2);color:var(--g4)}
+.pick{display:flex;gap:8px;align-items:center}
+.pick select{flex:1 1 150px;max-width:260px;font-weight:600}
+.pick button{padding:0;width:44px;flex:none;font-size:20px;line-height:1}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:3 1 0}
+.stage .tabs button{width:auto;font-size:15px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stage .tabs [aria-pressed=true]{background:var(--g4);color:var(--g0);font-weight:600}
+@media(max-width:720px){.pick{flex-wrap:wrap}.pick select{max-width:none}.tabs{flex:1 0 100%;order:9}.stage .tabs button{font-size:14px}}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.ctl label{display:flex;align-items:center;gap:12px;flex:1 1 280px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:600;width:4ch;text-align:right}
+input[type=range]{flex:1;accent-color:var(--acc);height:44px;margin:0}
+.fiche{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px 40px;padding-top:6px}
+.fiche h2{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
+.fiche p{max-width:60ch;margin-top:8px}
+.fiche .how{color:var(--g5)}
+.tags{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--g5);font-size:15px;margin-top:10px}
+.vote{display:grid;gap:10px;align-content:start}
+.vote div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.stage .vote [aria-pressed=true]{background:var(--g4);color:var(--g0);font-weight:600}
+.vote textarea{border:1px solid;border-radius:10px;padding:10px 12px;font-size:16px;min-height:64px;resize:vertical;width:100%}
+.vote textarea::placeholder{color:var(--g6)}
+@media(max-width:760px){.fiche{grid-template-columns:minmax(0,1fr)}}
+.note{color:var(--g5);font-size:15px}
+
+/* La fausse fenêtre Claude : tout est en em, pour servir en grand et en vignette. */
+.app{position:relative;overflow:hidden;background:var(--g0);color:var(--g4);display:grid;grid-template-columns:14em minmax(0,1fr);text-align:left;font-weight:400;line-height:1.55;isolation:isolate}
+.app.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.app .bg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;display:block}
+.side{background:var(--veil);border-right:1px solid color-mix(in srgb,var(--g4) 9%,transparent);padding:1.1em .9em;display:grid;gap:.25em;align-content:start;color:var(--g5)}
+.side b{font-weight:600;color:var(--g4);padding:.35em .6em .8em}
+.side i{font-style:normal;padding:.35em .6em;border-radius:.6em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side i.on{background:color-mix(in srgb,var(--g4) 9%,transparent);color:var(--g4)}
+.conv{display:flex;flex-direction:column;min-height:0;padding:1.2em 1.4em 1em}
+.msgs{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;gap:.85em;width:100%;max-width:46em;margin-inline:auto;overflow:hidden}
+.msgs>div{max-width:40em;align-self:start}
+.msgs .me{align-self:end;max-width:80%;background:var(--bub);color:var(--bubfg);border:1px solid var(--bubbd,transparent);border-radius:var(--bubr);padding:.55em .95em}
+.msgs .tool{color:var(--g5);font-size:.92em}
+.msgs .tool em{font-style:normal;color:var(--acc)}
+.strip{display:block;width:100%;height:auto;margin-top:.6em}
+.foot{width:100%;max-width:46em;margin:1em auto 0;display:grid;gap:.5em}
+.jauge{display:flex;flex-wrap:wrap;gap:.1em 1em;font-size:.88em;color:var(--mut);font-variant-numeric:tabular-nums}
+.jauge span b{font-weight:600;color:var(--lvl)}
+.jauge .cells{color:var(--lvl);letter-spacing:0;margin:0 .35em;font-family:ui-monospace,Menlo,Consolas,monospace}
+.jauge .cells s{text-decoration:none;opacity:.35}
+.box{background:var(--veil2);border:1px solid color-mix(in srgb,var(--g4) 16%,transparent);border-radius:1em;padding:.75em 1em;color:var(--g6);width:100%;display:block;font-size:1em;line-height:1.4}
+.big{font-size:15px;height:clamp(440px,62vh,680px);border-radius:14px;border:1px solid color-mix(in srgb,var(--g4) 14%,transparent);touch-action:manipulation}
+.big input.box{font-size:16px;color:var(--g4);min-height:46px}.big input.box::placeholder{color:var(--g6);opacity:1}
+.big:fullscreen{height:100vh;border-radius:0;border:0;font-size:16px}
+.big[data-tap="1"]{cursor:pointer}
+.screen{container-type:inline-size}
+@container(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.side{display:none}.big .conv{padding:1em .95em .9em}}
+
+/* Galerie */
+.gal{padding-top:clamp(36px,5vw,60px);display:grid;gap:22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.theme{display:grid;gap:12px;border-top:1px solid var(--line);padding-top:18px}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 18px}
+@media(max-width:900px){.row{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}}
+.card{display:grid;grid-template-rows:auto auto 1fr auto;gap:6px;align-content:start}
+.card[hidden],.theme[hidden]{display:none}
+.thumb{container-type:inline-size;display:block;width:100%;padding:0;border:0;border-radius:10px;overflow:hidden;background:none;min-height:0;box-shadow:0 0 0 1px var(--line)}
+.thumb .app{font-size:3.35cqw;aspect-ratio:8/5.4;grid-template-columns:minmax(0,1fr)}
+.thumb .side{display:none}.thumb .conv{padding:1.2em 1.2em 1em}.thumb .box{border-radius:.9em}
+.thumb[aria-current=true]{box-shadow:0 0 0 3px var(--ink)}
+.name{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;font-weight:600}
+.name span{font-weight:400;color:var(--sub);font-size:14px}
+.card p{font-size:15px;line-height:1.4;color:var(--sub)}
+.keep{justify-self:start;font-size:15px}
+.keep[aria-pressed=true]{background:var(--yes);color:var(--bg);border-color:var(--yes);font-weight:600}
+.keep.mid{color:var(--mid);border-color:currentColor}.keep.no{color:var(--no);border-color:currentColor}
+
+.sum{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);z-index:5;padding-bottom:env(safe-area-inset-bottom,0px)}
+.sum .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}
+.sum p{line-height:1.3}.sum small{color:var(--sub);font-size:14px;display:block}
+.sum button{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600;flex:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>60 AddOns à essayer</h1>
+  <p>Chaque aperçu est le vrai décor, à la vitesse réelle de l’app. Règle le contexte, simule une réponse, clique dans le fond, puis dis ce que tu gardes. La fenêtre et la conversation sont des exemples.</p>
+</header>
+
+<main>
+<section class="stage" id="stage" aria-label="Essai en grand">
+  <div class="wrap">
+    <div class="pick">
+      <button id="prev" aria-label="AddOn précédent">‹</button>
+      <select id="theme" aria-label="Thème"></select>
+      <button id="next" aria-label="AddOn suivant">›</button>
+      <div class="tabs" id="tabs" role="group" aria-label="AddOns du thème"></div>
+    </div>
+    <div class="screen" id="screen"></div>
+    <div class="ctl">
+      <label for="ctx">Contexte <input type="range" id="ctx" min="0" max="100" value="45"><output id="ctxv">45 %</output></label>
+      <button id="play">Simuler une réponse</button>
+      <button id="full" hidden>Plein écran</button>
+    </div>
+    <p class="note" id="still" hidden>Ton appareil demande de réduire les animations : les décors restent fixes ici.</p>
+    <div class="fiche">
+      <div><h2 id="nom"></h2><p id="desc"></p><p class="how" id="how"></p><div class="tags" id="tags"></div></div>
+      <div class="vote" id="vote">
+        <div role="group" aria-label="Ton avis">
+          <button data-v="oui">Garder</button><button data-v="revoir">Ajuster</button><button data-v="non">Écarter</button>
+        </div>
+        <textarea id="mot" aria-label="Ce que tu changerais" placeholder="Ce que tu changerais (facultatif)"></textarea>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="gal wrap" id="galerie">
+  <h2>Tous les thèmes</h2>
+  <div class="chips" id="chips" role="group" aria-label="Filtrer"></div>
+  <div id="list" style="display:grid;gap:34px"><p id="wait">Chargement des décors…</p></div>
+</section>
+</main>
+
+<div class="sum"><div class="wrap"><p id="count" aria-live="polite"></p><button id="copy">Copier mes choix</button></div></div>
+
+<script type="module">
+import { compileScene } from './engine/scene.js'
+import { runField, IMPORTS } from './engine/formula.js'
+{
+const $ = id => document.getElementById(id)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+const calm = matchMedia('(prefers-reduced-motion:reduce)')
+const key = a => `${a.t}--${a.id}`
+const say = { clair: 'Fond clair', sombre: 'Fond sombre', calme: 'Très calme', clic: 'Réagit au clic', infos: 'Affiche tes chiffres' }
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { } }
+
+const all = await (await fetch('./addons.json')).json()
+const themes = [...new Set(all.map(a => a.t))]
+const fresh = all.filter(a => a.kind === 'new')
+let votes = load('addons-choix', {}), stills
+
+// ---- Moteur : le même que celui de cockpit
+const ready = new Map()
+function engine(a) {
+  if (!a.scene) return Promise.resolve(null)
+  if (!ready.has(a)) ready.set(a, (async () => {
+    const scene = compileScene(a.scene, key(a))
+    try {
+      const runs = await Promise.all(scene.fields.map(async f => (await WebAssembly.instantiate(f.bytes, { m: IMPORTS })).instance.exports))
+      return d => scene.draw(d, (i, v, p) => runField(scene.fields[i], runs[i], v, p))
+    } catch {
+      stills ??= fetch('./stills.json').then(r => r.json())
+      const svg = (await stills).find(s => s.id === key(a))?.svg
+      return () => svg ?? ''
+    }
+  })())
+  return ready.get(a)
+}
+const uri = svg => 'data:image/svg+xml,' + encodeURIComponent(svg)
+const rest = ctx => ({ t: 20, energy: 0, ctx, five: 32, seven: 26, cacheMin: 41, isWorking: false, tools: 9, errors: 0, pulses: [], clicks: [], doneAge: -1 })
+
+// ---- La fausse fenêtre
+const veil = (c, o) => `color-mix(in srgb,${c} ${Math.round(o * 100)}%,transparent)`
+const vars = a => { const { g, accent, bubble: b } = a.look, o = a.scene && a.place !== 'conversation' ? a.glass.opacity : 1
+  return [...g.map((c, i) => `--g${i}:${c}`), `--acc:${accent}`, `--mut:${g[5]}`, `--veil:${veil(g[1], o)}`, `--veil2:${veil(g[2], Math.max(o, .72))}`, `--bub:${b.bg}`, `--bubfg:${b.fg}`, `--bubr:${b.r}`, b.bd ? `--bubbd:${b.bd}` : ''].join(';') }
+const gauge = (a, ctx) => { const c = a.colors, n = Math.round(ctx / 10), lvl = ctx >= 80 ? c.crit : ctx >= 50 ? c.warn : c.ok
+  return `<span style="--lvl:${lvl ?? a.look.accent}">Contexte<span class="cells">${esc(a.band.full.repeat(n))}<s>${esc(a.band.empty.repeat(10 - n))}</s></span><b>${ctx} %</b></span><span>5 h 32 %</span><span>7 j 26 %</span><span>Cache 41 min</span>` }
+const first = 'Oui. Le panier est rangé sous une clé qui contient la langue : quand elle change, l’app en ouvre un autre, vide.'
+const mock = (a, big) => `<div class="app ${big ? 'big' : ''} ${a.look.mono ? 'mono' : ''}" style="${esc(vars(a))}" ${big ? `id="app" data-tap="${a.tags.includes('clic') ? 1 : 0}"` : 'aria-hidden="true"'}>
+${a.scene && a.place !== 'conversation' ? '<img class="bg" alt="">' : ''}
+<div class="side"><b>Claude</b><i class="on">Panier et langues</i><i>Page de paiement</i><i>Tests du catalogue</i><i>Notes de version</i></div>
+<div class="conv"><div class="msgs"><div class="me">Le panier se vide quand on change de langue. Tu regardes ?</div>${big ? `<div>${first}</div>` + '<div class="tool">Lu <em>panier.ts</em> · 84 lignes</div><div id="live">Je sépare les deux : une seule clé pour le panier, et la langue à part.</div>' : '<div>Oui, je regarde.</div>'}</div>
+${a.scene && a.place === 'conversation' ? '<img class="strip" alt="">' : ''}
+<div class="foot"><div class="jauge">${gauge(a, 45)}</div>${big ? '<input class="box" id="saisie" autocomplete="off" aria-label="Zone de message d’essai" placeholder="Écris ici pour voir la réaction">' : '<div class="box">Écrire à Claude</div>'}</div></div></div>`
+
+// ---- Essai en grand
+let cur = all.find(a => key(a) === load('addons-vu', '')) ?? all.find(a => a.t === 'blizzard' && a.id === 'refuge') ?? all[0]
+const S = { t: 20, energy: 0, ctx: 45, typed: 0, working: false, tools: 9, pulses: [], taps: [], done: 0, drawn: 0, run: 0, seq: 0, seen: true }
+const data = now => ({ t: S.t, energy: Math.round(S.energy * 20) / 20, ctx: S.ctx, five: 32, seven: 26, cacheMin: 41, isWorking: S.working, tools: S.tools, errors: 0,
+  pulses: S.pulses.map(p => now - p).filter(x => x < 60000), clicks: S.taps.map(c => ({ age: calm.matches ? 1300 : now - c.at, x: c.x, y: c.y })), doneAge: S.done ? now - S.done : -1 })
+async function paint() {
+  const a = cur, img = $('screen').querySelector('.bg,.strip'), n = ++S.seq
+  if (!img) return
+  const draw = await engine(a)
+  if (a !== cur || n !== S.seq) return
+  const next = new Image(); next.src = uri(draw(data(Date.now())))
+  await next.decode().catch(() => { })
+  if (a === cur && img.isConnected) img.src = next.src
+}
+function beat() {
+  if (document.hidden || !S.seen || calm.matches) return
+  const now = Date.now(), goal = now - S.typed < 400 ? 1 : S.working ? 0.15 : 0
+  S.energy += (goal - S.energy) * (goal > S.energy ? 0.75 : 0.3)
+  if (S.energy < 0.02) S.energy = 0
+  const lively = S.energy > 0.2 || (S.taps[0] && now - S.taps[0].at < 9000), since = now - S.drawn
+  if (since < (lively ? 240 : 990)) return
+  S.t += Math.min(since, 1000) / 1000 * (1 + 1.6 * S.energy); S.drawn = now
+  paint()
+}
+function level() { $('ctxv').textContent = S.ctx + ' %'; $('app').querySelector('.jauge').innerHTML = gauge(cur, S.ctx) }
+function show(a, jump) {
+  stop(); cur = a; store('addons-vu', key(a))
+  Object.assign(S, { t: 20 + Math.random() * 40, energy: 0, taps: [], pulses: [], done: 0, drawn: 0 })
+  $('stage').style.cssText = vars(a); $('stage').style.colorScheme = a.look.mode
+  $('screen').innerHTML = mock(a, true)
+  $('app').addEventListener('pointerup', tap)
+  $('saisie').addEventListener('input', () => { S.typed = Date.now() })
+  $('theme').value = a.t
+  $('tabs').innerHTML = all.filter(x => x.t === a.t).map(x => `<button data-k="${key(x)}" aria-pressed="${x === a}">${esc(x.n)}</button>`).join('')
+  $('nom').textContent = a.kind === 'ref' ? a.title : `${a.title} · ${a.n}`
+  $('desc').textContent = a.d; $('how').textContent = a.r
+  $('tags').innerHTML = [...(a.best ? ['Mon conseil pour ce thème'] : []), ...(a.kind === 'old' ? ['Existe déjà'] : []), ...a.tags.map(x => say[x])].map(x => `<span>${esc(x)}</span>`).join('')
+  $('vote').hidden = a.kind !== 'new'; $('vote').style.display = a.kind === 'new' ? '' : 'none'
+  mark(); level(); paint()
+  document.querySelectorAll('.thumb').forEach(b => b.setAttribute('aria-current', b.dataset.k === key(a)))
+  if (jump) $('stage').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' })
+}
+// Un clic compte seulement là où rien ne couvre le fond, comme dans l'app.
+function tap(e) {
+  if (!cur.scene || cur.place === 'conversation' || e.target.closest('.side,.foot,.msgs>div')) return
+  const r = $('app').getBoundingClientRect(), [w, h] = cur.scene.size, k = Math.max(r.width / w, r.height / h), al = cur.scene.align ?? 'xMidYMid'
+  const off = (free, s) => s.includes('Max') ? free : s.includes('Min') ? 0 : free / 2
+  S.taps.unshift({ at: Date.now(), x: (e.clientX - r.left - off(r.width - w * k, al.slice(0, 4))) / (w * k), y: (e.clientY - r.top - off(r.height - h * k, al.slice(4))) / (h * k) })
+  S.taps.length = Math.min(S.taps.length, 24); S.drawn = Date.now(); paint()
+}
+const wait = ms => new Promise(r => setTimeout(r, ms))
+function stop() { S.run++; S.working = false; $('play').textContent = 'Simuler une réponse' }
+async function play() {
+  if (S.working) return stop()
+  const run = ++S.run, live = $('live'), on = () => run === S.run
+  const call = text => { S.pulses.unshift(Date.now()); S.tools++; live.insertAdjacentHTML('beforebegin', `<div class="tool">${text}</div>`) }
+  const write = async text => { for (let i = 0; i < text.length && on(); i += 3) { live.textContent += text.slice(i, i + 3); S.typed = Date.now(); if (!calm.matches) await wait(55) } }
+  S.working = true; S.done = 0; $('play').textContent = 'Arrêter'; live.textContent = ''
+  await wait(1200); if (!on()) return
+  call('Modifié <em>panier.ts</em> · 12 ajouts, 4 retraits')
+  await wait(1800); if (!on()) return
+  await write('Le panier a maintenant sa propre clé, sans la langue. Les paniers déjà ouverts sont repris au premier chargement, donc personne ne perd ses articles. ')
+  if (!on()) return
+  call('Lancé <em>les tests du panier</em> · 18 réussis')
+  await wait(1800); if (!on()) return
+  await write('Les 18 tests passent. J’en ai ajouté un qui change de langue avec trois articles dans le panier.')
+  if (on()) { S.done = Date.now(); stop() }
+}
+
+// ---- Tes choix : gardés avec la page quand c'est possible, sinon sur l'appareil
+let col, dirty = new Set(), where = 'Enregistré sur cet appareil'
+const busy = new Set()
+async function push(k) {
+  dirty.add(k); store('addons-choix', votes)
+  if (!col || busy.has(k)) return
+  busy.add(k)
+  try { while (dirty.delete(k)) await col.doc(k).set({ v: votes[k]?.v ?? '', n: votes[k]?.n ?? '' }); where = 'Choix enregistrés' } catch { dirty.add(k); where = 'Non synchronisé : utilise « Copier mes choix »' }
+  busy.delete(k); count()
+}
+const vote = (a, v) => { const k = key(a), o = votes[k] ?? {}; votes[k] = { v: o.v === v ? '' : v, n: o.n ?? '' }; push(k); mark(); count() }
+function mark() {
+  const o = votes[key(cur)] ?? {}
+  $('vote').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', o.v === b.dataset.v))
+  if (document.activeElement !== $('mot')) $('mot').value = o.n ?? ''
+  document.querySelectorAll('.keep').forEach(b => { const v = votes[b.dataset.k]?.v; b.setAttribute('aria-pressed', v === 'oui'); b.className = 'keep' + (v === 'revoir' ? ' mid' : v === 'non' ? ' no' : ''); b.textContent = v === 'oui' ? 'Gardé' : v === 'revoir' ? 'À ajuster' : v === 'non' ? 'Écarté' : 'Garder' })
+}
+const tally = v => fresh.filter(a => votes[key(a)]?.v === v).length
+function count() { const y = tally('oui'), n = tally('non'); $('count').innerHTML = `${y} gardé${y > 1 ? 's' : ''}, ${tally('revoir')} à ajuster, ${n} écarté${n > 1 ? 's' : ''}<small>${esc(where)}</small>` }
+const summary = () => themes.map(t => { const l = fresh.filter(a => a.t === t && (votes[key(a)]?.v || votes[key(a)]?.n)); const w = { oui: 'garder', revoir: 'ajuster', non: 'écarter' }
+  return l.length ? `${l[0].title} : ` + l.map(a => { const o = votes[key(a)]; return a.n + ' = ' + (w[o.v] ?? 'sans avis') + (o.n ? ` (${o.n.trim()})` : '') }).join(' ; ') : '' }).filter(Boolean).join('\n') || 'Aucun choix pour le moment.'
+
+// ---- Galerie
+let filter = ''
+const chips = [['', 'Tous'], ['conseil', 'Mes conseils'], ['sombre', 'Fond sombre'], ['clair', 'Fond clair'], ['clic', 'Réagit au clic'], ['infos', 'Affiche tes chiffres'], ['avis', 'Sans avis']]
+const fits = a => !filter || (a.kind !== 'ref' && (filter === 'conseil' ? a.best : filter === 'avis' ? a.kind === 'new' && !votes[key(a)]?.v : a.tags.includes(filter)))
+function sift() {
+  $('chips').innerHTML = chips.map(([k, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')
+  document.querySelectorAll('.card').forEach((c, i) => { c.hidden = !fits(all[i]) })
+  document.querySelectorAll('.theme').forEach(s => { s.hidden = !s.querySelector('.card:not([hidden])') })
+}
+$('list').innerHTML = themes.map(t => { const l = all.filter(a => a.t === t)
+  return `<section class="theme"><h3>${esc(l[0].title)}</h3><div class="row">${l.map(a => `<article class="card"><button class="thumb" data-k="${key(a)}" aria-label="Essayer ${esc(a.title)} ${esc(a.n)}">${mock(a)}</button><div class="name">${esc(a.n)}<span>${a.kind === 'ref' ? 'Actuel' : a.kind === 'old' ? 'Existe déjà' : a.best ? 'Conseillé' : a.tags.includes('clic') ? 'Cliquable' : ''}</span></div><p>${esc(a.kind === 'ref' && a.scene ? '' : a.d)}</p>${a.kind === 'new' ? `<button class="keep" data-k="${key(a)}">Garder</button>` : ''}</article>`).join('')}</div></section>` }).join('')
+const byKey = new Map(all.map(a => [key(a), a]))
+const queue = []; let going = false
+async function work() { if (going) return; going = true; for (let b; (b = queue.shift());) { const img = b.querySelector('.bg,.strip'), draw = await engine(byKey.get(b.dataset.k)); if (img && draw) img.src = uri(draw(rest(45))); await wait(0) } going = false }
+const near = new IntersectionObserver(l => { for (const e of l) if (e.isIntersecting) { near.unobserve(e.target); queue.push(e.target) } work() }, { rootMargin: '500px' })
+document.querySelectorAll('.thumb').forEach(b => near.observe(b))
+const inView = new IntersectionObserver(l => { S.seen = l.at(-1).isIntersecting }); inView.observe($('screen'))
+
+$('list').onclick = e => { const k = e.target.closest('.keep'), t = e.target.closest('.thumb'); if (k) vote(byKey.get(k.dataset.k), 'oui'); else if (t) show(byKey.get(t.dataset.k), true) }
+$('chips').onclick = e => { const b = e.target.closest('button'); if (b) { filter = b.dataset.f; sift() } }
+$('theme').innerHTML = themes.map(t => `<option value="${t}">${esc(all.find(a => a.t === t).title)}</option>`).join('')
+$('theme').onchange = e => show(all.find(a => a.t === e.target.value && a.best) ?? all.find(a => a.t === e.target.value))
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) show(byKey.get(b.dataset.k)) }
+const step = d => show(all[(all.indexOf(cur) + d + all.length) % all.length])
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1)
+addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1) })
+$('ctx').oninput = e => { S.ctx = +e.target.value; level(); paint() }
+$('play').onclick = play
+$('vote').onclick = e => { const b = e.target.closest('button'); if (b) vote(cur, b.dataset.v) }
+let later; $('mot').oninput = e => { const k = key(cur); votes[k] = { v: votes[k]?.v ?? '', n: e.target.value }; store('addons-choix', votes); clearTimeout(later); later = setTimeout(() => push(k), 600) }
+$('mot').onblur = () => { clearTimeout(later); push(key(cur)) }
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(summary()); $('copy').textContent = 'Copié' } catch { $('copy').textContent = 'Copie refusée' } setTimeout(() => { $('copy').textContent = 'Copier mes choix' }, 1800) }
+if (document.fullscreenEnabled) { $('full').hidden = false; $('full').onclick = () => $('app').requestFullscreen().catch(() => { }) }
+$('still').hidden = !calm.matches
+$('ctx').value = 45
+sift(); show(cur); count(); setInterval(beat, 250)
+
+const db = await window.claude?.use?.('db').catch(() => null)
+if (db) { col = db.collection('choix'); where = 'Choix enregistrés'
+  col.onSnapshot(s => { for (const d of s.docs) if (!dirty.has(d.id) && !busy.has(d.id)) { const x = d.data(); votes[d.id] = { v: String(x.v ?? ''), n: String(x.n ?? '') } } store('addons-choix', votes); mark(); count() }, () => { where = 'Non synchronisé : utilise « Copier mes choix »'; count() })
+  for (const k of [...dirty]) push(k)
+  count() }
+}
+</script>
+</body>
+</html>

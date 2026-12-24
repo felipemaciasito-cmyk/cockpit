@@ -6,7 +6,36 @@ Dernière mise à jour : 24 décembre 2026.
 
 **cockpit** est un plugin (mod d'interface) pour Claude Code. Il ajoute une barre au-dessus de la zone de saisie : jauges du contexte et des limites 5 h et 7 j, état du cache, boutons. S'y ajoutent une ligne de détails, une revue avant compaction, des alertes, la préparation d'un transfert de conversation et une gestion des plugins et connecteurs. Le dépôt est public : `felipemaciasito-cmyk/cockpit`, sous licence Elastic 2.0.
 
-## État actuel (version 0.6.1, branche `main`)
+## Chantier en cours : 3 AddOns de plus par thème
+
+**Demande de l'utilisateur (24 décembre 2026) :** chaque thème doit avoir 3 AddOns en plus de son classique (« basic »). Avant de coder, proposer un aperçu précis de chacun. Ils doivent être très agréables, pas trop chargés, pas fatigants à regarder longtemps, au point de ne pas avoir envie d'en changer. Des choses interactives sont possibles. « Sois créatif et ambitieux. »
+
+**Où on en est :** 60 AddOns proposés (21 thèmes × 3, moins Porcelaine, Bandes et Organic qui existent déjà), avec une page d'essai privée : https://claude.ai/artifact/J2uXB3RaRsHmZCBgwNScWY. **Rien n'est codé dans cockpit** : ni AddOn dans `addons/`, ni changement du moteur. L'utilisateur est en train de donner son avis sur la page.
+
+**Lire ses avis :** la page les enregistre dans sa base (vérifié, ils arrivent). Outil `mcp__claude-artifacts__db_list`, `slug` `89ef77bd-1cd6-4061-a587-2c228da97a55`, `collection` `choix`. Un document par AddOn (`<thème>--<id>`) : `v` vaut `oui` (garder), `revoir` (ajuster), `non` (écarter) ou vide, `n` est son commentaire. **À relire au début de la prochaine session** : il a pu en ajouter.
+
+**Avis reçus au 24 décembre, 11 h 20 UTC (9 sur 60, aucun « garder ») :**
+
+| AddOn | Avis | Commentaire |
+|---|---|---|
+| Blizzard : Première neige, Jour blanc, Refuge | écartés | « Je ne veux pas du thème « blizzard », je ne l'aime pas. Aucun Addon non plus » |
+| Boréal : Murmure, Lac | écartés | « Laid » |
+| Boréal : Aube | sans vote | « Laid. » |
+| Braise : Étincelles | à ajuster | « Fais mieux. Beaucoup Plus réaliste. » |
+| Braise : Terre cuite | écarté | |
+| Bayer : Marée basse | écarté | |
+
+**Ce que j'en tire (mon interprétation, à confirmer) :** le style des propositions, des formes plates et des dessins simples, ne lui plaît pas quand le sujet est naturel (feu, aurore, neige). Il veut plus réaliste : matière, lumière, profondeur, flou. Le calme seul ne suffit pas. Ne pas coder ni refaire les 60 d'un coup : régler d'abord le niveau de réalisme sur 2 ou 3 essais, dont Étincelles.
+
+**Ce qui a été proposé :** pour chaque thème, à peu près un AddOn très calme, un d'une autre lumière (souvent clair) et un qui réagit au clic (21 cliquables). 38 fonds sombres, 22 clairs, 5 qui affichent les chiffres. La liste, les descriptions et les scènes sont dans `atelier/decors-1.mjs` et `atelier/decors-2.mjs`.
+
+**Mesures (faites par `atelier/mesures.mjs`, pas une norme) :** pendant l'écriture, un nouveau décor change en moyenne de 0,06 entre deux images, contre 4,20 pour les 16 fonds animés actuels, environ 70 fois moins. Le contraste du texte principal dépasse 4,5 partout où du texte passe sur le décor.
+
+**Clics :** l'événement `ui.pointer` donne les clics sur le fond nu dans les apps (pas dans le terminal, et jamais les simples déplacements). Vu dans la documentation des types, **pas essayé en vrai**. Il faudra ajouter au moteur (`hooks/lib/scene.ts`) les chiffres `clicks`, `click(i)` (âge en ms), `cx(i)`, `cy(i)` (0 à 1) et `done` (ms depuis la dernière réponse), déjà écrits dans la copie `atelier/scene.mjs` ; `diff` montre l'ajout, une dizaine de lignes. Sur téléphone, le fond est recadré : l'endroit du clic peut être décalé, à corriger.
+
+**Pistes pour le réalisme (à essayer) :** `scene.ts` ne refuse pas les filtres SVG (`feTurbulence`, `feGaussianBlur`), et la documentation des mods en admet 512 par scène ; les champs `shade` vont jusqu'à 60 000 cases. Coût et affichage dans Safari **non vérifiés**. Pas d'image ni de `foreignObject` dans une scène. Un `Shader` n'était pas joué dans Safari (0.1.24).
+
+## État actuel (version 0.6.1, branche `main` ; le chantier ci-dessus est sur `claude/jolly-goldberg-y3b3s1`)
 
 ### Barre du dessus (jauges et boutons)
 
@@ -92,7 +121,7 @@ Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `
 - **`/cockpit:transfert` est un fichier de commande lu par Claude,** pas intercepté par le mod.
 
 - **Noms des commandes (0.6.0, choix de l'utilisateur, en anglais sauf `transfert`) :** `theme`, `ao`, `import`, `bar`, `compress`, `pins`, `prompt`, `draft`, `transfert`, `settings`, `doctor`. Une commande, un seul nom : pas d'alias, les anciens noms n'existent plus. Descriptions et messages restent en français.
-- **Thèmes et AddOns cachés du menu « / » (0.6.1) :** chaque `SKILL.md` porte `user-invocable: false`, sinon Claude Code ajoute une commande inutile par skill. Vérifié avec `claude -p` : le skill masqué n'est plus dans `slash_commands`. À garder dans tout nouveau thème.
+- **Thèmes et AddOns cachés du menu « / » (0.6.1) :** chaque `SKILL.md` porte `user-invocable: false`, sinon Claude Code ajoute une commande inutile par skill. Vérifié avec `claude -p` : le skill masqué n'est plus dans `slash_commands`. La 0.6.1 et les fichiers de thèmes 1.0.1 sont installés dans le compte de l'utilisateur (vus chargés le 24 décembre). À garder dans tout nouveau thème.
 
 ## Fichiers clés
 
@@ -107,6 +136,7 @@ Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `
 - `types/index.d.ts` : contrat d'état (`PluginState.cockpit`).
 - `commands/*.md` : les commandes `/cockpit:*`.
 - `tests/*.test.ts(x)` : 103 tests.
+- `atelier/` : l'atelier des 60 AddOns proposés, hors du plugin (absent de `cockpit.plugin`). `base.mjs` (briques communes), `decors-1.mjs` (Abysses à Bulles) et `decors-2.mjs` (Circuit à Thermique), `scene.mjs` et `formula.mjs` (copies du moteur), `page/index.html` (la page d'essai), et les scripts ci-dessous.
 - `README.md` : documentation en français.
 
 ## Commandes utiles
@@ -118,19 +148,32 @@ scripts/version.sh X.Y.Z
 scripts/build.sh   # après le commit : écrit cockpit.plugin et les thèmes dans dist/
 ```
 
+Atelier des AddOns (vérifié depuis ce dossier) :
+
+```bash
+node atelier/page.mjs      # fabrique page/addons.json, page/stills.json et page/engine/
+node atelier/mesures.mjs   # contraste, mouvement et poids, comparés aux fonds actuels (8 s)
+node atelier/essai.mjs     # essaie la page en 1280, 720 et 390 px (15 s)
+node atelier/revue.mjs     # capture les 60 en grand dans atelier/vues/ (30 s)
+```
+
+Mettre la page à jour : `mcp__claude-artifacts__publish_files` avec le même `slug`, la version en ligne (`get_artifact`) et les 5 fichiers de `atelier/page/`. Garder les identifiants des AddOns, sinon les avis déjà donnés sont perdus. Elle déclare la capacité `db`.
+
 À chaque modification : tests et validation, `scripts/version.sh` (met le même numéro dans `plugin.json` et `hooks/lib/version.ts`), commit, push **avec l'accord de l'utilisateur**, puis `scripts/build.sh` et archives envoyées à l'utilisateur pour « Save plugin ». L'archive est ignorée par git.
 
 La documentation de l'API des mods (types de chaque événement et élément) est écrite par la skill `plugin-authoring` dans `/tmp/claude-0/bundled-skills/<version>/<id>/plugin-authoring/types/claude-code.d.ts` : la charger, puis chercher le nom voulu (`'tool.call'`, `overflowX`, `Button`).
 
 ## Reste à faire (dans l'ordre)
 
-0. Vérifier en vrai les thèmes vivants de la 0.1.27 (`/cockpit:theme crepuscule`, etc.) dans l'app ordinateur, l'iPhone et Safari, avec `/cockpit:doctor` (ligne « apparence de l'app »).
-1. Vérifier en vrai la 0.1.22 : glissement latéral de la barre sur iPhone (« prompt » visible ?), fenêtre « Plugins et connecteurs » (affichage, désactivation d'un plugin `@synced`), séparateurs autour des boutons.
-2. Ajuster `top.numbersBelow` avec les largeurs données par `/cockpit:doctor` (panneau ouvert et fermé), si la bascule en chiffres seuls tombe mal.
-3. Vérifier que le nom du modèle se met à jour dans la barre après un changement (une capture montrait encore « Opus 5.5 » juste après `/model sonnet`).
-4. Revoir dans l'app la présentation groupée de la revue avant compaction.
-5. Idée mise de côté : quand « surfaces : — », `/cockpit:doctor` pourrait expliquer que la barre ne s'affiche pas ici (app iPad).
-6. Le seuil de compaction auto varie selon les sessions (367k, 784k, 967k pour 1M) : il vient de Claude Code, cause non identifiée.
+1. Relire les avis de l'utilisateur sur la page (voir « Chantier en cours »).
+2. Proposer 2 ou 3 essais nettement plus réalistes, dont Braise Étincelles, dans la page d'essai, et lui faire valider ce niveau avant de continuer.
+3. Refaire dans ce style les AddOns à ajuster, remplacer les écartés (chaque thème doit finir avec 3 AddOns), en gardant le calme et la lisibilité.
+4. Blizzard : il ne veut plus du thème. Lui demander confirmation, puis retirer `themes/blizzard/`, ses mentions dans le `README.md` et `tests/installed.ts` (`scripts/themes.sh`). Un thème en moins fait 3 AddOns de moins.
+5. Boréal : les trois AddOns sont « laids ». Lui demander s'il garde le thème et veut d'autres idées.
+6. Après son accord, coder les AddOns gardés : `addons/<nom>/` avec `SKILL.md` (dont `user-invocable: false`) et `cockpit-addon.json`, les clics dans le moteur (version 0.7.0), tests, `README.md`, archives.
+7. Vérifier en vrai, plus tard : les thèmes dans l'app ordinateur et l'iPhone, la fenêtre « Plugins et connecteurs », la revue avant compaction groupée, `top.numbersBelow`, le nom du modèle après un changement.
+8. Idée mise de côté : quand « surfaces : — », `/cockpit:doctor` pourrait expliquer que la barre ne s'affiche pas ici (app iPad).
+9. Le seuil de compaction auto varie selon les sessions (367k, 784k, 967k pour 1M) : il vient de Claude Code, cause non identifiée.
 
 ## Pièges connus
 
@@ -143,6 +186,8 @@ La documentation de l'API des mods (types de chaque événement et élément) es
 - Une session ouverte garde l'ancienne version du plugin ; avec plusieurs cartes `cockpit.plugin`, enregistrer la plus récente.
 - Depuis une session cloud, `SavePlugin` refuse l'envoi direct : passer par le fichier `cockpit.plugin`.
 - Le proxy GitHub refuse de modifier les réglages du dépôt : l'utilisateur le fait sur github.com.
+- L'atelier utilise le Playwright de la session cloud ; ailleurs, donner son chemin dans la variable `PLAYWRIGHT`.
+- Un fond doit rester sombre ou pâle derrière le texte : les traits fins qui passent sous les mots (fissures, pistes, courbes) gênent vite. Regarder les 60 en grand, pas seulement en vignette.
 - Un hook d'environnement rappelle de pousser à chaque fin de tour : ne pousser qu'avec l'accord de l'utilisateur.
 
 ## Préférences de l'utilisateur
@@ -151,6 +196,8 @@ La documentation de l'API des mods (types de chaque événement et élément) es
 - Pour les choix, proposer des QCM avec des aperçus et une recommandation.
 - À chaque modification : tests, validation, version, commit ; pousser seulement avec son accord ; envoyer l'archive pour « Save plugin ».
 - Guider pas à pas ; garder des manipulations simples et rapides.
+- Éviter le jargon : il a demandé deux fois « je ne comprends pas de quoi tu parles ». Dire simplement ce qu'il verra et ce qu'il doit faire.
+- Pour les décors : réaliste plutôt que dessiné, calme, lisible, peu chargé.
 
 ## Historique des transferts
 
@@ -158,3 +205,4 @@ La documentation de l'API des mods (types de chaque événement et élément) es
 - 20 décembre 2026 (2e session) : flèche ▾ et Transférer vérifiés dans l'app ; 0.1.10 (bonne version dans `/cockpit:doctor`, `scripts/version.sh`) ; cockpit enregistré dans le compte claude.ai, script de démarrage supprimé.
 - 21 décembre 2026 : flèche ▾ vérifiée dans le terminal (Codespace) ; barre absente de l'app iPad (pas de surface d'affichage) ; installation dans un Codespace documentée.
 - 21 décembre 2026 (transfert) : versions 0.1.11 à 0.1.22 (compact toujours visible, revue groupée, boutons courts, séparateurs ‖, chaud/froid colorés, ligne de détails cliquable, choix du modèle, fenêtre des plugins et connecteurs, chiffres seuls, défilement latéral), tout poussé ; reste à vérifier la 0.1.22 en vrai.
+- 24 décembre 2026 : commandes renommées en anglais (0.6.0), commandes parasites cachées (0.6.1), tout poussé sur `main` ; 60 AddOns proposés dans une page d'essai, premiers avis reçus (plus de réalisme, Blizzard refusé), rien de codé.

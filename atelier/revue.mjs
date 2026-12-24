@@ -1,0 +1,10 @@
+// Capture les 60 AddOns en grand, clic compris : vues/revue-0.png à revue-4.png. Lancer page.mjs avant.
+import {createRequire} from 'module'; const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? '/opt/node-tools/node_modules/playwright')
+import fs from 'fs';import http from 'http';import path from 'path'
+const H=new URL('.',import.meta.url).pathname,srv=http.createServer((q,r)=>{const f=path.join(H,'page',q.url==='/'?'index.html':path.normalize(q.url));if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':{'.html':'text/html','.js':'text/javascript','.json':'application/json'}[path.extname(f)]??'text/plain'});r.end(fs.readFileSync(f))}).listen(8123)
+fs.mkdirSync(H+'vues',{recursive:true})
+const b=await chromium.launch(),L=JSON.parse(fs.readFileSync(H+'page/addons.json')).filter(a=>a.kind=='new').map(a=>[a.t+'--'+a.id,a.t+' · '+a.n]),R={}
+await Promise.all([0,1,2,3].map(async k=>{const p=await b.newPage({viewport:{width:1000,height:1000}});p.setDefaultTimeout(4000);await p.goto('http://localhost:8123/');await p.waitForSelector('#app');
+ for(const [i,[id]] of L.entries())if(i%4==k){await p.evaluate(id=>{document.querySelector(`.thumb[data-k="${id}"]`).click()},id);await p.waitForTimeout(180);await p.fill('#ctx','60');const r=await p.locator('#app').boundingBox();await p.mouse.click(r.x+r.width*.62,r.y+r.height*.18);await p.waitForTimeout(1300);R[id]=(await p.locator('#app').screenshot({type:'jpeg',quality:88})).toString('base64')}}))
+for(let s=0;s<5;s++){const p=await b.newPage({viewport:{width:1860,height:800}});await p.setContent('<body style="margin:0;background:#555;color:#fff;font:14px sans-serif;display:grid;grid-template-columns:repeat(3,1fr);gap:5px">'+L.slice(s*12,s*12+12).map(([id,n])=>`<div>${n}<img style="width:100%;display:block" src="data:image/jpeg;base64,${R[id]}"></div>`).join(''));await p.waitForTimeout(200);await p.screenshot({path:H+`vues/revue-${s}.png`,fullPage:true})}
+await b.close();srv.close()
