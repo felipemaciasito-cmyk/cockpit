@@ -242,16 +242,15 @@ const NEXT_STATE: Record<TopState, TopState> = { full: 'reduced', reduced: 'hidd
 
 /** The plugin's markdown commands. All but `prompt` are answered here, so no model turn runs. */
 const CMD = {
-  toggle: 'cockpit:toggle',
-  draft: 'cockpit:brouillon',
+  bar: 'cockpit:bar',
+  draft: 'cockpit:draft',
   theme: 'cockpit:theme',
-  addon: 'cockpit:addon',
-  ao: 'cockpit:ao',
-  addo: 'cockpit:addo',
-  config: 'cockpit:config',
+  addon: 'cockpit:ao',
+  import: 'cockpit:import',
+  settings: 'cockpit:settings',
   doctor: 'cockpit:doctor',
-  pins: 'cockpit:epingles',
-  compact: 'cockpit:compacter',
+  pins: 'cockpit:pins',
+  compress: 'cockpit:compress',
   prompt: 'cockpit:prompt',
 } as const
 
@@ -350,7 +349,7 @@ export const register: Register = on => {
     if (joined) lastFile = joined
     // An app that writes the path before the command hides it from Claude Code: cockpit runs it all the same.
     // Only file references may stand before it: a sentence that speaks of the command is a message like any other.
-    const [, given] = e.command ? [] : (/^(?:\s*@(?:"[^"]*"|\S+))+\s*\/cockpit:(?:theme|addon|addo|ao)\s+import(?:er)?\b([^]*)$/i.exec(e.text) ?? [])
+    const [, given] = e.command ? [] : (/^(?:\s*@(?:"[^"]*"|\S+))+\s*\/cockpit:import\b([^]*)$/i.exec(e.text) ?? [])
     if (given !== undefined) return { drop: await runImport($, given) }
     if (e.command || e.isMeta || !(kind === undefined || kind === 'composer' || kind === 'sdk' || kind === 'bridge')) return next(e)
     return coldCacheGuard($, e.text, () => {
@@ -442,7 +441,7 @@ export const register: Register = on => {
   })
 
   // --------------------------------------------------------------- commands
-  on('command.run', { command: CMD.toggle }, async ($, e) => {
+  on('command.run', { command: CMD.bar }, async ($, e) => {
     const s = t((await read($, configAtom)).lang)
     const word = (e.args ?? '').trim().toLowerCase()
     const current = await read($, topStateAtom)
@@ -471,8 +470,6 @@ export const register: Register = on => {
     const cfg = await loadConfig($)
     const s = t(cfg.lang)
     const typed = (e.args ?? '').trim()
-    const given = importIn(typed)
-    if (given !== undefined) return { text: await runImport($, given), ...display }
     if (typed) {
       const { theme, addon } = findTheme(allThemes(), typed)
       if (!theme) return { text: s.themeUnknown(typed, Object.keys(allThemes()).join(', ')), ...display }
@@ -490,21 +487,21 @@ export const register: Register = on => {
     return { text: [s.themesHead, ...part(s.themesLiving, living), ...part(s.themesPlain, plain), '', all.length > 1 ? s.themeFilesHint : s.themesNone].join('\n'), ...display }
   })
 
-  // “AddOn”, “AO”, “AddO”: one command under three names, over the theme that is on.
-  on('command.run', { command: [CMD.addon, CMD.ao, CMD.addo] }, async ($, e) => {
+  // The AddOns of the theme that is on.
+  on('command.run', { command: CMD.addon }, async ($, e) => {
     const cfg = await loadConfig($)
     const s = t(cfg.lang)
     const { theme, id } = skinOf(cfg)
     const typed = (e.args ?? '').trim()
-    const given = importIn(typed)
-    if (given !== undefined) return { text: await runImport($, given), ...display }
     if (typed) return { text: await chooseTheme($, theme, typed), ...display }
     const kept = await askAddOn($, theme)
     if (kept) return { text: await chooseTheme($, theme, kept.id), ...display }
     return { text: [s.addonsHead(theme.title), ...Object.values(theme.addons).map(a => `${a.id === id ? '●' : '○'} ${a.name}${a.description[cfg.lang] ? `, ${a.description[cfg.lang]}` : ''}`)].join('\n'), ...display }
   })
 
-  on('command.run', { command: CMD.config }, async ($, e) => {
+  on('command.run', { command: CMD.import }, async ($, e) => ({ text: await runImport($, (e.args ?? '').trim()), ...display }))
+
+  on('command.run', { command: CMD.settings }, async ($, e) => {
     const cfg = await read($, configAtom)
     const s = t(cfg.lang)
     const args = (e.args ?? '').trim()
@@ -543,7 +540,7 @@ export const register: Register = on => {
     return { text: [s.pinsHeadCmd, ...list.map((p, i) => `${i + 1}. ${p.title} (${p.text.length} car., ${p.source})`)].join('\n'), ...display }
   })
 
-  on('command.run', { command: CMD.compact }, async $ => {
+  on('command.run', { command: CMD.compress }, async $ => {
     await openReview($)
     return { ...display }
   })
@@ -1368,9 +1365,6 @@ async function chooseTheme($: $, theme: Theme, typed?: string): Promise<string> 
   const refused = kept && kept.id !== addon.id ? await writeSettings($, [['addon', kept.id]]) : undefined
   return `${said}\n${refused ?? (kept ? s.addonKept(kept.name) : s.addonLeft(addon.name, theme.name, Object.keys(theme.addons)))}`
 }
-
-/** What follows “import” in a command's arguments; undefined when they say something else. */
-const importIn = (typed: string): string | undefined => /^import(?:er)?\b\s*([^]*)$/i.exec(typed)?.[1]
 
 /** Imports themes and AddOns, puts the theme on when they are all of one, and says what came of it. */
 async function runImport($: $, given: string): Promise<string> {

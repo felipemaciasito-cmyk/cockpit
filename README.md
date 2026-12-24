@@ -45,12 +45,12 @@ Pour vérifier l'installation, lance `/cockpit:doctor`.
 | prompt | Réécrit ton brouillon dans la zone de saisie (modèle opus par défaut) pour que tu le relises avant d'envoyer. |
 | Brouillon | Apparaît après une réécriture et réaffiche ton texte d'origine. |
 
-La barre a trois états : **complète**, **réduite** (une ligne) ou **masquée**. On passe de l'un à l'autre avec `/cockpit:toggle`. Elle se réduit seule pendant que Claude travaille (`top.autoReduce`).
+La barre a trois états : **complète**, **réduite** (une ligne) ou **masquée**. On passe de l'un à l'autre avec `/cockpit:bar`. Elle se réduit seule pendant que Claude travaille (`top.autoReduce`).
 
 ## Compaction
 
-1. Le bouton **compact** (ou `/cockpit:compacter`) ouvre une revue. cockpit repère les éléments longs de la conversation (tes longs messages, les longues réponses de Claude, les fichiers écrits) et les présente groupés par type (› tes messages, ✦ réponses de Claude, ▤ fichiers). Pour chacun, une action est déjà proposée : **garder** (mot pour mot), **dépôt** (écrit dans un fichier du dépôt) ou **résumer**. Un modèle (sonnet par défaut) affine cette proposition en arrière-plan. La touche Entrée sur « Compacter » suffit.
-2. Les éléments gardés deviennent des **épingles** : elles sont réinjectées mot pour mot après **chaque** compaction, manuelle ou automatique, dans la limite de 24 000 caractères (`compact.pinMaxChars`). Gère-les avec `/cockpit:epingles`.
+1. Le bouton **compact** (ou `/cockpit:compress`) ouvre une revue. cockpit repère les éléments longs de la conversation (tes longs messages, les longues réponses de Claude, les fichiers écrits) et les présente groupés par type (› tes messages, ✦ réponses de Claude, ▤ fichiers). Pour chacun, une action est déjà proposée : **garder** (mot pour mot), **dépôt** (écrit dans un fichier du dépôt) ou **résumer**. Un modèle (sonnet par défaut) affine cette proposition en arrière-plan. La touche Entrée sur « Compacter » suffit.
+2. Les éléments gardés deviennent des **épingles** : elles sont réinjectées mot pour mot après **chaque** compaction, manuelle ou automatique, dans la limite de 24 000 caractères (`compact.pinMaxChars`). Gère-les avec `/cockpit:pins`.
 3. Les éléments « dépôt » sont écrits dans `docs/cockpit/` du dépôt de la session et commités seuls (`git commit --only`). cockpit propose ensuite un `git push`, qui ne part qu'avec ta confirmation.
 4. Après la compaction, Claude reçoit un rappel : épingles, notes écrites dans le dépôt, fichiers modifiés, dernières erreurs et tes dernières demandes.
 
@@ -80,29 +80,29 @@ Cette demande passe par un tour du modèle : elle consomme ta limite d'utilisati
 
 | Commande | Rôle |
 | --- | --- |
-| `/cockpit:toggle [complète\|réduite\|masquée]` | Change l'état de la barre du haut (sans argument : état suivant). |
-| `/cockpit:compacter` | Ouvre la revue avant compaction. |
-| `/cockpit:epingles [retirer N\|vider]` | Liste ou retire les épingles. |
+| `/cockpit:bar [full\|reduced\|hidden]` | Change l'état de la barre du haut (sans argument : état suivant). |
+| `/cockpit:compress` | Ouvre la revue avant compaction. |
+| `/cockpit:pins [remove N\|clear]` | Liste ou retire les épingles. |
 | `/cockpit:prompt <brouillon>` | Réécriture du brouillon par Claude, avec le contexte. |
 | `/cockpit:transfert` | Préparation du transfert de conversation (voir plus haut). |
-| `/cockpit:brouillon` | Réaffiche ton brouillon d'origine et le remet dans la saisie si elle est vide. |
+| `/cockpit:draft` | Réaffiche ton brouillon d'origine et le remet dans la saisie si elle est vide. |
 | `/cockpit:theme [nom] [AddOn]` | Liste les thèmes installés ou en applique un. |
-| `/cockpit:theme import` | Importe pour cette session les thèmes et AddOns joints au message (`.zip`, `.skill` ou `.json`). `/cockpit:addon import` fait la même chose. |
-| `/cockpit:addon [nom]` | Choisit un AddOn du thème actuel (aussi `/cockpit:ao` et `/cockpit:addo`). |
-| `/cockpit:config [réglage valeur \| reset réglage]` | Affiche ou modifie un réglage. |
+| `/cockpit:import` | Importe pour cette session les thèmes et AddOns joints au message (`.zip`, `.skill` ou `.json`). |
+| `/cockpit:ao [nom]` | Choisit un AddOn du thème actuel. |
+| `/cockpit:settings [réglage valeur \| reset réglage]` | Affiche ou modifie un réglage. |
 | `/cockpit:doctor` | Diagnostic : réglages, seuil de compaction, git, gh, épingles. |
 
 Sauf `/cockpit:prompt` et `/cockpit:transfert`, ces commandes sont traitées par le mod sans tour du modèle : elles ne coûtent rien.
 
 ## Réglages
 
-Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple est de passer par `/cockpit:config`, qui vérifie chaque valeur :
+Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple est de passer par `/cockpit:settings`, qui vérifie chaque valeur :
 
 ```
-/cockpit:config lang en
-/cockpit:config thresholds.context.warn 60
-/cockpit:config alerts.budgetUsd 10
-/cockpit:config reset thresholds.context.warn
+/cockpit:settings lang en
+/cockpit:settings thresholds.context.warn 60
+/cockpit:settings alerts.budgetUsd 10
+/cockpit:settings reset thresholds.context.warn
 ```
 
 | Réglage | Défaut | Rôle |
@@ -176,7 +176,7 @@ Seize thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les c
 
 **Les fonds réagissent aux lettres** (pour ta frappe : dans le terminal ; claude.ai dans un navigateur ne la transmet pas) **:** leur animation atteint un pic pendant que tu écris, quand tu envoies un message et pendant que Claude envoie son texte, puis retombe en deux secondes environ. Pendant que Claude prépare sa réponse, elle ne monte que légèrement. cockpit redessine le fond une fois par seconde au calme et quatre fois au pic, puis le laisse au repos après 10 minutes sans activité.
 
-**AddOns :** un AddOn est une déclinaison d'un thème. Chaque thème a le sien par défaut, « *Thème* basic ». Quand un thème en a plusieurs, `/cockpit:theme <nom>` pose une question dans la conversation : ↑ et ↓ pour choisir, Entrée pour garder. `/cockpit:theme thermique bandes` choisit directement, et `/cockpit:ao bandes` change l'AddOn du thème actuel (`/cockpit:addon` et `/cockpit:addo` font la même chose).
+**AddOns :** un AddOn est une déclinaison d'un thème. Chaque thème a le sien par défaut, « *Thème* basic ». Quand un thème en a plusieurs, `/cockpit:theme <nom>` pose une question dans la conversation : ↑ et ↓ pour choisir, Entrée pour garder. `/cockpit:theme thermique bandes` choisit directement, et `/cockpit:ao bandes` change l'AddOn du thème actuel.
 
 | AddOn de `thermique` | Fond |
 | --- | --- |
@@ -191,9 +191,9 @@ Seize thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les c
 ### Essayer un thème ou un AddOn sans l'installer
 
 1. Dans une conversation Claude Code, joins le fichier à ton message : `Thm. Kintsugi.zip`, `AdO. Porcelaine.zip`, ou `cockpit.zip` pour tout avoir d'un coup.
-2. Écris `/cockpit:theme import` (ou `/cockpit:addon import`, c'est pareil), puis envoie.
+2. Écris `/cockpit:import`, puis envoie.
 
-On peut aussi donner un chemin (`/cockpit:theme import /chemin/Thm. Kintsugi.zip`) ou coller le contenu d'un `.json` après la commande. Un AddOn a besoin de son thème, installé ou importé avant lui. Un thème ne peut pas lancer de code. S'il a un défaut, il est refusé et cockpit dit où est le problème.
+On peut aussi donner un chemin (`/cockpit:import /chemin/Thm. Kintsugi.zip`) ou coller le contenu d'un `.json` après la commande. Un AddOn a besoin de son thème, installé ou importé avant lui. Un thème ne peut pas lancer de code. S'il a un défaut, il est refusé et cockpit dit où est le problème.
 
 Un import est rangé dans `~/.claude/cockpit/themes/`. Dans une session cloud, il disparaît avec la session : pour garder un thème ou un AddOn, il faut ajouter son fichier `.zip` à son compte.
 

@@ -350,10 +350,8 @@ describe('the living themes', () => {
     expect(await run('thermique basic')).toMatch(/AddOn Thermique basic gardé/)
     expect(scenes[scenes.length - 1]).toBe('thermique')
     expect(await run('thermique vagues')).toMatch(/introuvable/)
-    for (const command of ['cockpit:addon', 'cockpit:ao', 'cockpit:addo']) {
-      expect(await run('bandes', command)).toMatch(/AddOn Bandes gardé/)
-      expect(await run('basic', command)).toMatch(/AddOn Thermique basic gardé/)
-    }
+    expect(await run('bandes', 'cockpit:ao')).toMatch(/AddOn Bandes gardé/)
+    expect(await run('basic', 'cockpit:ao')).toMatch(/AddOn Thermique basic gardé/)
     expect(asked.length).toBe(before)
     answer = 'Bandes'
     expect(await run('', 'cockpit:ao')).toMatch(/AddOn Bandes gardé/)
@@ -616,13 +614,14 @@ describe('importing a theme', () => {
     const w = world(on, { files })
     await $.session.start(start as never)
     const run = async (args: string) => JSON.stringify(await $.command.run({ command: 'cockpit:theme', args } as never))
+    const bring = async (args = '') => JSON.stringify(await $.command.run({ command: 'cockpit:import', args } as never))
     const send = async (text: string) => JSON.stringify(await $.prompt.submit({ text, origin: { kind: 'sdk' } } as never))
-    return { ...w, scenes, run, send }
+    return { ...w, scenes, run, bring, send }
   }
 
   test('pasted after the command: checked, kept, put on and drawn', async ($, on) => {
-    const { files, scenes, run } = await session($, on)
-    expect(await run(`import ${ESSAI}`)).toMatch(/Thème Essai importé\. AddOns : Essai basic, Braise\. Essai basic est appliqué/)
+    const { files, scenes, run, bring } = await session($, on)
+    expect(await bring(ESSAI)).toMatch(/Thème Essai importé\. AddOns : Essai basic, Braise\. Essai basic est appliqué/)
     expect(files[`${THEMES_DIR}/essai.json`]).toBe(ESSAI)
     expect(files[CONFIG]).toMatch(/"theme": "essai"/)
     expect(scenes).toEqual(['essai'])
@@ -634,33 +633,33 @@ describe('importing a theme', () => {
   })
 
   test('by its path, by the file the last message named, or by the newest one joined', async ($, on) => {
-    const { run, send } = await session($, on, { '/tmp/x/Essai v2.json': ESSAI, '/home/me/.claude/uploads/s1/ab-essai.json': ESSAI, '/home/me/.claude/uploads/s1/zz.json': '{ "a": 1 }' })
-    expect(await run('import')).toMatch(/Thème Essai importé/) // the newest .json there is no pack: passed over
-    expect(await run('import /nulle/part.json')).toMatch(/introuvable/)
+    const { bring, send } = await session($, on, { '/tmp/x/Essai v2.json': ESSAI, '/home/me/.claude/uploads/s1/ab-essai.json': ESSAI, '/home/me/.claude/uploads/s1/zz.json': '{ "a": 1 }' })
+    expect(await bring()).toMatch(/Thème Essai importé/) // the newest .json there is no pack: passed over
+    expect(await bring('/nulle/part.json')).toMatch(/introuvable/)
     await send('regarde ce fichier @"/tmp/x/Essai v2.json"')
-    expect(await run('import')).toMatch(/Thème Essai mis à jour/)
+    expect(await bring()).toMatch(/Thème Essai mis à jour/)
   })
 
   test('an app that writes the file before the command is understood; a sentence about the command is not one', async ($, on) => {
     const { files, send } = await session($, on, { '/up/essai.json': ESSAI })
-    expect(await send('comment marche /cockpit:theme import ?')).toMatch(/comment marche/)
-    expect(await send('@"/up/essai.json" que penses-tu de /cockpit:theme import ?')).toMatch(/que penses-tu/)
+    expect(await send('comment marche /cockpit:import ?')).toMatch(/comment marche/)
+    expect(await send('@"/up/essai.json" que penses-tu de /cockpit:import ?')).toMatch(/que penses-tu/)
     expect(files[`${THEMES_DIR}/essai.json`]).toBeUndefined()
-    expect(await send('@"/up/essai.json" /cockpit:theme import')).toMatch(/"drop":"Thème Essai importé/)
+    expect(await send('@"/up/essai.json" /cockpit:import')).toMatch(/"drop":"Thème Essai importé/)
     expect(files[`${THEMES_DIR}/essai.json`]).toBe(ESSAI)
   })
 
   test('for a theme already installed: its AddOns join, the first one it brings is put on', async ($, on) => {
-    const { files, run } = await session($, on)
+    const { files, run, bring } = await session($, on)
     const more = JSON.stringify({ cockpit: 1, theme: 'thermique', addons: { calme: { name: 'Calme', scene: { size: [10, 10], layers: [{ svg: '<rect width="{t}" height="4"/>' }] } } } })
-    expect(await run(`import ${more}`)).toMatch(/AddOn Calme ajouté au thème Thermique\. AddOns : Thermique basic, Bandes, Organic, Calme\. Calme est appliqué/)
+    expect(await bring(more)).toMatch(/AddOn Calme ajouté au thème Thermique\. AddOns : Thermique basic, Bandes, Organic, Calme\. Calme est appliqué/)
     expect(files[CONFIG]).toMatch(/"addon": "calme"/)
     expect(await run('')).toMatch(/Organic, Calme ●/)
   })
 
   test('a pack with something wrong is refused whole, with where and why, and nothing changes', async ($, on) => {
-    const { files, scenes, run } = await session($, on)
-    const wrong = (scene: object, more: object = {}) => run(`import ${JSON.stringify({ ...JSON.parse(ESSAI), ...more, addons: { basic: { scene } } })}`)
+    const { files, scenes, bring } = await session($, on)
+    const wrong = (scene: object, more: object = {}) => bring(JSON.stringify({ ...JSON.parse(ESSAI), ...more, addons: { basic: { scene } } }))
     const layer = (l: object) => ({ size: [80, 50], layers: [l] })
     expect(await wrong(layer({ svg: '<rect width="{largeur}"/>' }))).toMatch(/essai\.addons\.basic\.scene\.layers\[0\] : nom inconnu « largeur »/)
     expect(await wrong(layer({ svg: '<script>alert(1)</script>' }))).toMatch(/n’est pas permis/)
@@ -671,25 +670,24 @@ describe('importing a theme', () => {
     expect(await wrong(layer({ cols: 80, rows: 50, shade: 'f(x)', ink: '#fff' }))).toMatch(/fonction inconnue « f »/)
     expect(await wrong({ ...layer({ cols: 80, rows: 50, shade: 'f(x)', ink: '#fff' }), fn: { 'f(v)': 'f(v)' } })).toMatch(/s’appelle elle-même/)
     expect(await wrong(layer({ svg: '<g/>' }), { app: { grays: [] } })).toMatch(/grays/)
-    expect(await run('import { "cockpit": 1, }')).toMatch(/illisible/)
-    expect(await run('import')).toMatch(/Aucun thème trouvé/)
+    expect(await bring('{ "cockpit": 1, }')).toMatch(/illisible/)
+    expect(await bring()).toMatch(/Aucun thème trouvé/)
     expect(Object.keys(files)).toEqual([])
     expect(scenes).toEqual([])
   })
 
   test('a .skill, a theme then its AddOn: each keeps its own file, and the AddOn joins a theme only imported', async ($, on) => {
-    const { files, run } = await session($, on, { '/up/Thm. Essai.skill': THM_ESSAI, '/up/AdO. Calme.skill': ADO_CALME })
-    const addon = async (args: string) => JSON.stringify(await $.command.run({ command: 'cockpit:addon', args } as never))
-    expect(await addon('import /up/AdO. Calme.skill')).toMatch(/Import refusé.*AddOn calme : installe ou importe d’abord son thème, essai/)
-    expect(await run('import "/up/Thm. Essai.skill"')).toMatch(/Thème Essai importé\. AddOns : Essai basic\./)
-    expect(await addon('import /up/AdO. Calme.skill')).toMatch(/AddOn Calme ajouté au thème Essai\. AddOns : Essai basic, Calme\. Calme est appliqué/)
+    const { files, run, bring } = await session($, on, { '/up/Thm. Essai.skill': THM_ESSAI, '/up/AdO. Calme.skill': ADO_CALME })
+    expect(await bring('/up/AdO. Calme.skill')).toMatch(/Import refusé.*AddOn calme : installe ou importe d’abord son thème, essai/)
+    expect(await bring('"/up/Thm. Essai.skill"')).toMatch(/Thème Essai importé\. AddOns : Essai basic\./)
+    expect(await bring('/up/AdO. Calme.skill')).toMatch(/AddOn Calme ajouté au thème Essai\. AddOns : Essai basic, Calme\. Calme est appliqué/)
     expect(Object.keys(files).filter(f => f.startsWith(THEMES_DIR)).sort()).toEqual([`${THEMES_DIR}/essai.calme.json`, `${THEMES_DIR}/essai.json`])
     expect(await run('')).toMatch(/AddOns : Essai basic, Calme ●/)
   })
 
   test('a ZIP of skills: all at once, the themes before their AddOns whatever their order, and the theme on is kept', async ($, on) => {
-    const { files, run } = await session($, on, { [CONFIG]: '{ "theme": "nord" }', '/home/me/.claude/uploads/s1/cockpit.zip': ZIP_ALL })
-    expect(await run('import')).toMatch(/2 thèmes importés : Essai, Autre\.\\n1 AddOn : Calme\./)
+    const { files, run, bring } = await session($, on, { [CONFIG]: '{ "theme": "nord" }', '/home/me/.claude/uploads/s1/cockpit.zip': ZIP_ALL })
+    expect(await bring()).toMatch(/2 thèmes importés : Essai, Autre\.\\n1 AddOn : Calme\./)
     expect(files[CONFIG]).toMatch(/"theme": "nord"/)
     expect(await run('essai calme')).toMatch(/AddOn Calme gardé/)
   })
@@ -698,9 +696,9 @@ describe('importing a theme', () => {
     expect(themeFilesIn(bytesOf(THM_ESSAI), 'Thm. Essai.skill').map(f => f.from)).toEqual(['Thm. Essai.skill', 'Thm. Essai.skill'])
     expect(JSON.parse(themeFilesIn(bytesOf(ADO_CALME), 'x')[0]?.text ?? '')).toMatchObject({ theme: 'essai', addons: { calme: { name: 'Calme', description: 'la même chose, en doux' } } })
     expect(themeFilesIn(bytesOf(ZIP_ALL), 'x').map(f => f.from)).toEqual(['AdO. Calme.skill', 'AdO. Calme.skill', 'Thm. Essai.skill', 'Thm. Essai.skill', 'Thm. Autre.skill'])
-    const { files, run } = await session($, on, { '/up/faux.zip': btoa('ceci n’est pas une archive'.replace('’', "'")), '/up/coupe.skill': THM_ESSAI.slice(0, 400) })
-    expect(await run('import /up/faux.zip')).toMatch(/ce n’est pas une archive ZIP/)
-    expect(await run('import /up/coupe.skill')).toMatch(/Import refusé/)
+    const { files, bring } = await session($, on, { '/up/faux.zip': btoa('ceci n’est pas une archive'.replace('’', "'")), '/up/coupe.skill': THM_ESSAI.slice(0, 400) })
+    expect(await bring('/up/faux.zip')).toMatch(/ce n’est pas une archive ZIP/)
+    expect(await bring('/up/coupe.skill')).toMatch(/Import refusé/)
     expect(Object.keys(files).some(f => f.startsWith(THEMES_DIR))).toBe(false)
   })
 })

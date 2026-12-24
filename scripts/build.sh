@@ -36,7 +36,7 @@ Dans une nouvelle session Claude Code :
   /cockpit:theme kintsugi porcelaine  mettre un thème avec un AddOn
 
 Pour essayer sans installer : joins un de ces fichiers, ou ce ZIP entier, à un message
-avec /cockpit:theme import. Il dure le temps de la session.
+avec /cockpit:import. Il dure le temps de la session.
 """
 with zipfile.ZipFile('dist/cockpit.zip', 'w', zipfile.ZIP_DEFLATED) as z:
     z.writestr('cockpit/LISEZ-MOI.txt', guide)

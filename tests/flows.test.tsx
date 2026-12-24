@@ -29,15 +29,15 @@ function people(on: On, pick: (labels: string[], question: string) => string) {
 }
 
 describe('settings commands', () => {
-  test('/cockpit:config writes a valid value and refuses an incoherent one', async ($, on) => {
+  test('/cockpit:settings writes a valid value and refuses an incoherent one', async ($, on) => {
     const { files } = world(on)
     await $.session.start(start as never)
 
-    const ok = await $.command.run({ command: 'cockpit:config', args: 'thresholds.context.warn 60' } as never)
+    const ok = await $.command.run({ command: 'cockpit:settings', args: 'thresholds.context.warn 60' } as never)
     expect(JSON.stringify(ok)).toContain('thresholds.context.warn')
     expect(JSON.parse(files[CONFIG] ?? '{}')).toEqual({ thresholds: { context: { warn: 60 } } })
 
-    const bad = await $.command.run({ command: 'cockpit:config', args: 'thresholds.context.warn 95' } as never)
+    const bad = await $.command.run({ command: 'cockpit:settings', args: 'thresholds.context.warn 95' } as never)
     expect(JSON.stringify(bad)).toContain('80')
     expect(JSON.parse(files[CONFIG] ?? '{}')).toEqual({ thresholds: { context: { warn: 60 } } })
   })
@@ -54,10 +54,19 @@ describe('settings commands', () => {
     expect(JSON.parse(files[CONFIG] ?? '{}').theme).toBe('nord')
   })
 
+  test('/cockpit:pins lists, clears and says how to use it', async ($, on) => {
+    world(on)
+    await $.session.start(start as never)
+    const run = async (args: string) => JSON.stringify(await $.command.run({ command: 'cockpit:pins', args } as never))
+    expect(await run('')).toContain('Aucune épingle')
+    expect(await run('remove 1')).toContain('/cockpit:pins [remove N | clear]')
+    expect(await run('clear')).toContain('Épingles vidées')
+  })
+
   test('the language setting switches every text to English', async ($, on) => {
     world(on, { files: { [CONFIG]: '{ "lang": "en" }' } })
     await $.session.start(start as never)
-    const r = JSON.stringify(await $.command.run({ command: 'cockpit:brouillon', args: '' } as never))
+    const r = JSON.stringify(await $.command.run({ command: 'cockpit:draft', args: '' } as never))
     expect(r).toContain('No draft')
   })
 })
@@ -106,7 +115,7 @@ describe('the compaction', () => {
     })
     await $.session.start(start as never)
 
-    await $.command.run({ command: 'cockpit:compacter', args: '' } as never)
+    await $.command.run({ command: 'cockpit:compress', args: '' } as never)
     await clock.settle()
 
     expect(instructions).toContain('mot pour mot')
@@ -160,7 +169,7 @@ describe('the review pane', () => {
       on('prompt.read', () => ({ value: { text: '', cursor: 0 } }) as never)
       on('session.compact', () => ({ messages: [{ role: 'user', text: 'résumé', toolUses: [] }] }) as never)
       await $.session.start({ ...start, surface } as never)
-      await $.command.run({ command: 'cockpit:compacter', args: '' } as never)
+      await $.command.run({ command: 'cockpit:compress', args: '' } as never)
 
       const ui = await $.ui.mount({
         plugin: 'cockpit',

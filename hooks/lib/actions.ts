@@ -505,7 +505,7 @@ export async function showDraftRow($: $, draft: string): Promise<void> {
   try {
     await $.session.append({ message: { type: 'system', name: 'cockpit.draft', content: [{ type: 'text', text: `${s.draftTitle}\n\n${draft}` }] } })
   } catch {
-    // no conversation to show it in: /cockpit:brouillon still has it
+    // no conversation to show it in: /cockpit:draft still has it
   }
 }
 
