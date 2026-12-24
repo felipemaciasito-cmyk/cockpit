@@ -1,5 +1,6 @@
 ---
 name: cockpit-addon-bandes
+user-invocable: false
 description: "AddOn Bandes du thème Thermique, pour le plugin cockpit. À lire seulement si l’utilisateur parle de cet AddOn."
 ---
 

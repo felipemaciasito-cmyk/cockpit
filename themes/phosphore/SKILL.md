@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-phosphore
+user-invocable: false
 description: "Thème Phosphore pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

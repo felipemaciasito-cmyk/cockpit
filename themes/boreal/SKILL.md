@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-boreal
+user-invocable: false
 description: "Thème Boréal pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

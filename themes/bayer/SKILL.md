@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-bayer
+user-invocable: false
 description: "Thème Bayer pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

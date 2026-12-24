@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-kintsugi
+user-invocable: false
 description: "Thème Kintsugi pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

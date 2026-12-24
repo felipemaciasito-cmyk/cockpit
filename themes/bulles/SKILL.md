@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-bulles
+user-invocable: false
 description: "Thème Bulles pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

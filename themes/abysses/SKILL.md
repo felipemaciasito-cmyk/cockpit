@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-abysses
+user-invocable: false
 description: "Thème Abysses pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

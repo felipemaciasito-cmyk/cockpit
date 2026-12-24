@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-puce
+user-invocable: false
 description: "Thème Puce pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

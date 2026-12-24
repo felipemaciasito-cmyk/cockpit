@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-aurora
+user-invocable: false
 description: "Thème Aurora pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

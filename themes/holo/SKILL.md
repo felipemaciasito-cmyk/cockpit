@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-holo
+user-invocable: false
 description: "Thème Holo pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

@@ -1,5 +1,6 @@
 ---
 name: cockpit-addon-organic
+user-invocable: false
 description: "AddOn Organic du thème Thermique, pour le plugin cockpit. À lire seulement si l’utilisateur parle de cet AddOn."
 ---
 

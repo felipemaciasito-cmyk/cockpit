@@ -6,7 +6,7 @@ Dernière mise à jour : 24 décembre 2026.
 
 **cockpit** est un plugin (mod d'interface) pour Claude Code. Il ajoute une barre au-dessus de la zone de saisie : jauges du contexte et des limites 5 h et 7 j, état du cache, boutons. S'y ajoutent une ligne de détails, une revue avant compaction, des alertes, la préparation d'un transfert de conversation et une gestion des plugins et connecteurs. Le dépôt est public : `felipemaciasito-cmyk/cockpit`, sous licence Elastic 2.0.
 
-## État actuel (version 0.6.0, branche `main`)
+## État actuel (version 0.6.1, branche `main`)
 
 ### Barre du dessus (jauges et boutons)
 
@@ -92,6 +92,7 @@ Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `
 - **`/cockpit:transfert` est un fichier de commande lu par Claude,** pas intercepté par le mod.
 
 - **Noms des commandes (0.6.0, choix de l'utilisateur, en anglais sauf `transfert`) :** `theme`, `ao`, `import`, `bar`, `compress`, `pins`, `prompt`, `draft`, `transfert`, `settings`, `doctor`. Une commande, un seul nom : pas d'alias, les anciens noms n'existent plus. Descriptions et messages restent en français.
+- **Thèmes et AddOns cachés du menu « / » (0.6.1) :** chaque `SKILL.md` porte `user-invocable: false`, sinon Claude Code ajoute une commande inutile par skill. Vérifié avec `claude -p` : le skill masqué n'est plus dans `slash_commands`. À garder dans tout nouveau thème.
 
 ## Fichiers clés
 

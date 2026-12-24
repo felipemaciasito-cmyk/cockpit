@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-meduses
+user-invocable: false
 description: "Thème Méduses pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-crepuscule
+user-invocable: false
 description: "Thème Crépuscule pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

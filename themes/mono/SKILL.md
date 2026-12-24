@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-mono
+user-invocable: false
 description: "Thème Mono pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

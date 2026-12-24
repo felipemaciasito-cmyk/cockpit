@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-lave
+user-invocable: false
 description: "Thème Lave pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

@@ -1,5 +1,6 @@
 ---
 name: cockpit-addon-porcelaine
+user-invocable: false
 description: "AddOn Porcelaine du thème Kintsugi, pour le plugin cockpit. À lire seulement si l’utilisateur parle de cet AddOn."
 ---
 

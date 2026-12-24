@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-braise
+user-invocable: false
 description: "Thème Braise pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

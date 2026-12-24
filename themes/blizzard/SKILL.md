@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-blizzard
+user-invocable: false
 description: "Thème Blizzard pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

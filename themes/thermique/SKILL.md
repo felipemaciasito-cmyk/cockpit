@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-thermique
+user-invocable: false
 description: "Thème Thermique pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 

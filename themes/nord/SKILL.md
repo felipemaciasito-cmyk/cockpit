@@ -1,5 +1,6 @@
 ---
 name: cockpit-theme-nord
+user-invocable: false
 description: "Thème Nord pour le plugin cockpit. À lire seulement si l’utilisateur parle de ce thème."
 ---
 
