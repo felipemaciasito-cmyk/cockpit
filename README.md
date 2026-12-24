@@ -80,6 +80,7 @@ Cette demande passe par un tour du modèle : elle consomme ta limite d'utilisati
 
 | Commande | Rôle |
 | --- | --- |
+| `/cockpit:cmd` | Répertoire des commandes : choisis avec ↑ ↓, lance avec Entrée, quitte avec Échap. |
 | `/cockpit:bar [full\|reduced\|hidden]` | Change l'état de la barre du haut (sans argument : état suivant). |
 | `/cockpit:compress` | Ouvre la revue avant compaction. |
 | `/cockpit:pins [remove N\|clear]` | Liste ou retire les épingles. |

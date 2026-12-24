@@ -40,6 +40,7 @@ import type { Role } from './lib/config'
 import { mcpKey, parsePluginList, prettyServer, serverOfTool } from './lib/core'
 import { bar, styledBar, clockTime, contextPercent, costBuckets, fmtDuration, fmtPct, fmtTokens, fmtUsd, isNum, level, minutesLeft, prettyModel, ring, shortPath, sparkline } from './lib/core'
 import { STATE_WORDS, t } from './lib/i18n'
+import type { Strings } from './lib/i18n'
 import { BASIC, findAddOn, findTheme } from './lib/packs'
 import type { AddOn, Look, Skin, Theme } from './lib/packs'
 import type { SceneData } from './lib/scene'
@@ -139,6 +140,32 @@ async function askAddOn($: $, theme: Theme): Promise<AddOn | null> {
   if (all.length < 2 || all.length > MAX_CHOICES) return null
   try {
     return findAddOn(theme, await $.ui.ask(s.addonQuestion(theme.title), { options: all.map(a => a.name), header: theme.title.slice(0, 12) })) ?? null
+  } catch {
+    return null
+  }
+}
+
+/** What each choice of a /cockpit:cmd question does, by its label; undefined for any other question. */
+function cmdHints(s: Strings, question: string): Record<string, string> | undefined {
+  if (question === s.cmdFamilyQuestion) return Object.fromEntries(s.cmdFamilies.map(f => [f.name, Object.keys(f.commands).join(', ')]))
+  const family = s.cmdFamilies.find(f => s.cmdQuestion(f.name) === question)
+  return family && { ...family.commands, [s.cmdBack]: s.cmdBackHint }
+}
+
+/**
+ * Asks which of cockpit's commands to run, in Claude's own question, the one thing an app gives the
+ * arrows to without a click: a family, then a command. What is typed instead of picked is taken as a
+ * command line. Null when it was left, or when nobody can be asked.
+ */
+async function askCommand($: $, s: Strings): Promise<string | null> {
+  const ask = (question: string, header: string) => $.ui.ask(question, { options: Object.keys(cmdHints(s, question) ?? {}), header })
+  try {
+    for (;;) {
+      const picked = await ask(s.cmdFamilyQuestion, 'cockpit')
+      const family = s.cmdFamilies.find(f => f.name === picked)
+      const answer = family ? await ask(s.cmdQuestion(family.name), family.name) : picked
+      if (answer !== s.cmdBack) return answer.trim().replace(/^\/?(?:cockpit:)?/, '')
+    }
   } catch {
     return null
   }
@@ -252,6 +279,7 @@ const CMD = {
   pins: 'cockpit:pins',
   compress: 'cockpit:compress',
   prompt: 'cockpit:prompt',
+  cmd: 'cockpit:cmd',
 } as const
 
 // Module values: they start over at each reload, which session.start refills.
@@ -296,6 +324,131 @@ let lastFile: string | undefined
 
 /** Runs work in the background; a failure there (the session ended) is dropped. */
 const bg = (p: Promise<unknown>) => void p.catch(() => undefined)
+
+/** The band: full, reduced or hidden; the next of them when none is named. */
+async function runBar($: $, args: string): Promise<string> {
+  const s = t((await read($, configAtom)).lang)
+  const word = args.toLowerCase()
+  const current = await read($, topStateAtom)
+  const target = word === '' ? NEXT_STATE[current] : STATE_WORDS[word]
+  if (!target) return s.stateUsage
+  await update($, topStateAtom, () => target)
+  await $.store.set('topState', target)
+  return s.stateSet(s.stateNames[target])
+}
+
+/** Shows the draft the person wrote first, and puts it back in an empty box. */
+async function runDraft($: $): Promise<string> {
+  const s = t((await read($, configAtom)).lang)
+  const draft = await read($, lastDraftAtom)
+  if (!draft) return s.noDraft
+  let isBack = false
+  try {
+    if (!(await $.prompt.read()).text.trim()) isBack = (await $.prompt.fill({ text: draft, mode: 'replace' })).isFilled
+  } catch {
+    // no prompt box: the output still shows it
+  }
+  return `${s.draftTitle}\n\n${draft}${isBack ? `\n\n${s.draftBack}` : ''}`
+}
+
+/** Lists the themes, or puts one on. */
+async function runTheme($: $, args: string): Promise<string> {
+  // Read again: a theme may have been installed or removed since.
+  const cfg = await loadConfig($)
+  const s = t(cfg.lang)
+  const typed = args
+  if (typed) {
+    const { theme, addon } = findTheme(allThemes(), typed)
+    if (!theme) return s.themeUnknown(typed, Object.keys(allThemes()).join(', '))
+    return await chooseTheme($, theme, addon)
+  }
+  const line = (th: Theme) => {
+    const others = Object.values(th.addons)
+    return `${th.name === cfg.theme ? '●' : '○'} ${th.name.padEnd(10)} ${th.description[cfg.lang]}${others.length > 1 ? `\n  ${' '.repeat(10)} AddOns : ${others.map(a => `${a.name}${th.name === cfg.theme && a.id === skinOf(cfg).id ? ' ●' : ''}`).join(', ')}` : ''}`
+  }
+  const all = Object.values(allThemes())
+  const isLiving = (th: Theme) => Object.values(th.addons).some(a => a.look)
+  const living = all.filter(isLiving).map(line)
+  const plain = all.filter(th => !isLiving(th)).map(line)
+  const part = (head: string, lines: string[]) => (lines.length ? ['', head, ...lines] : [])
+  return [s.themesHead, ...part(s.themesLiving, living), ...part(s.themesPlain, plain), '', all.length > 1 ? s.themeFilesHint : s.themesNone].join('\n')
+}
+
+/** Chooses among the AddOns of the theme that is on. */
+async function runAddOn($: $, args: string): Promise<string> {
+  const cfg = await loadConfig($)
+  const s = t(cfg.lang)
+  const { theme, id } = skinOf(cfg)
+  const typed = args
+  if (typed) return await chooseTheme($, theme, typed)
+  const kept = await askAddOn($, theme)
+  if (kept) return await chooseTheme($, theme, kept.id)
+  return [s.addonsHead(theme.title), ...Object.values(theme.addons).map(a => `${a.id === id ? '●' : '○'} ${a.name}${a.description[cfg.lang] ? `, ${a.description[cfg.lang]}` : ''}`)].join('\n')
+}
+
+/** Shows the settings, or changes one. */
+async function runSettings($: $, args: string): Promise<string> {
+  const cfg = await read($, configAtom)
+  const s = t(cfg.lang)
+  if (!args) {
+    const problems = await read($, problemsAtom)
+    const tail = problems.length ? ['', s.configProblems, ...problems.map(p => `- ${p}`)] : []
+    return [s.configPath(await configFile($)), '', JSON.stringify(cfg, null, 2), ...tail].join('\n')
+  }
+  const [first = '', ...rest] = args.split(/\s+/)
+  if (first === 'reset' && rest[0]) {
+    const problem = await writeSettings($, [[rest[0], undefined]])
+    return problem ?? s.configRemoved(rest[0])
+  }
+  if (!rest.length) return s.configUsage
+  const value = parseValue(rest.join(' '))
+  const problem = await writeSettings($, [[first, value]])
+  return problem ?? s.configSet(first, JSON.stringify(value))
+}
+
+/** Lists the pins, or takes some off. */
+async function runPins($: $, args: string): Promise<string> {
+  const s = t((await read($, configAtom)).lang)
+  const list = await read($, pinsAtom)
+  const [word = '', n] = args.toLowerCase().split(/\s+/)
+  if (word === 'vider' || word === 'clear') {
+    await savePins($, [])
+    return s.pinsCleared
+  }
+  if (word === 'retirer' || word === 'remove') {
+    const i = Number(n) - 1
+    if (!Number.isInteger(i) || i < 0 || i >= list.length) return s.pinsUsage
+    await savePins($, list.filter((_, k) => k !== i))
+    return s.pinRemoved(i + 1)
+  }
+  if (word) return s.pinsUsage
+  if (list.length === 0) return s.pinsNone
+  return [s.pinsHeadCmd, ...list.map((p, i) => `${i + 1}. ${p.title} (${p.text.length} car., ${p.source})`)].join('\n')
+}
+
+/** What a command of cockpit's own does, and the text it shows; the two others are prompts for Claude. */
+async function runOwn($: $, command: string, args: string): Promise<string | void> {
+  switch (command) {
+    case CMD.bar:
+      return runBar($, args)
+    case CMD.draft:
+      return runDraft($)
+    case CMD.theme:
+      return runTheme($, args)
+    case CMD.addon:
+      return runAddOn($, args)
+    case CMD.import:
+      return runImport($, args)
+    case CMD.settings:
+      return runSettings($, args)
+    case CMD.pins:
+      return runPins($, args)
+    case CMD.compress:
+      return openReview($)
+    case CMD.doctor:
+      return doctor($)
+  }
+}
 
 /** Command output the person sees and the model never reads. */
 const display = { isTextDisplayOnly: true } as const
@@ -441,111 +594,34 @@ export const register: Register = on => {
   })
 
   // --------------------------------------------------------------- commands
-  on('command.run', { command: CMD.bar }, async ($, e) => {
+  on('command.run', { command: [CMD.bar, CMD.draft, CMD.theme, CMD.addon, CMD.import, CMD.settings, CMD.pins, CMD.compress, CMD.doctor] }, async ($, e) => {
+    const text = await runOwn($, e.command, (e.args ?? '').trim())
+    return text === undefined ? { ...display } : { text, ...display }
+  })
+
+  // The directory of the commands: one is picked, and runs.
+  on('command.run', { command: CMD.cmd }, async $ => {
     const s = t((await read($, configAtom)).lang)
-    const word = (e.args ?? '').trim().toLowerCase()
-    const current = await read($, topStateAtom)
-    const target = word === '' ? NEXT_STATE[current] : STATE_WORDS[word]
-    if (!target) return { text: s.stateUsage, ...display }
-    await update($, topStateAtom, () => target)
-    await $.store.set('topState', target)
-    return { text: s.stateSet(s.stateNames[target]), ...display }
-  })
-
-  on('command.run', { command: CMD.draft }, async $ => {
-    const s = t((await read($, configAtom)).lang)
-    const draft = await read($, lastDraftAtom)
-    if (!draft) return { text: s.noDraft, ...display }
-    let isBack = false
-    try {
-      if (!(await $.prompt.read()).text.trim()) isBack = (await $.prompt.fill({ text: draft, mode: 'replace' })).isFilled
-    } catch {
-      // no prompt box: the output still shows it
+    const line = await askCommand($, s)
+    if (!line) return { ...display }
+    const [, name = '', args = ''] = /^(\S+)\s*([^]*)$/.exec(line) ?? []
+    if (!s.cmdFamilies.some(f => Object.hasOwn(f.commands, name))) return { text: s.cmdUnknown(name), ...display }
+    if (name === 'prompt' && !args) {
+      // It rewrites what follows it: the person writes that first.
+      await $.prompt.fill({ text: `/${CMD.prompt} `, mode: 'replace' }).catch(() => undefined)
+      return { text: s.cmdDraftFirst, ...display }
     }
-    return { text: `${s.draftTitle}\n\n${draft}${isBack ? `\n\n${s.draftBack}` : ''}`, ...display }
-  })
-
-  on('command.run', { command: CMD.theme }, async ($, e) => {
-    // Read again: a theme may have been installed or removed since.
-    const cfg = await loadConfig($)
-    const s = t(cfg.lang)
-    const typed = (e.args ?? '').trim()
-    if (typed) {
-      const { theme, addon } = findTheme(allThemes(), typed)
-      if (!theme) return { text: s.themeUnknown(typed, Object.keys(allThemes()).join(', ')), ...display }
-      return { text: await chooseTheme($, theme, addon), ...display }
+    const command = `cockpit:${name}`
+    if (name === 'prompt' || name === 'transfert') {
+      // Claude's to answer. A command cannot start another while it runs: this one goes once it is over.
+      if (name === 'prompt') pendingFill = true
+      $.clock.after(50, () => bg($.command.run({ command, args })))
+      return { ...display }
     }
-    const line = (th: Theme) => {
-      const others = Object.values(th.addons)
-      return `${th.name === cfg.theme ? '●' : '○'} ${th.name.padEnd(10)} ${th.description[cfg.lang]}${others.length > 1 ? `\n  ${' '.repeat(10)} AddOns : ${others.map(a => `${a.name}${th.name === cfg.theme && a.id === skinOf(cfg).id ? ' ●' : ''}`).join(', ')}` : ''}`
-    }
-    const all = Object.values(allThemes())
-    const isLiving = (th: Theme) => Object.values(th.addons).some(a => a.look)
-    const living = all.filter(isLiving).map(line)
-    const plain = all.filter(th => !isLiving(th)).map(line)
-    const part = (head: string, lines: string[]) => (lines.length ? ['', head, ...lines] : [])
-    return { text: [s.themesHead, ...part(s.themesLiving, living), ...part(s.themesPlain, plain), '', all.length > 1 ? s.themeFilesHint : s.themesNone].join('\n'), ...display }
+    // Run here: a plugin's own hooks do not hear the commands it calls.
+    const text = await runOwn($, command, args)
+    return { text: `❯ /${command}${args && ` ${args}`}${text ? `\n${text}` : ''}`, ...display }
   })
-
-  // The AddOns of the theme that is on.
-  on('command.run', { command: CMD.addon }, async ($, e) => {
-    const cfg = await loadConfig($)
-    const s = t(cfg.lang)
-    const { theme, id } = skinOf(cfg)
-    const typed = (e.args ?? '').trim()
-    if (typed) return { text: await chooseTheme($, theme, typed), ...display }
-    const kept = await askAddOn($, theme)
-    if (kept) return { text: await chooseTheme($, theme, kept.id), ...display }
-    return { text: [s.addonsHead(theme.title), ...Object.values(theme.addons).map(a => `${a.id === id ? '●' : '○'} ${a.name}${a.description[cfg.lang] ? `, ${a.description[cfg.lang]}` : ''}`)].join('\n'), ...display }
-  })
-
-  on('command.run', { command: CMD.import }, async ($, e) => ({ text: await runImport($, (e.args ?? '').trim()), ...display }))
-
-  on('command.run', { command: CMD.settings }, async ($, e) => {
-    const cfg = await read($, configAtom)
-    const s = t(cfg.lang)
-    const args = (e.args ?? '').trim()
-    if (!args) {
-      const problems = await read($, problemsAtom)
-      const tail = problems.length ? ['', s.configProblems, ...problems.map(p => `- ${p}`)] : []
-      return { text: [s.configPath(await configFile($)), '', JSON.stringify(cfg, null, 2), ...tail].join('\n'), ...display }
-    }
-    const [first = '', ...rest] = args.split(/\s+/)
-    if (first === 'reset' && rest[0]) {
-      const problem = await writeSettings($, [[rest[0], undefined]])
-      return { text: problem ?? s.configRemoved(rest[0]), ...display }
-    }
-    if (!rest.length) return { text: s.configUsage, ...display }
-    const value = parseValue(rest.join(' '))
-    const problem = await writeSettings($, [[first, value]])
-    return { text: problem ?? s.configSet(first, JSON.stringify(value)), ...display }
-  })
-
-  on('command.run', { command: CMD.pins }, async ($, e) => {
-    const s = t((await read($, configAtom)).lang)
-    const list = await read($, pinsAtom)
-    const [word = '', n] = (e.args ?? '').trim().toLowerCase().split(/\s+/)
-    if (word === 'vider' || word === 'clear') {
-      await savePins($, [])
-      return { text: s.pinsCleared, ...display }
-    }
-    if (word === 'retirer' || word === 'remove') {
-      const i = Number(n) - 1
-      if (!Number.isInteger(i) || i < 0 || i >= list.length) return { text: s.pinsUsage, ...display }
-      await savePins($, list.filter((_, k) => k !== i))
-      return { text: s.pinRemoved(i + 1), ...display }
-    }
-    if (word) return { text: s.pinsUsage, ...display }
-    if (list.length === 0) return { text: s.pinsNone, ...display }
-    return { text: [s.pinsHeadCmd, ...list.map((p, i) => `${i + 1}. ${p.title} (${p.text.length} car., ${p.source})`)].join('\n'), ...display }
-  })
-
-  on('command.run', { command: CMD.compress }, async $ => {
-    await openReview($)
-    return { ...display }
-  })
-
-  on('command.run', { command: CMD.doctor }, async $ => ({ text: await doctor($), ...display }))
 
 
   // ------------------------------------------- the draft row in the conversation
@@ -637,13 +713,15 @@ export const register: Register = on => {
     )
   })
 
-  // `$.ui.ask` takes the choices' names alone: the question about a theme's AddOns, and no
-  // other, is drawn with what each does and a small picture of it.
+  // `$.ui.ask` takes the choices' names alone: cockpit's own questions, and no other, are drawn
+  // with what each choice does, and a small picture of it for an AddOn.
   on('ui.render', { component: 'AskUserQuestion' }, async ($, e, next) => {
     const cfg = await read($, configAtom)
     const s = t(cfg.lang)
     const [q, ...others] = e.props.questions as { question?: string; options?: { label: string }[] }[]
     const { theme, id } = skinOf(cfg)
+    const hints = q?.question && others.length === 0 ? cmdHints(s, q.question) : undefined
+    if (q && hints) return next({ ...e, props: { ...e.props, questions: [{ ...q, options: (q.options ?? []).map(o => ({ ...o, description: hints[o.label] ?? '' })) }] } })
     if (!q || others.length > 0 || q.question !== s.addonQuestion(theme.title)) return next(e)
     const options = (q.options ?? []).map(o => {
       const a = Object.values(theme.addons).find(x => x.name === o.label)

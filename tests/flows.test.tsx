@@ -1,7 +1,9 @@
 // Whole flows: settings commands, the cold-cache guard, the compaction with pins.
 
 import { describe, expect, mock, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
+import { t } from '../hooks/lib/i18n'
 import { BAND, CONFIG, T0, world } from './helpers'
 
 const start = { cwd: '/home/me/code/app', surface: 'terminal', isInteractive: true }
@@ -27,6 +29,72 @@ function people(on: On, pick: (labels: string[], question: string) => string) {
   })
   return { toasts, asked }
 }
+
+describe('/cockpit:cmd', () => {
+  const NAMES = ['theme', 'ao', 'import', 'bar', 'settings', 'doctor', 'compress', 'pins', 'transfert', 'prompt', 'draft']
+  /** Answers the questions one after the other, then leaves; records the commands cockpit leaves to Claude, and what the box was filled with. */
+  const visit = async ($: Engine, on: On, answers: string[]) => {
+    const ran: string[] = []
+    const filled: string[] = []
+    for (const name of NAMES)
+      on('command.run', { command: `cockpit:${name}` }, (_, e) => {
+        ran.push(`${e.command} ${e.args}`.trim())
+        return { text: '' }
+      })
+    on('prompt.fill', (_, e) => {
+      filled.push(e.text)
+      return { isFilled: true, text: e.text, cursor: e.text.length } as never
+    })
+    const offered: string[][] = []
+    const { asked } = people(on, labels => {
+      offered.push(labels)
+      const next = answers.shift()
+      if (next === undefined) throw new Error('left')
+      return next
+    })
+    const { clock, files } = world(on)
+    await $.session.start(start as never)
+    const run = async () => {
+      const r = (await $.command.run({ command: 'cockpit:cmd', args: '' } as never)) as { text?: string }
+      await clock.advance(100)
+      await clock.settle()
+      return r.text ?? ''
+    }
+    return { ran, filled, offered, asked, files, run, text: await run() }
+  }
+
+  test('a family, then a command: it runs as if it had been typed', async ($, on) => {
+    const r = await visit($, on, ['Barre', '‹ Retour', 'Contexte', 'transfert'])
+    expect(r.asked).toEqual(['Quelle famille de commandes ?', 'Barre : quelle commande lancer ?', 'Quelle famille de commandes ?', 'Contexte : quelle commande lancer ?'])
+    expect(r.offered[3]).toEqual(['compress', 'pins', 'transfert', '‹ Retour'])
+    expect(r.ran).toEqual(['cockpit:transfert'])
+  })
+  test('typed instead of picked, with what follows it', async ($, on) => {
+    const r = await visit($, on, ['/cockpit:theme kintsugi porcelaine', 'prompt refais la page', 'Contexte', 'pins'])
+    expect(r.text).toMatch(/^❯ \/cockpit:theme kintsugi porcelaine\nThème Kintsugi appliqué/)
+    expect(JSON.parse(r.files[CONFIG] ?? '{}')).toEqual({ theme: 'kintsugi', addon: 'porcelaine' })
+    await r.run()
+    expect(r.ran).toEqual(['cockpit:prompt refais la page'])
+    expect(await r.run()).toMatch(/^❯ \/cockpit:pins\n/)
+  })
+  test('left, unknown, or prompt with no draft yet: nothing runs', async ($, on) => {
+    const answers = ['Brouillon', 'prompt']
+    const r = await visit($, on, answers)
+    expect(r.ran).toEqual([])
+    expect(r.filled).toEqual(['/cockpit:prompt '])
+    answers.push('constructor')
+    expect(await r.run()).toMatch(/« constructor » introuvable/)
+    expect(await r.run()).toBe('')
+    expect(r.ran).toEqual([])
+  })
+  test('every command has its place, and no question holds more than four choices', async () => {
+    for (const lang of ['fr', 'en'] as const) {
+      const { cmdFamilies } = t(lang)
+      expect(cmdFamilies.flatMap(f => Object.keys(f.commands))).toEqual(NAMES)
+      expect(Math.max(cmdFamilies.length, ...cmdFamilies.map(f => Object.keys(f.commands).length + 1))).toBe(4)
+    }
+  })
+})
 
 describe('settings commands', () => {
   test('/cockpit:settings writes a valid value and refuses an incoherent one', async ($, on) => {
