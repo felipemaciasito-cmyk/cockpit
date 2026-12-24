@@ -71,7 +71,7 @@ export function world(on: On, w: World = {}) {
   })
   on('fs.read', (_, e) => {
     const path = e.path
-    if (path in files) return { value: files[path] } as never
+    if (path in files) return { value: (e as { as?: string }).as === 'bytes' ? { base64: files[path] } : files[path] } as never
     const [, kind, name] = /\/cockpit-(theme|addon)-([^/]+)\/cockpit-\1\.json$/.exec(path) ?? []
     if (name && paths().includes(path)) return { value: (kind === 'theme' ? THEMES : ADDONS)[name] } as never
     throw new Error(`ENOENT: ${path}`)

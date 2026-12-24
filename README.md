@@ -87,7 +87,7 @@ Cette demande passe par un tour du modèle : elle consomme ta limite d'utilisati
 | `/cockpit:transfert` | Préparation du transfert de conversation (voir plus haut). |
 | `/cockpit:brouillon` | Réaffiche ton brouillon d'origine et le remet dans la saisie si elle est vide. |
 | `/cockpit:theme [nom] [AddOn]` | Liste les thèmes installés ou en applique un. |
-| `/cockpit:theme import` | Essaie le thème `.json` joint au message. |
+| `/cockpit:theme import` | Importe pour cette session les thèmes et AddOns joints au message (`.skill`, `.zip` ou `.json`). `/cockpit:addon import` fait la même chose. |
 | `/cockpit:addon [nom]` | Choisit un AddOn du thème actuel (aussi `/cockpit:ao` et `/cockpit:addo`). |
 | `/cockpit:config [réglage valeur \| reset réglage]` | Affiche ou modifie un réglage. |
 | `/cockpit:doctor` | Diagnostic : réglages, seuil de compaction, git, gh, épingles. |
@@ -188,14 +188,14 @@ Seize thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les c
 
 **Garder un thème dans les sessions cloud :** chaque nouvelle session cloud démarre sur une machine neuve, sans tes réglages. Ajoute la variable `COCKPIT_THEME` (par exemple `thermique`, ou `thermique bandes`) à ton environnement cloud : cockpit la lit quand aucun thème n'a été choisi dans la session.
 
-### Essayer un thème sans l'installer
+### Essayer un thème ou un AddOn sans l'installer
 
-1. Dans une conversation Claude Code, joins le fichier `.json` du thème à ton message.
-2. Écris `/cockpit:theme import`, puis envoie.
+1. Dans une conversation Claude Code, joins le fichier à ton message : `Thm. Kintsugi.skill`, `AdO. Porcelaine.skill`, ou `cockpit.zip` pour tout avoir d'un coup.
+2. Écris `/cockpit:theme import` (ou `/cockpit:addon import`, c'est pareil), puis envoie.
 
-On peut aussi donner un chemin (`/cockpit:theme import /chemin/theme.json`) ou coller le contenu du fichier après la commande. Un thème ne peut pas lancer de code. S'il a un défaut, il est refusé en entier et cockpit dit où est le problème.
+On peut aussi donner un chemin (`/cockpit:theme import /chemin/Thm. Kintsugi.skill`) ou coller le contenu d'un `.json` après la commande. Un AddOn a besoin de son thème, installé ou importé avant lui. Un thème ne peut pas lancer de code. S'il a un défaut, il est refusé et cockpit dit où est le problème.
 
-Un thème importé est rangé dans `~/.claude/cockpit/themes/`. Dans une session cloud, il disparaît avec la session : pour le garder, il faut l'installer comme skill.
+Un import est rangé dans `~/.claude/cockpit/themes/`. Dans une session cloud, il disparaît avec la session : pour garder un thème ou un AddOn, il faut enregistrer son fichier `.skill` dans son compte.
 
 ## Limites connues
 

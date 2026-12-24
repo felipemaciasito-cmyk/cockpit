@@ -6,7 +6,7 @@ Dernière mise à jour : 22 décembre 2026.
 
 **cockpit** est un plugin (mod d'interface) pour Claude Code. Il ajoute une barre au-dessus de la zone de saisie : jauges du contexte et des limites 5 h et 7 j, état du cache, boutons. S'y ajoutent une ligne de détails, une revue avant compaction, des alertes, la préparation d'un transfert de conversation et une gestion des plugins et connecteurs. Le dépôt est public : `felipemaciasito-cmyk/cockpit`, sous licence Elastic 2.0.
 
-## État actuel (version 0.5.0, branche `main`)
+## État actuel (version 0.5.1, branche `main`)
 
 ### Barre du dessus (jauges et boutons)
 
@@ -41,7 +41,7 @@ Dernière mise à jour : 22 décembre 2026.
 - **Pas de code dans un thème :** le moteur des mods interdit `eval`. Les dessins sont des formules (`hooks/lib/formula.ts`) et des calques (`hooks/lib/scene.ts`) ; `hooks/lib/packs.ts` lit les packs. `looks.ts` n'existe plus.
 - **Les champs de pixels sont compilés en WebAssembly** (`writeField`, `$.wasm.compile` dans `liveScene`, `actions.ts`) : le moteur des mods exécute le JavaScript 13 à 20 fois plus lentement que Node (mesuré), donc ne jamais juger une vitesse dans Node. Par image, au pic, dans ce moteur : Bayer environ 45 ms (55 avant), Thermique environ 22 à 28 ms (75 avant).
 - Les 5 dessins ont été comparés à ceux de la 0.1.33, pixel par pixel, à trois moments : 0,6 % de pixels différents au plus.
-- **Import :** `/cockpit:theme import` (`importPack`) prend le JSON collé, un chemin, le dernier `.json` nommé dans un message, ou le plus récent dans `~/.claude/uploads`, `/mnt/user-data/uploads` ou `~/uploads`. Le pack est vérifié en le dessinant (`checkTheme`), puis écrit dans `~/.claude/cockpit/themes/`. Un pack d'un thème existant ajoute ses AddOns (`mergePacks`). Vérifié avec le vrai Claude Code en ligne de commande. **Non vérifié :** où Safari dépose un `.json` joint, et si une commande « / » part avec un fichier joint.
+- **Import (0.5.1) :** `/cockpit:theme import`, ou `addon`, `ao`, `addo` (`importThemes`, `actions.ts`), prend un `.skill`, un `.zip` (même un ZIP de `.skill`) ou un `.json` : collé, par son chemin, le dernier nommé dans un message, ou le plus récent dans `~/.claude/uploads`, `/mnt/user-data/uploads` ou `~/uploads`. Les archives sont lues sans rien écrire sur le disque (`hooks/lib/unzip.ts`, le moteur n'a pas de décompression). Les thèmes passent avant les AddOns ; chacun est vérifié en le dessinant, puis écrit dans `~/.claude/cockpit/themes/` (`essai.json`, `essai.calme.json`). Il dure le temps de la session cloud : un plugin ne peut pas ajouter un skill au compte. Vérifié avec le vrai Claude Code en ligne de commande, ZIP entier compris. **Non vérifié :** où Safari dépose un fichier joint, et si une commande « / » part avec lui.
 - **Vocabulaire (l'utilisateur m'a repris là-dessus, ne plus confondre) :** *cockpit* = le plugin, un seul. *Thème* = un fichier à part, installé **comme un skill**. *AddOn* = une déclinaison d'un thème : le même décor, présenté autrement ; un décor différent est un autre thème. Ne pas dire « pack » ni « plugin » pour un thème.
 - **Thèmes hors de cockpit (0.4.0, choix 1A et 2A de l'utilisateur) :** cockpit ne garde que `auto`. Un thème est un skill avec un `cockpit-theme.json` à côté de son `SKILL.md` (`themes/<nom>/`). `installedThemes` (`actions.ts`) les cherche dans `~/.claude/skills/synced/*/` (compte claude.ai), `~/.claude/skills` et `.claude/skills` ; `/cockpit:theme` et `/cockpit:ao` les relisent à chaque appel. Depuis la 0.5.0, un AddOn est aussi un skill à part (`addons/<nom>/cockpit-addon.json`) ; sans son thème, il attend (`loneAddOns`). **Noms des fichiers voulus par l'utilisateur :** `Thm. Nom.skill` pour un thème, `AdO. Nom.skill` pour un AddOn, rangés dans un ZIP. `scripts/build.sh` les écrit dans `dist/`. La 0.3.0, où chaque thème était un plugin, a été refusée. **Non vérifié :** l'enregistrement d'un `.skill` depuis Safari et son arrivée dans une nouvelle session. Chaque skill installé ajoute sa description (une phrase) au contexte de Claude.
 - **Tests :** ils ne peuvent pas lire de `.json` ; `scripts/themes.sh` recopie ceux de `themes/` dans `tests/installed.ts` (lancé par `scripts/version.sh`).
@@ -103,7 +103,7 @@ Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `
 - `hooks/lib/version.ts` et `scripts/version.sh` : numéro de version.
 - `types/index.d.ts` : contrat d'état (`PluginState.cockpit`).
 - `commands/*.md` : les commandes `/cockpit:*`.
-- `tests/*.test.ts(x)` : 98 tests.
+- `tests/*.test.ts(x)` : 101 tests.
 - `README.md` : documentation en français.
 
 ## Commandes utiles

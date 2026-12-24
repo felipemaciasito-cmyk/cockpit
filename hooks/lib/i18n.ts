@@ -2,6 +2,9 @@
 
 import type { Lang } from '../../types'
 
+const IMPORT_LASTS = 'Dans une session cloud, un import disparaît avec la session. Pour garder un thème ou un AddOn, enregistre son fichier .skill dans ton compte.'
+const IMPORT_LASTS_EN = 'In a cloud session, an import goes away with the session. To keep a theme or an AddOn, save its .skill file to your account.'
+
 const fr = {
   context: 'Contexte',
   contextShort: 'ctx',
@@ -158,18 +161,21 @@ const fr = {
   importNone: (looked: string[]) =>
     [
       'Aucun thème trouvé. Trois façons d’importer :',
-      '- joins le fichier .json à ton message, avec /cockpit:theme import ;',
-      '- donne son chemin : /cockpit:theme import /chemin/du/theme.json ;',
-      '- colle le contenu du fichier après la commande.',
+      '- joins le fichier (.skill, .zip ou .json) à ton message, avec /cockpit:theme import ;',
+      '- donne son chemin : /cockpit:theme import /chemin/du/fichier.skill ;',
+      '- colle le contenu d’un .json après la commande.',
       `(Dossiers regardés : ${looked.join(', ')})`,
     ].join('\n'),
-  importRefused: (problems: string[]) => ['Thème refusé, rien n’a changé :', ...problems.map(p => `- ${p}`)].join('\n'),
-  importDone: (theme: string, isNew: boolean, names: string[], shown: string) =>
-    `${isNew ? `Thème ${theme} importé` : `Thème ${theme} mis à jour`} : ${names.length} AddOn${names.length > 1 ? 's' : ''} (${names.join(', ')}). ${shown} est appliqué.\nDans une session cloud, il disparaît avec la session : pour le garder, installe-le comme skill (demande à Claude d’en faire un fichier cockpit-theme-….skill).`,
+  importRefused: (problems: string[]) => ['Import refusé, rien n’a changé :', ...problems.map(p => `- ${p}`)].join('\n'),
+  importPartly: (problems: string[]) => ['Refusés :', ...problems.map(p => `- ${p}`)].join('\n'),
+  importDone: (theme: string, isNew: boolean, names: string[], shown: string, addons?: string[]) =>
+    `${addons ? `AddOn${addons.length > 1 ? 's' : ''} ${addons.join(', ')} ajouté${addons.length > 1 ? 's' : ''} au thème ${theme}` : `Thème ${theme} ${isNew ? 'importé' : 'mis à jour'}`}. AddOns : ${names.join(', ')}. ${shown} est appliqué.\n${IMPORT_LASTS}`,
+  importMany: (themes: string[], addons: string[], first: string) =>
+    [`${themes.length} thème${themes.length > 1 ? 's' : ''} importé${themes.length > 1 ? 's' : ''} : ${themes.join(', ')}.`, ...(addons.length ? [`${addons.length} AddOn${addons.length > 1 ? 's' : ''} : ${addons.join(', ')}.`] : []), `Pour en mettre un : /cockpit:theme ${first}. La liste : /cockpit:theme`, IMPORT_LASTS].join('\n'),
   themesLiving: 'Barre et fond de l’app :',
   themesPlain: 'Barre seule, sans fond :',
   themeUnknown: (n: string, known: string) => `Thème « ${n} » introuvable. Un thème s’installe comme un skill : enregistre son fichier cockpit-theme-….skill.\nInstallés : ${known}`,
-  themeFilesHint: 'Ajouter un thème ou un AddOn : enregistre son skill. L’essayer sans l’installer : /cockpit:theme import, avec son cockpit-theme.json joint au message.',
+  themeFilesHint: 'Ajouter un thème ou un AddOn : enregistre son skill. L’essayer sans l’installer : /cockpit:theme import, avec son fichier joint au message (.skill, .zip ou .json).',
   themesNone: 'Aucun thème installé. Un thème s’installe comme un skill (cockpit-theme-….skill) ; cockpit le trouve tout seul.',
   configPath: (p: string) => `Fichier : ${p}`,
   configSet: (k: string, v: string) => `${k} = ${v}`,
@@ -336,18 +342,19 @@ const en: Strings = {
   importNone: looked =>
     [
       'No theme found. Three ways to import one:',
-      '- join the .json file to your message, with /cockpit:theme import;',
-      '- give its path: /cockpit:theme import /path/to/theme.json;',
-      '- paste the file’s content after the command.',
+      '- join the file (.skill, .zip or .json) to your message, with /cockpit:theme import;',
+      '- give its path: /cockpit:theme import /path/to/file.skill;',
+      '- paste the content of a .json after the command.',
       `(Folders looked in: ${looked.join(', ')})`,
     ].join('\n'),
-  importRefused: problems => ['Theme refused, nothing changed:', ...problems.map(p => `- ${p}`)].join('\n'),
-  importDone: (theme, isNew, names, shown) =>
-    `${isNew ? `Theme ${theme} imported` : `Theme ${theme} updated`}: ${names.length} AddOn${names.length > 1 ? 's' : ''} (${names.join(', ')}). ${shown} is on.\nIn a cloud session it goes away with the session: to keep it, install it as a skill (ask Claude to make it a cockpit-theme-….skill file).`,
+  importRefused: problems => ['Import refused, nothing changed:', ...problems.map(p => `- ${p}`)].join('\n'),
+  importPartly: problems => ['Refused:', ...problems.map(p => `- ${p}`)].join('\n'),
+  importDone: (theme, isNew, names, shown, addons) => `${addons ? `AddOn${addons.length > 1 ? 's' : ''} ${addons.join(', ')} added to theme ${theme}` : `Theme ${theme} ${isNew ? 'imported' : 'updated'}`}. AddOns: ${names.join(', ')}. ${shown} is on.\n${IMPORT_LASTS_EN}`,
+  importMany: (themes, addons, first) => [`${themes.length} theme${themes.length > 1 ? 's' : ''} imported: ${themes.join(', ')}.`, ...(addons.length ? [`${addons.length} AddOn${addons.length > 1 ? 's' : ''}: ${addons.join(', ')}.`] : []), `To put one on: /cockpit:theme ${first}. The list: /cockpit:theme`, IMPORT_LASTS_EN].join('\n'),
   themesLiving: 'Bar and app background:',
   themesPlain: 'Bar only, no background:',
   themeUnknown: (n, known) => `Theme “${n}” not found. A theme is installed as a skill: save its cockpit-theme-….skill file.\nInstalled: ${known}`,
-  themeFilesHint: 'Add a theme or an AddOn: save its skill. Try one without installing it: /cockpit:theme import, with its cockpit-theme.json joined to the message.',
+  themeFilesHint: 'Add a theme or an AddOn: save its skill. Try one without installing it: /cockpit:theme import, with its file joined to the message (.skill, .zip or .json).',
   themesNone: 'No theme installed. A theme is installed as a skill (cockpit-theme-….skill); cockpit finds it by itself.',
   configPath: p => `File: ${p}`,
   configSet: (k, v) => `${k} = ${v}`,

@@ -14,6 +14,8 @@ import { AUTO, BASIC, loneAddOns, mergePacks, packWithin, readPack, THEME_FILES,
 import type { Look, Pack, Skin, Theme } from './packs'
 import { compileScene } from './scene'
 import type { Runs, Scene } from './scene'
+import { bytesOf, themeFilesIn } from './unzip'
+import type { Found } from './unzip'
 
 // The values the drawings read (types/index.d.ts), declared where they are used so the checker can read them.
 const configAtom = atom({ plugin: 'cockpit', key: 'config' } as const, DEFAULTS as Config)
@@ -37,7 +39,7 @@ type $ = EngineInterface
 export const REVIEW_PANE = 'cockpit-review'
 
 // Module values: rebuilt at each load by session.start, never drawn from directly.
-let installed: Record<string, Pack> = {} // the themes installed as skills
+let known: Record<string, Pack> = {} // the themes installed as skills, and those imported over them
 const packFiles = new Map<string, { text: string } & ReturnType<typeof readPack>>() // as last read: an unchanged file keeps its compiled scenes
 let themes: Record<string, Theme> = { auto: AUTO }
 let themeProblems: string[] = []
@@ -112,9 +114,8 @@ export async function loadConfig($: $): Promise<Config> {
   const [envTheme, envAddOn] = ((await $.env.get('COCKPIT_THEME')) ?? '').trim().split(/[\s/]+/)
   const config = envTheme && fromFile.theme === DEFAULTS.theme && !/"theme"\s*:/.test(text ?? '') ? { ...fromFile, theme: envTheme, addon: envAddOn || BASIC } : fromFile
   themeProblems = []
-  installed = {}
-  await readPacks($, await installedThemes($), installed, themeProblems)
-  const packs = { ...installed }
+  const packs: Record<string, Pack> = {}
+  await readPacks($, await installedThemes($), packs, themeProblems)
   const dir = await themesDir($)
   const imported = (await $.fs.list(dir).catch(() => [])).map(e => e.name).filter(n => /\.json$/i.test(n))
   await readPacks($, imported.sort().map(n => `${dir}/${n}`), packs, themeProblems)
@@ -125,10 +126,11 @@ export async function loadConfig($: $): Promise<Config> {
       themeProblems.push(`AddOn ${lone.join(', ')} : installe d’abord son thème (skill cockpit-theme-${name})`)
       continue
     }
-    const r = themeFrom(pack, installed)
+    const r = themeFrom(pack, packs)
     themes[name] = r.theme
     themeProblems.push(...r.problems)
   }
+  known = packs
   if (!held(themes, config.theme)) problems.push(`theme : « ${config.theme} » n’est pas installé (skill cockpit-theme-${config.theme}). Installés : ${Object.keys(themes).join(', ')}`)
   const env = {
     TERM: await $.env.get('TERM'),
@@ -224,10 +226,10 @@ const TRIALS = [
 /** The app leaves out a drawing past 131,072 characters. */
 const MAX_SVG = 120_000
 
-/** Checks every AddOn of a theme by drawing it; the problems, none when it is sound. */
-async function checkTheme($: $, theme: Theme): Promise<string[]> {
+/** Checks these AddOns of a theme by drawing them; the problems, none when they are sound. */
+async function checkTheme($: $, theme: Theme, ids: readonly string[]): Promise<string[]> {
   const problems: string[] = []
-  for (const addon of Object.values(theme.addons)) {
+  for (const addon of Object.values(theme.addons).filter(a => ids.includes(a.id))) {
     try {
       addon.look?.sets()
     } catch (err) {
@@ -252,11 +254,20 @@ async function checkTheme($: $, theme: Theme): Promise<string[]> {
   return problems
 }
 
-/** The .json file a message names, however an app writes an attachment's path. */
-export const jsonPathIn = (text: string): string | undefined => /@?"([^"]+\.json)"/i.exec(text)?.[1] ?? /(?:^|\s)@?((?:\/|~\/|\.{1,2}\/)?[^\s"{}]+\.json)\b/i.exec(text)?.[1]
+/** The theme's file a message names (.json, .skill or .zip), however an app writes an attachment's path. */
+export const filePathIn = (text: string): string | undefined => /@?"([^"]+\.(?:json|skill|zip))"/i.exec(text)?.[1] ?? /(?:^|\s)@?((?:\/|~\/|\.{1,2}\/)?[^\s"{}]+\.(?:json|skill|zip))\b/i.exec(text)?.[1]
 
-/** Where the apps leave the files joined to a message; the newest pack found there, two folders deep. */
-async function newestPack($: $): Promise<{ path?: string; looked: string[] }> {
+/** The theme files in a file: itself, or what an archive holds. Rejects when it cannot be read. */
+async function filesAt($: $, path: string): Promise<Found[]> {
+  const name = path.split('/').pop() ?? path
+  if (/\.json$/i.test(name)) return [{ from: name, text: await $.fs.read(path) }]
+  const { base64 } = await $.fs.read(path, { as: 'bytes' })
+  // An archive may hold other .json files: only a theme's say so.
+  return themeFilesIn(bytesOf(base64), name).filter(f => packWithin(f.text) !== undefined)
+}
+
+/** Where the apps leave the files joined to a message; the newest that holds a theme, two folders deep. */
+async function newestFiles($: $): Promise<{ files: Found[]; looked: string[] }> {
   const home = (await $.env.get('HOME')) ?? ''
   const looked = [`${await configDir($)}/uploads`, '/mnt/user-data/uploads', `${home}/uploads`]
   const found: { path: string; at: number }[] = []
@@ -264,48 +275,77 @@ async function newestPack($: $): Promise<{ path?: string; looked: string[] }> {
     const entries = await $.fs.list(dir).catch(() => [])
     for (const e of entries) {
       if (e.kind === 'dir' && depth > 0) await walk(`${dir}/${e.name}`, depth - 1)
-      else if (e.kind === 'file' && /\.json$/i.test(e.name)) found.push({ path: `${dir}/${e.name}`, at: e.mtimeMs })
+      else if (e.kind === 'file' && /\.(json|skill|zip)$/i.test(e.name)) found.push({ path: `${dir}/${e.name}`, at: e.mtimeMs })
     }
   }
   for (const dir of looked) await walk(dir, 2)
   for (const f of found.sort((a, b) => b.at - a.at).slice(0, 20)) {
-    const text = await readText($, f.path)
-    if (text !== null && packWithin(text) && readPack(f.path, text).pack) return { path: f.path, looked }
+    const files = (await filesAt($, f.path).catch(() => [])).filter(x => readPack(x.from, x.text).pack?.cockpit !== undefined)
+    if (files.length) return { files, looked }
   }
-  return { looked }
+  return { files: [], looked }
 }
 
-export type Imported = { theme: Theme; addon: string; isNew: boolean } | { problems: string[] } | { looked: string[] }
+/** A file taken in: its theme as it now stands, the AddOn to show, and whether it brought the theme or an AddOn of it. */
+export type Taken = { theme: Theme; addon: string; isNew: boolean; isAddOn: boolean }
+export type Imported = { taken: Taken[]; problems: string[] } | { looked: string[] }
 
 /**
- * Imports a pack: written in `given`, in the file it names, in the one the last message named,
- * or in the newest one joined to a message. It is checked whole, then kept beside the person's
- * other packs; one for a theme already installed joins its AddOns. The caller applies it.
+ * Imports themes and AddOns: written in `given`, in the file it names, in the one the last
+ * message named, or in the newest one joined to a message; an archive may hold many. Each is
+ * checked whole, then kept beside the person's others: an AddOn joins its theme, installed,
+ * imported before or in the same archive. The caller applies them.
  */
-export async function importPack($: $, given: string, remembered: string | undefined): Promise<Imported> {
-  let text = packWithin(given) ?? null
-  let from = 'thème'
-  if (text === null) {
-    const named = jsonPathIn(given) ?? (given.trim() || remembered)
-    const { path, looked } = named ? { path: named, looked: [] } : await newestPack($)
-    if (!path) return { looked }
-    from = path
-    text = await readText($, path.replace(/^~(?=\/)/, (await $.env.get('HOME')) ?? '~'))
-    if (text === null) return { problems: [`${path} : fichier introuvable ou illisible`] }
+export async function importThemes($: $, given: string, remembered: string | undefined): Promise<Imported> {
+  const written = packWithin(given)
+  let files: Found[] = written === undefined ? [] : [{ from: 'thème', text: written }]
+  if (written === undefined) {
+    const bare = given.trim().replace(/^@?"([^"]*)"$/, '$1')
+    const named = (/^@?[~./].*\.(json|skill|zip)$/i.test(bare) && !bare.includes('"') ? bare.replace(/^@/, '') : filePathIn(given)) ?? (bare || remembered)
+    if (named) {
+      try {
+        files = await filesAt($, named.replace(/^~(?=\/)/, (await $.env.get('HOME')) ?? '~'))
+      } catch (err) {
+        const why = (err as Error).message
+        return { taken: [], problems: [`${named} : ${/ZIP|archive|gros/.test(why) ? why : 'fichier introuvable ou illisible'}`] }
+      }
+      if (files.length === 0) return { taken: [], problems: [`${named} : aucun thème dedans`] }
+    } else {
+      const newest = await newestFiles($)
+      if (newest.files.length === 0) return { looked: newest.looked }
+      files = newest.files
+    }
   }
-  const { pack, problem } = readPack(from.split('/').pop() ?? from, text)
-  if (!pack || pack.cockpit === undefined) return { problems: [problem ?? `${from} : ce n’est pas un thème cockpit (il manque "cockpit": 1)`] }
-  const whole = mergePacks(held(installed, pack.theme), pack)
-  const lone = loneAddOns(whole)
-  if (lone.length) return { problems: [`AddOn ${lone.join(', ')} : installe ou importe d’abord son thème, ${pack.theme}`] }
-  const { theme, problems } = themeFrom(whole, installed)
-  const wrong = [...problems, ...(await checkTheme($, theme))]
-  if (wrong.length) return { problems: wrong }
-  const isNew = !held(themes, theme.name)
-  await $.fs.write(`${await themesDir($)}/${theme.name}.json`, text)
-  // The AddOn to show: the pack's basic, or the first it adds to a theme already here.
-  const brought = Object.keys((pack.addons as Record<string, unknown> | undefined) ?? {})
-  return { theme, addon: brought.includes(BASIC) ? BASIC : (brought[0] ?? BASIC), isNew }
+
+  const problems: string[] = []
+  const read = files.flatMap(f => {
+    const { pack, problem } = readPack(f.from, f.text)
+    if (pack && pack.cockpit !== undefined) return [{ ...f, pack, lone: loneAddOns(pack) }]
+    problems.push(problem ?? `${f.from} : ce n’est pas un thème cockpit (il manque "cockpit": 1)`)
+    return []
+  })
+  const now = { ...known }
+  const taken: Taken[] = []
+  // The themes first: an AddOn of the same archive needs its own.
+  for (const { pack, text, lone } of read.sort((a, b) => Number(a.lone.length > 0) - Number(b.lone.length > 0))) {
+    const whole = mergePacks(held(now, pack.theme), pack)
+    if (loneAddOns(whole).length) {
+      problems.push(`AddOn ${lone.join(', ')} : installe ou importe d’abord son thème, ${pack.theme}`)
+      continue
+    }
+    const made = themeFrom(whole, now)
+    const brought = Object.keys((pack.addons as Record<string, unknown> | undefined) ?? {})
+    const wrong = [...made.problems, ...(await checkTheme($, made.theme, lone.length ? lone : [BASIC, ...brought]))]
+    if (wrong.length) {
+      problems.push(...wrong)
+      continue
+    }
+    await $.fs.write(`${await themesDir($)}/${[pack.theme, ...lone].join('.')}.json`, text)
+    now[pack.theme] = whole
+    taken.push({ theme: made.theme, addon: lone[0] ?? BASIC, isNew: !held(themes, pack.theme), isAddOn: lone.length > 0 })
+  }
+  // Each theme as its last file left it.
+  return { taken: taken.map(x => ({ ...x, theme: taken.findLast(y => y.theme.name === x.theme.name)?.theme ?? x.theme })), problems }
 }
 
 /** Loads what this session pinned and wrote, kept across restarts under its id. */

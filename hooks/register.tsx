@@ -8,8 +8,8 @@ import type { EngineInterface, Register, RenderNode } from 'claude-code'
 import type { Config, Connector, CostSample, Counters, Extensions, Gauges, GitInfo, IconSet, Level, Pin, PluginRow, Review, ToolRun, TopState } from '../types'
 import {
   allThemes,
-  importPack,
-  jsonPathIn,
+  filePathIn,
+  importThemes,
   liveScene,
   lookOf,
   applyMeasure,
@@ -292,8 +292,8 @@ let lastScene: { key: string; of?: object; svg: string } = { key: '', svg: '' }
 let sceneProblem: string | undefined
 /** What a still picture shows beside the context. */
 const STILL: SceneData = { ctx: 0, cacheMin: 0, isWorking: false, tools: 0, errors: 0, pulses: [], t: 0, energy: 0 }
-/** The last .json file a message named: what an import without a name takes. */
-let lastJson: string | undefined
+/** The last theme's file a message named: what an import without a name takes. */
+let lastFile: string | undefined
 
 /** Runs work in the background; a failure there (the session ended) is dropped. */
 const bg = (p: Promise<unknown>) => void p.catch(() => undefined)
@@ -346,11 +346,11 @@ export const register: Register = on => {
     if (e.command?.name === CMD.prompt) pendingFill = true
     const kind = e.origin?.kind
     // A file joined to a message shows as its path: a pack among them waits for an import.
-    const joined = jsonPathIn(e.text)
-    if (joined) lastJson = joined
+    const joined = filePathIn(e.text)
+    if (joined) lastFile = joined
     // An app that writes the path before the command hides it from Claude Code: cockpit runs it all the same.
     // Only file references may stand before it: a sentence that speaks of the command is a message like any other.
-    const [, given] = e.command ? [] : (/^(?:\s*@(?:"[^"]*"|\S+))+\s*\/cockpit:theme\s+import(?:er)?\b([^]*)$/i.exec(e.text) ?? [])
+    const [, given] = e.command ? [] : (/^(?:\s*@(?:"[^"]*"|\S+))+\s*\/cockpit:(?:theme|addon|addo|ao)\s+import(?:er)?\b([^]*)$/i.exec(e.text) ?? [])
     if (given !== undefined) return { drop: await runImport($, given) }
     if (e.command || e.isMeta || !(kind === undefined || kind === 'composer' || kind === 'sdk' || kind === 'bridge')) return next(e)
     return coldCacheGuard($, e.text, () => {
@@ -471,7 +471,7 @@ export const register: Register = on => {
     const cfg = await loadConfig($)
     const s = t(cfg.lang)
     const typed = (e.args ?? '').trim()
-    const [, given] = /^import(?:er)?\b\s*([^]*)$/i.exec(typed) ?? []
+    const given = importIn(typed)
     if (given !== undefined) return { text: await runImport($, given), ...display }
     if (typed) {
       const { theme, addon } = findTheme(allThemes(), typed)
@@ -496,6 +496,8 @@ export const register: Register = on => {
     const s = t(cfg.lang)
     const { theme, id } = skinOf(cfg)
     const typed = (e.args ?? '').trim()
+    const given = importIn(typed)
+    if (given !== undefined) return { text: await runImport($, given), ...display }
     if (typed) return { text: await chooseTheme($, theme, typed), ...display }
     const kept = await askAddOn($, theme)
     if (kept) return { text: await chooseTheme($, theme, kept.id), ...display }
@@ -1367,16 +1369,29 @@ async function chooseTheme($: $, theme: Theme, typed?: string): Promise<string> 
   return `${said}\n${refused ?? (kept ? s.addonKept(kept.name) : s.addonLeft(addon.name, theme.name, Object.keys(theme.addons)))}`
 }
 
-/** Imports a pack, puts its theme on, and says what came of it. */
+/** What follows “import” in a command's arguments; undefined when they say something else. */
+const importIn = (typed: string): string | undefined => /^import(?:er)?\b\s*([^]*)$/i.exec(typed)?.[1]
+
+/** Imports themes and AddOns, puts the theme on when they are all of one, and says what came of it. */
 async function runImport($: $, given: string): Promise<string> {
   const s = t((await read($, configAtom)).lang)
-  const r = await importPack($, given, lastJson)
+  const r = await importThemes($, given, lastFile)
   if ('looked' in r) return s.importNone(r.looked)
-  if ('problems' in r) return s.importRefused(r.problems)
-  lastJson = undefined
-  const names = Object.values(r.theme.addons).map(a => a.name)
-  const problem = await writeSettings($, [['theme', r.theme.name], ['addon', r.addon]])
-  return problem ?? s.importDone(r.theme.title, r.isNew, names, r.theme.addons[r.addon]?.name ?? '')
+  const { taken, problems } = r
+  const first = taken[0]
+  if (!first) return s.importRefused(problems)
+  lastFile = undefined
+  const refused = problems.length ? `\n${s.importPartly(problems)}` : ''
+  if (taken.some(x => x.theme.name !== first.theme.name)) {
+    await loadConfig($)
+    const themes = taken.filter(x => !x.isAddOn).map(x => x.theme.title)
+    const addons = taken.filter(x => x.isAddOn).map(x => x.theme.addons[x.addon]?.name ?? x.addon)
+    return `${s.importMany(themes, addons, first.theme.name)}${refused}`
+  }
+  const { theme, addon, isNew } = first
+  const problem = await writeSettings($, [['theme', theme.name], ['addon', addon]])
+  const what = taken.every(x => x.isAddOn) ? taken.map(x => theme.addons[x.addon]?.name ?? x.addon) : undefined
+  return problem ?? `${s.importDone(theme.title, isNew, Object.values(theme.addons).map(a => a.name), theme.addons[addon]?.name ?? '', what)}${refused}`
 }
 
 /** The diagnosis's line on the app's look: which, and whether an app draws it. */

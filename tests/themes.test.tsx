@@ -5,7 +5,9 @@ import { findAddOn, findTheme, mergePacks, packWithin, readPack, themeFrom } fro
 import type { Pack } from '../hooks/lib/packs'
 import { compileScene } from '../hooks/lib/scene'
 import type { SceneData } from '../hooks/lib/scene'
+import { bytesOf, themeFilesIn } from '../hooks/lib/unzip'
 import { BAND, CONFIG, world } from './helpers'
+import { ADO_CALME, THM_ESSAI, ZIP_ALL } from './archives'
 import { ADDONS, THEMES } from './installed'
 
 const start = { cwd: '/home/me/code/app', surface: 'desktop', isInteractive: true } as const
@@ -603,7 +605,7 @@ describe('importing a theme', () => {
 
   test('pasted after the command: checked, kept, put on and drawn', async ($, on) => {
     const { files, scenes, run } = await session($, on)
-    expect(await run(`import ${ESSAI}`)).toMatch(/Thème Essai importé : 2 AddOns \(Essai basic, Braise\)\. Essai basic est appliqué/)
+    expect(await run(`import ${ESSAI}`)).toMatch(/Thème Essai importé\. AddOns : Essai basic, Braise\. Essai basic est appliqué/)
     expect(files[`${THEMES_DIR}/essai.json`]).toBe(ESSAI)
     expect(files[CONFIG]).toMatch(/"theme": "essai"/)
     expect(scenes).toEqual(['essai'])
@@ -634,7 +636,7 @@ describe('importing a theme', () => {
   test('for a theme already installed: its AddOns join, the first one it brings is put on', async ($, on) => {
     const { files, run } = await session($, on)
     const more = JSON.stringify({ cockpit: 1, theme: 'thermique', addons: { calme: { name: 'Calme', scene: { size: [10, 10], layers: [{ svg: '<rect width="{t}" height="4"/>' }] } } } })
-    expect(await run(`import ${more}`)).toMatch(/Thème Thermique mis à jour : 4 AddOns \(Thermique basic, Bandes, Organic, Calme\)\. Calme est appliqué/)
+    expect(await run(`import ${more}`)).toMatch(/AddOn Calme ajouté au thème Thermique\. AddOns : Thermique basic, Bandes, Organic, Calme\. Calme est appliqué/)
     expect(files[CONFIG]).toMatch(/"addon": "calme"/)
     expect(await run('')).toMatch(/Organic, Calme ●/)
   })
@@ -656,5 +658,32 @@ describe('importing a theme', () => {
     expect(await run('import')).toMatch(/Aucun thème trouvé/)
     expect(Object.keys(files)).toEqual([])
     expect(scenes).toEqual([])
+  })
+
+  test('a .skill, a theme then its AddOn: each keeps its own file, and the AddOn joins a theme only imported', async ($, on) => {
+    const { files, run } = await session($, on, { '/up/Thm. Essai.skill': THM_ESSAI, '/up/AdO. Calme.skill': ADO_CALME })
+    const addon = async (args: string) => JSON.stringify(await $.command.run({ command: 'cockpit:addon', args } as never))
+    expect(await addon('import /up/AdO. Calme.skill')).toMatch(/Import refusé.*AddOn calme : installe ou importe d’abord son thème, essai/)
+    expect(await run('import "/up/Thm. Essai.skill"')).toMatch(/Thème Essai importé\. AddOns : Essai basic\./)
+    expect(await addon('import /up/AdO. Calme.skill')).toMatch(/AddOn Calme ajouté au thème Essai\. AddOns : Essai basic, Calme\. Calme est appliqué/)
+    expect(Object.keys(files).filter(f => f.startsWith(THEMES_DIR)).sort()).toEqual([`${THEMES_DIR}/essai.calme.json`, `${THEMES_DIR}/essai.json`])
+    expect(await run('')).toMatch(/AddOns : Essai basic, Calme ●/)
+  })
+
+  test('a ZIP of skills: all at once, the themes before their AddOns whatever their order, and the theme on is kept', async ($, on) => {
+    const { files, run } = await session($, on, { [CONFIG]: '{ "theme": "nord" }', '/home/me/.claude/uploads/s1/cockpit.zip': ZIP_ALL })
+    expect(await run('import')).toMatch(/2 thèmes importés : Essai, Autre\.\\n1 AddOn : Calme\./)
+    expect(files[CONFIG]).toMatch(/"theme": "nord"/)
+    expect(await run('essai calme')).toMatch(/AddOn Calme gardé/)
+  })
+
+  test('an archive is read as it is, within limits; a broken one is refused', async ($, on) => {
+    expect(themeFilesIn(bytesOf(THM_ESSAI), 'Thm. Essai.skill').map(f => f.from)).toEqual(['Thm. Essai.skill', 'Thm. Essai.skill'])
+    expect(JSON.parse(themeFilesIn(bytesOf(ADO_CALME), 'x')[0]?.text ?? '')).toMatchObject({ theme: 'essai', addons: { calme: { name: 'Calme', description: 'la même chose, en doux' } } })
+    expect(themeFilesIn(bytesOf(ZIP_ALL), 'x').map(f => f.from)).toEqual(['AdO. Calme.skill', 'AdO. Calme.skill', 'Thm. Essai.skill', 'Thm. Essai.skill', 'Thm. Autre.skill'])
+    const { files, run } = await session($, on, { '/up/faux.zip': btoa('ceci n’est pas une archive'.replace('’', "'")), '/up/coupe.skill': THM_ESSAI.slice(0, 400) })
+    expect(await run('import /up/faux.zip')).toMatch(/ce n’est pas une archive ZIP/)
+    expect(await run('import /up/coupe.skill')).toMatch(/Import refusé/)
+    expect(Object.keys(files).some(f => f.startsWith(THEMES_DIR))).toBe(false)
   })
 })
