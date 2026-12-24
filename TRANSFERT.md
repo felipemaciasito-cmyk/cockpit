@@ -6,7 +6,7 @@ Dernière mise à jour : 22 décembre 2026.
 
 **cockpit** est un plugin (mod d'interface) pour Claude Code. Il ajoute une barre au-dessus de la zone de saisie : jauges du contexte et des limites 5 h et 7 j, état du cache, boutons. S'y ajoutent une ligne de détails, une revue avant compaction, des alertes, la préparation d'un transfert de conversation et une gestion des plugins et connecteurs. Le dépôt est public : `felipemaciasito-cmyk/cockpit`, sous licence Elastic 2.0.
 
-## État actuel (version 0.5.1, branche `main`)
+## État actuel (version 0.5.2, branche `main`)
 
 ### Barre du dessus (jauges et boutons)
 

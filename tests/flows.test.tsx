@@ -223,7 +223,7 @@ describe('the model', () => {
     await ui.press({ key: 'seg-model' })
     // The other models, not the current one, each looking like the name (bold, the glyph); only the color differs.
     expect(await ui.find({ key: 'model-opus' })).toBeUndefined()
-    const sonnet = await ui.find({ type: 'Text', text: '✦ Sonnet 5.5' })
+    const sonnet = await ui.find({ type: 'Text', text: '✦ Sonnet 5.6' })
     const haiku = await ui.find({ type: 'Text', text: '✦ Haiku 5.5' })
     expect(sonnet?.props.bold).toBe(true)
     expect(haiku?.props.bold).toBe(true)

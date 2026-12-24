@@ -201,8 +201,8 @@ function toolLabel(input: unknown): string {
 
 /** The models offered under the model's name: `/model` alias and the id the bar names them by (to update with the models). */
 const MODELS = [
-  { alias: 'opus', id: 'claude-opus-5-5' },
-  { alias: 'sonnet', id: 'claude-sonnet-5-5' },
+  { alias: 'opus', id: 'claude-opus-5-6' },
+  { alias: 'sonnet', id: 'claude-sonnet-5-6' },
   { alias: 'haiku', id: 'claude-haiku-5-5' },
 ] as const
 
