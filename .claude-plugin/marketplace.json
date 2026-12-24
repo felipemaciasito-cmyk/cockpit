@@ -11,66 +11,6 @@
       "name": "cockpit",
       "source": "./",
       "description": "Barre au-dessus de la saisie (contexte, limites, cache, Compacter, Réécrire) et détails en dessous, avec revue avant compaction, épingles et alertes."
-    },
-    {
-      "name": "cockpit-theme-phosphore",
-      "source": "./packs/phosphore",
-      "description": "Thème Phosphore pour cockpit : écran cathodique vert ; dans les apps, un radar en fond."
-    },
-    {
-      "name": "cockpit-theme-bayer",
-      "source": "./packs/bayer",
-      "description": "Thème Bayer pour cockpit : 1 bit, deux tons ; dans les apps, fond noir, lune et mer tramées dans la conversation."
-    },
-    {
-      "name": "cockpit-theme-crepuscule",
-      "source": "./packs/crepuscule",
-      "description": "Thème Crépuscule pour cockpit : coucher de soleil électronique ; dans les apps, un soleil qui se couche avec le contexte."
-    },
-    {
-      "name": "cockpit-theme-thermique",
-      "source": "./packs/thermique",
-      "description": "Thème Thermique pour cockpit : caméra infrarouge ; dans les apps, des taches de chaleur en fond."
-    },
-    {
-      "name": "cockpit-theme-panneau",
-      "source": "./packs/panneau",
-      "description": "Thème Panneau pour cockpit : LED ambre ; dans les apps, un panneau qui affiche tes chiffres."
-    },
-    {
-      "name": "cockpit-theme-lave",
-      "source": "./packs/lave",
-      "description": "Thème Lave pour cockpit : roche noire et magma ; les fissures s’ouvrent avec le contexte."
-    },
-    {
-      "name": "cockpit-theme-boreal",
-      "source": "./packs/boreal",
-      "description": "Thème Boréal pour cockpit : aurore polaire ; ses voiles s’allongent avec le contexte."
-    },
-    {
-      "name": "cockpit-theme-abysses",
-      "source": "./packs/abysses",
-      "description": "Thème Abysses pour cockpit : on descend dans le noir à mesure que le contexte se remplit."
-    },
-    {
-      "name": "cockpit-theme-circuit",
-      "source": "./packs/circuit",
-      "description": "Thème Circuit pour cockpit : carte électronique ; chaque appel d’outil lance une impulsion dorée."
-    },
-    {
-      "name": "cockpit-theme-kintsugi",
-      "source": "./packs/kintsugi",
-      "description": "Thème Kintsugi pour cockpit : laque noire réparée à l’or ; l’or gagne les fissures avec le contexte."
-    },
-    {
-      "name": "cockpit-theme-holo",
-      "source": "./packs/holo",
-      "description": "Thème Holo pour cockpit : thème clair, feuille holographique pastel."
-    },
-    {
-      "name": "cockpit-themes-simples",
-      "source": "./packs/simples",
-      "description": "Cinq thèmes simples pour cockpit, qui ne changent que la barre : aurora, nord, gruvbox, daylight, mono."
     }
   ]
 }

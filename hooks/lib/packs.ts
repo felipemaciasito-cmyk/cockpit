@@ -1,5 +1,5 @@
-// Theme packs: one .json for a theme and all its AddOns. cockpit holds none: it uses the ones
-// other plugins bring, and those the person imports. Pure: the caller reads, writes and draws.
+// Themes: one .json for a theme and all its AddOns. cockpit holds none: it uses the ones
+// installed as skills, and those the person imports. Pure: the caller reads, writes and draws.
 
 import type { ThemeSetArgs, ThemeSound, ThemeStyle } from 'claude-code'
 
@@ -34,8 +34,8 @@ export type Theme = { name: string; title: string; description: Said; addons: Re
 export type Skin = AddOn & { theme: Theme }
 
 export const BASIC = 'basic'
-/** The folder of an installed plugin where cockpit looks for packs. */
-export const PACKS_FOLDER = 'cockpit-themes'
+/** The file that makes a skill a theme for cockpit. */
+export const THEME_FILE = 'cockpit-theme.json'
 const titled = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const said = (v: unknown, or: Said): Said => (typeof v === 'string' ? { fr: v, en: v } : isObj(v) && typeof v.fr === 'string' ? { fr: v.fr, en: typeof v.en === 'string' ? v.en : v.fr } : or)
 
@@ -50,7 +50,7 @@ export function readPack(file: string, text: string): { pack?: Pack; problem?: s
   if (!isObj(raw)) return { problem: `${file} : objet attendu` }
   if (raw.cockpit === undefined) {
     // A theme file from before the packs: a name, a base and colors.
-    if (!isObj(raw.colors)) return { problem: `${file} : ce n’est pas un pack cockpit (il manque "cockpit": 1 et "theme")` }
+    if (!isObj(raw.colors)) return { problem: `${file} : ce n’est pas un thème cockpit (il manque "cockpit": 1 et "theme")` }
     const name = typeof raw.name === 'string' && raw.name ? raw.name : file.replace(/\.json$/i, '')
     return { pack: { ...raw, theme: name, base: typeof raw.base === 'string' ? raw.base : 'auto' } }
   }

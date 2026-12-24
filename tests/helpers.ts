@@ -3,13 +3,14 @@
 import { mock } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { PACKS } from './packs'
+import { THEMES } from './installed'
 
 export const T0 = Date.parse('2026-12-20T10:00:00Z')
 
 export const PORCELAIN = ['# branch.oid 1234567890', '# branch.head feat/auth', '# branch.ab +2 -0', '1 .M N... 1 1 1 a b src/a.ts', '? notes.md', ''].join('\n')
 
-const ALL = Object.keys(PACKS).map(file => file.replace('.json', ''))
+/** Where the skills of a claude.ai account are kept. */
+export const SKILLS = '/home/me/.claude/skills/synced/account'
 
 export type World = {
   tokens?: number
@@ -25,7 +26,7 @@ export type World = {
   env?: Record<string, string>
   store?: Record<string, unknown>
   model?: string
-  /** The themes installed, each a plugin of its own: all of them unless said; `off` after a name: turned off. None: no CLI to ask. */
+  /** The themes installed, each a skill of its own: all of them unless said. */
   installed?: string[]
 }
 
@@ -49,7 +50,9 @@ export function world(on: On, w: World = {}) {
   mock.store(on, w.store ?? {})
   mock.env(on, { HOME: '/home/me', LANG: 'fr_FR.UTF-8', ...(w.env ?? {}) })
   const files: Record<string, string> = { ...(w.files ?? {}) }
-  const installed = w.installed ?? ALL
+  const installed = w.installed ?? Object.keys(THEMES)
+  /** Every file there is: the test's, and those of the skills installed, a plain one among them. */
+  const paths = () => [...Object.keys(files), `${SKILLS}/pdf/SKILL.md`, ...installed.map(name => `${SKILLS}/cockpit-theme-${name}/cockpit-theme.json`)]
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.id', () => ({ value: 's1' }))
   on('session.cwd', () => ({ value: '/home/me/code/app' }))
@@ -64,26 +67,19 @@ export function world(on: On, w: World = {}) {
   on('process.run', (_, e) => {
     const argv = (e as { argv: readonly string[] }).argv
     if (argv[0] === 'git' && argv.includes('status')) return { value: { exitCode: 0, stdout: PORCELAIN, stderr: '' } } as never
-    if (argv.join(' ') === 'claude plugin list --json' && installed.length > 0) {
-      const rows = installed.map(t => t.split(' ')).map(([name, off]) => ({ id: `cockpit-theme-${name}@synced`, version: '1.0.0', enabled: !off, installPath: `/plugins/${name}` }))
-      return { value: { exitCode: 0, stdout: JSON.stringify([{ id: 'ponytail@synced', version: 'unknown', enabled: true, installPath: '/plugins/ponytail' }, ...rows]), stderr: '' } } as never
-    }
     return { value: { exitCode: 1, stdout: '', stderr: 'not here' } } as never
   })
   on('fs.read', (_, e) => {
     const path = e.path
     if (path in files) return { value: files[path] } as never
-    // A theme's plugin holds one pack, under its name.
-    const own = PACKS[/^\/plugins\/([^/]+)\/cockpit-themes\/\1\.json$/.exec(path)?.[1]?.concat('.json') ?? '']
-    if (own !== undefined) return { value: own } as never
+    const theme = /\/cockpit-theme-([^/]+)\/cockpit-theme\.json$/.exec(path)?.[1]
+    if (theme && paths().includes(path)) return { value: THEMES[theme] } as never
     throw new Error(`ENOENT: ${path}`)
   })
-  on('fs.exists', (_, e) => ({ value: ALL.some(name => e.path === `/plugins/${name}/cockpit-themes`) }) as never)
+  on('fs.exists', (_, e) => ({ value: paths().includes(e.path) }) as never)
   on('fs.list', (_, e) => {
     const dir = String((e as { path?: string }).path)
-    const theme = /^\/plugins\/([^/]+)\/cockpit-themes$/.exec(dir)?.[1]
-    if (theme) return { value: [{ name: `${theme}.json`, kind: 'file', size: 1, mtimeMs: 0, isLink: false }] } as never
-    const inside = Object.keys(files).filter(f => f.startsWith(`${dir}/`)).map(f => f.slice(dir.length + 1))
+    const inside = paths().filter(f => f.startsWith(`${dir}/`)).map(f => f.slice(dir.length + 1))
     if (inside.length === 0) throw new Error(`ENOENT: ${dir}`)
     const names = [...new Set(inside.map(f => f.split('/')[0] ?? ''))]
     return { value: names.map((name, i) => ({ name, kind: inside.includes(name) ? 'file' : 'dir', size: 1, mtimeMs: i, isLink: false })) } as never

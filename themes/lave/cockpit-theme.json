@@ -1,0 +1,50 @@
+{
+  "cockpit": 1,
+  "theme": "lave",
+  "description": {"fr": "roche noire et magma ; les fissures s’ouvrent avec le contexte", "en": "black rock and magma; the cracks open as the context fills"},
+  "colors": {
+    "text": "#ffe3d3",
+    "muted": "#a07c6c",
+    "sep": "#4a2a1e",
+    "ok": "#ff8a3d",
+    "warn": "#ffc14d",
+    "crit": "#ff3b30",
+    "accent": "#ff6a2b",
+    "model": "#ffb27a",
+    "git": "#d9a08a",
+    "cost": "#ffc14d",
+    "time": "#a07c6c",
+    "cache": "#ff8a3d",
+    "cold": "#7fb8c9"
+  },
+  "band": {"full": "◆", "empty": "◇", "sep": "⟋", "model": "▲", "ramp": ["#7a1a10", "#c8321a", "#ff6a2b", "#ffc14d"]},
+  "app": {
+    "alt": "Des fissures de magma dans une roche noire ; elles s’ouvrent avec le contexte",
+    "roles": {"accent": "#ff6a2b", "danger": "#ff3b30", "success": "#8fd16f", "warning": "#ffc14d", "pro": "#ff9ad0"},
+    "grays": ["#0a0504", "#120a07", "#1a0f0b", "#231510", "#ffe9dc", "#dcbca9", "#b0907e"],
+    "style": {"UserMessage": {"backgroundColor": "#ff6a2b", "color": "#1a0803", "radius": [12,3,12,12]}}
+  },
+  "addons": {
+    "basic": {
+      "description": {"fr": "les fissures respirent sur tout le fond", "en": "the cracks breathe across the whole background"},
+      "preview": ["░▒█▒░        ░▒█▒░   ", "  ░▒█░ ──────  ░█▒   ", " ░▒█▒  ────   ░▒█░░  ", "▒█▒░   ─────    ░▒█▒ "],
+      "glass": {"blur": 10, "opacity": 0.7},
+      "scene": {
+        "size": [128,80],
+        "let": {"open": "0.35+ctx/100*0.45+energy*0.35"},
+        "fn": {"vein(a,b)": "1-abs(2*noise(a,b)-1)", "crack(u,v,bend)": "max(vein(u*2.2+bend+t*0.02,v*2.2-t*0.03),0.92*vein(u*4.7-bend*2,v*4.7+t*0.05))"},
+        "layers": [
+          {
+            "cols": 128,
+            "rows": 80,
+            "steps": 4,
+            "cell": 0.25,
+            "colors": ["#0a0504", "#3a0d08", "#a3240f", "#ff6a2b", "#ffd27a"],
+            "let": {"u": "(x+0.5)/80", "v": "(y+0.5)/80", "bend": "noise(u*1.6+t*0.04,v*1.6)*1.4"},
+            "shade": "crack(u,v,bend)^(9-5*open)*(0.55+0.45*open)*(0.55+0.6*v)"
+          }
+        ]
+      }
+    }
+  }
+}

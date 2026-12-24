@@ -1,0 +1,63 @@
+{
+  "cockpit": 1,
+  "theme": "abysses",
+  "description": {"fr": "on descend dans le noir à mesure que le contexte se remplit", "en": "the dive goes darker as the context fills"},
+  "colors": {
+    "text": "#d9f7f3",
+    "muted": "#6d9599",
+    "sep": "#1d434c",
+    "ok": "#2fd0c2",
+    "warn": "#ffc56b",
+    "crit": "#ff5f6d",
+    "accent": "#35e0d0",
+    "model": "#a6fff0",
+    "git": "#6fb4ff",
+    "cost": "#ffc56b",
+    "time": "#6d9599",
+    "cache": "#ffa564",
+    "cold": "#6fc7ff"
+  },
+  "band": {"full": "●", "part": ["◉", "○"], "empty": "∘", "sep": "∿", "model": "◌", "ramp": ["#0a5264", "#148b93", "#2fd0c2", "#d8fff4"]},
+  "app": {
+    "alt": "Les profondeurs de la mer ; la lumière du jour s’éteint avec le contexte",
+    "roles": {"accent": "#2fd0c2", "danger": "#ff5f6d", "success": "#4fd9a0", "warning": "#ffc56b", "pro": "#9db8ff"},
+    "grays": ["#01060c", "#030b12", "#07131c", "#0b1b26", "#def7f4", "#aecfd0", "#83a7ab"],
+    "style": {"UserMessage": {"backgroundColor": "#0b4553", "color": "#e4fffb", "radius": [18,18,4,18]}}
+  },
+  "addons": {
+    "basic": {
+      "description": {"fr": "du plancton lumineux dérive ; au pic, des geysers montent du fond", "en": "glowing plankton drifts; at the peak, plumes rise from the floor"},
+      "preview": ["▓▒▓▒░▒▓▒▒░▒▓▒▓▒░▒▓▒▒", "░  ·  ──────  · ░   ", "  ·   ────  ·     · ", " ·  ·     ·    ·    "],
+      "glass": {"blur": 8, "opacity": 0.6},
+      "scene": {
+        "size": [128,80],
+        "points": {
+          "plankton": {
+            "count": "26+energy*36",
+            "x": "128*fract(rand(i)+0.006*t*(0.4+rand(i+9))+0.015*sin(t*0.6+i))",
+            "y": "84*fract(rand(i+40)-0.008*t*(0.5+rand(i+70)))-2",
+            "r": "0.6+1.4*rand(i+20)",
+            "a": "(0.25+0.75*noise(i*3.1,t*0.9))*(0.75+0.5*energy)"
+          }
+        },
+        "layers": [
+          {
+            "cols": 128,
+            "rows": 80,
+            "steps": 4,
+            "cell": 0.25,
+            "colors": ["#01060c", "#03222f", "#0a5264", "#1fb8b0", "#d8fff4"],
+            "let": {
+              "u": "(x+0.5)/128",
+              "v": "(y+0.5)/80",
+              "ray": "noise(u*9+0.6*sin(t*0.07),t*0.14)*noise(u*3.1-t*0.03,5)",
+              "plume": "0.03+energy*0.68*peaks(u,t)",
+              "deep": "exp(0-v*(2+ctx*0.03))"
+            },
+            "shade": "(0.95-ctx*0.0062)*deep*(0.18+1.5*ray)+0.05*noise(u*5,v*9-t*0.1)+glow(plankton,x,y)+if(v>1-plume,0.8*(v+plume-1)/(0.06+plume)*(0.6+0.4*noise(u*30,v*12+t*2)),0)"
+          }
+        ]
+      }
+    }
+  }
+}

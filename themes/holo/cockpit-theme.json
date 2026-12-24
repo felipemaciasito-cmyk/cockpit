@@ -1,0 +1,57 @@
+{
+  "cockpit": 1,
+  "theme": "holo",
+  "description": {"fr": "thème clair, feuille holographique pastel", "en": "light theme, pastel holographic foil"},
+  "colors": {
+    "text": "#2a2342",
+    "muted": "#7a7394",
+    "sep": "#c4bbdf",
+    "ok": "#12805c",
+    "warn": "#9a5b00",
+    "crit": "#c81e4a",
+    "accent": "#7a3ff0",
+    "model": "#6a2fe0",
+    "git": "#1668b8",
+    "cost": "#9a5b00",
+    "time": "#7a7394",
+    "cache": "#c04a00",
+    "cold": "#1668b8"
+  },
+  "band": {"full": "▰", "empty": "▱", "sep": "✧", "model": "✦", "ramp": ["#ff8fc6", "#b08cff", "#6cc4ff", "#5fe0b0"]},
+  "app": {
+    "mode": "light",
+    "alt": "Une feuille holographique pastel dont les reflets glissent",
+    "roles": {"accent": "#7a3ff0", "danger": "#c81e4a", "success": "#12805c", "warning": "#9a5b00", "pro": "#b0269a"},
+    "grays": ["#f4f0fd", "#f9f7ff", "#fdfcff", "#fdfcff", "#1c1730", "#443d5e", "#645d7e"],
+    "style": {
+      "UserMessage": {
+        "backgroundColor": "#efe6ff",
+        "color": "#24163f",
+        "radius": 18,
+        "fill": {"gradient": {"angle": 120, "stops": ["#ffe1f0", "#e4dcff", "#d6f3ff"]}},
+        "shadow": {"y": 2, "blur": 10, "color": "#b9a6e855"}
+      }
+    }
+  },
+  "addons": {
+    "basic": {
+      "description": {"fr": "des reflets qui glissent ; au pic, la feuille ondule", "en": "gliding sheens; at the peak, the foil ripples"},
+      "preview": ["░▒▓▒░▒▓▒░▒▓▒░▒▓▒░▒▓▒", "▒▓▒░ ────── ░▒▓▒░▒▓▒", "▓▒░▒ ────   ▒▓▒░▒▓▒░", "▒░▒▓▒░▒▓▒░▒▓▒░▒▓▒░▒▓"],
+      "glass": {"blur": 10, "opacity": 0.66},
+      "scene": {
+        "size": [128,80],
+        "layers": [
+          {
+            "cols": 128,
+            "rows": 80,
+            "steps": 4,
+            "cell": 0.25,
+            "colors": ["#fdeaf6", "#ffd0ea", "#dccfff", "#bfe3ff", "#c4fbe6", "#fff4c9", "#fdeaf6"],
+            "let": {"u": "(x+0.5)/80", "v": "(y+0.5)/80", "wave": "energy*(0.3*peaks((x+0.5)/128,t)+0.06*sin(u*7+t*2.4))", "warp": "noise(u*1.7+t*0.05,v*1.7-t*0.03)"},
+            "shade": "fract((u*0.55+v*0.45+0.7*warp)*(1+ctx*0.006)+t*0.02+wave*(1-0.6*v))"
+          }
+        ]
+      }
+    }
+  }
+}

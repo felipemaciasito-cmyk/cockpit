@@ -1,0 +1,58 @@
+{
+  "cockpit": 1,
+  "theme": "braise",
+  "description": {"fr": "un lit de braises qui monte avec le contexte", "en": "a bed of embers that rises as the context fills"},
+  "colors": {
+    "text": "#ffe3d3",
+    "muted": "#a07c6c",
+    "sep": "#4a2a1e",
+    "ok": "#ff8a3d",
+    "warn": "#ffc14d",
+    "crit": "#ff3b30",
+    "accent": "#ffb04d",
+    "model": "#ffd27a",
+    "git": "#d9a08a",
+    "cost": "#ffc14d",
+    "time": "#a07c6c",
+    "cache": "#ff8a3d",
+    "cold": "#7fb8c9"
+  },
+  "band": {"full": "▲", "empty": "△", "sep": "⋮", "model": "✹", "ramp": ["#7a1a10", "#c8321a", "#ff8a3d", "#ffd27a"]},
+  "app": {
+    "alt": "Un lit de braises d’où montent des étincelles ; il monte avec le contexte",
+    "roles": {"accent": "#ffb04d", "danger": "#ff3b30", "success": "#8fd16f", "warning": "#ffd27a", "pro": "#ff9ad0"},
+    "grays": ["#0a0504", "#120a07", "#1a0f0b", "#231510", "#ffe9dc", "#dcbca9", "#b0907e"],
+    "style": {"UserMessage": {"backgroundColor": "#3a140a", "color": "#ffe2c4", "borderColor": "#ff8a3d", "borderWidth": 1, "radius": [14,14,3,14]}}
+  },
+  "addons": {
+    "basic": {
+      "description": {"fr": "des braises montent du bas, plus nombreuses au pic", "en": "embers rise from the foot, more of them at the peak"},
+      "preview": ["                     ", "   ·   ──────   ·    ", " ·   · ────   ·   ·  ", "▒▓█▓▒░░░░░░░░▒▒▓█▓▒▒ "],
+      "glass": {"blur": 0, "opacity": 0.5},
+      "scene": {
+        "size": [160,100],
+        "align": "xMidYMax",
+        "points": {
+          "embers": {
+            "count": "18+energy*40",
+            "x": "160*rand(i)+6*sin(t*0.5+i*2)",
+            "y": "104-fract(rand(i+50)+t*(0.03+0.05*rand(i+90))*(1+energy))*(60+45*energy)",
+            "r": "0.9+1.6*rand(i+130)",
+            "a": "0.9*(1-fract(rand(i+50)+t*(0.03+0.05*rand(i+90))*(1+energy)))"
+          }
+        },
+        "layers": [
+          {
+            "cols": 160,
+            "rows": 100,
+            "steps": 4,
+            "cell": 0.25,
+            "colors": ["#0a0504", "#3a0d08", "#a3240f", "#ff6a2b", "#ffd27a"],
+            "let": {"bed": "(82-ctx*0.14-12*energy*peaks((x+0.5)/160,t)-9*noise(x*0.06+t*0.1,t*0.15))"},
+            "shade": "glow(embers,x,y)+if(y>bed,min(1,(y-bed)/26)*(0.6+0.5*noise(x*0.12,y*0.16-t*0.5)),0)"
+          }
+        ]
+      }
+    }
+  }
+}

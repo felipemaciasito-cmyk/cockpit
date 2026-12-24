@@ -143,7 +143,7 @@ describe('the details behind the arrow', () => {
   }
 
   test('plugins and connectors: counted in the details, listed in their window with a switch each', async ($, on) => {
-    const { clock } = world(on, { installed: [] })
+    const { clock } = world(on)
     on('tool.list', () => ({ value: [
       { name: 'Read', description: '', mcp: false },
       { name: 'mcp__claude_ai_Gmail__send', description: '', mcp: true },
