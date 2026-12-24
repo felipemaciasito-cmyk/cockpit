@@ -10,7 +10,7 @@ import type { Msg } from './core'
 import { held, IMPORTS, runField } from './formula'
 import type { FieldExports } from './formula'
 import { t } from './i18n'
-import { AUTO, BASIC, mergePacks, packWithin, readPack, THEME_FILE, themeFrom } from './packs'
+import { AUTO, BASIC, loneAddOns, mergePacks, packWithin, readPack, THEME_FILES, themeFrom } from './packs'
 import type { Look, Pack, Skin, Theme } from './packs'
 import { compileScene } from './scene'
 import type { Runs, Scene } from './scene'
@@ -79,16 +79,17 @@ async function readText($: $, path: string): Promise<string | null> {
 }
 
 /**
- * The theme files of the skills installed: a theme is a skill with a `cockpit-theme.json` beside
- * its SKILL.md, in the person's account (synced here), on this machine or in the project.
+ * The files of the skills installed for cockpit: a theme is a skill with a `cockpit-theme.json`
+ * beside its SKILL.md, an AddOn one with a `cockpit-addon.json`; in the person's account (synced here), on this machine or in the project.
  */
 async function installedThemes($: $): Promise<string[]> {
   const mine = `${await configDir($)}/skills`
   const folders = async (dir: string) => (await $.fs.list(dir).catch(() => [])).filter(e => e.kind === 'dir').map(e => `${dir}/${e.name}`).sort()
   const roots = [...(await folders(`${mine}/synced`)), mine, `${await $.session.cwd()}/.claude/skills`]
   const skills = (await Promise.all(roots.map(folders))).flat()
-  const has = await Promise.all(skills.map(dir => $.fs.exists(`${dir}/${THEME_FILE}`).catch(() => false)))
-  return skills.filter((_, i) => has[i]).map(dir => `${dir}/${THEME_FILE}`)
+  const paths = skills.flatMap(dir => THEME_FILES.map(file => `${dir}/${file}`))
+  const has = await Promise.all(paths.map(path => $.fs.exists(path).catch(() => false)))
+  return paths.filter((_, i) => has[i])
 }
 
 /** Adds these theme files to `packs`; what cannot be read is told in `problems`. */
@@ -119,6 +120,11 @@ export async function loadConfig($: $): Promise<Config> {
   await readPacks($, imported.sort().map(n => `${dir}/${n}`), packs, themeProblems)
   themes = { auto: AUTO }
   for (const [name, pack] of Object.entries(packs)) {
+    const lone = loneAddOns(pack)
+    if (lone.length) {
+      themeProblems.push(`AddOn ${lone.join(', ')} : installe d’abord son thème (skill cockpit-theme-${name})`)
+      continue
+    }
     const r = themeFrom(pack, installed)
     themes[name] = r.theme
     themeProblems.push(...r.problems)
@@ -289,7 +295,10 @@ export async function importPack($: $, given: string, remembered: string | undef
   }
   const { pack, problem } = readPack(from.split('/').pop() ?? from, text)
   if (!pack || pack.cockpit === undefined) return { problems: [problem ?? `${from} : ce n’est pas un thème cockpit (il manque "cockpit": 1)`] }
-  const { theme, problems } = themeFrom(mergePacks(held(installed, pack.theme), pack), installed)
+  const whole = mergePacks(held(installed, pack.theme), pack)
+  const lone = loneAddOns(whole)
+  if (lone.length) return { problems: [`AddOn ${lone.join(', ')} : installe ou importe d’abord son thème, ${pack.theme}`] }
+  const { theme, problems } = themeFrom(whole, installed)
   const wrong = [...problems, ...(await checkTheme($, theme))]
   if (wrong.length) return { problems: wrong }
   const isNew = !held(themes, theme.name)

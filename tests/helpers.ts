@@ -3,7 +3,7 @@
 import { mock } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { THEMES } from './installed'
+import { ADDONS, THEMES } from './installed'
 
 export const T0 = Date.parse('2026-12-20T10:00:00Z')
 
@@ -26,7 +26,7 @@ export type World = {
   env?: Record<string, string>
   store?: Record<string, unknown>
   model?: string
-  /** The themes installed, each a skill of its own: all of them unless said. */
+  /** The themes and AddOns installed, each a skill of its own: all of them unless said. */
   installed?: string[]
 }
 
@@ -50,9 +50,9 @@ export function world(on: On, w: World = {}) {
   mock.store(on, w.store ?? {})
   mock.env(on, { HOME: '/home/me', LANG: 'fr_FR.UTF-8', ...(w.env ?? {}) })
   const files: Record<string, string> = { ...(w.files ?? {}) }
-  const installed = w.installed ?? Object.keys(THEMES)
+  const installed = w.installed ?? [...Object.keys(THEMES), ...Object.keys(ADDONS)]
   /** Every file there is: the test's, and those of the skills installed, a plain one among them. */
-  const paths = () => [...Object.keys(files), `${SKILLS}/pdf/SKILL.md`, ...installed.map(name => `${SKILLS}/cockpit-theme-${name}/cockpit-theme.json`)]
+  const paths = () => [...Object.keys(files), `${SKILLS}/pdf/SKILL.md`, ...installed.map(name => (name in ADDONS ? `${SKILLS}/cockpit-addon-${name}/cockpit-addon.json` : `${SKILLS}/cockpit-theme-${name}/cockpit-theme.json`))]
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.id', () => ({ value: 's1' }))
   on('session.cwd', () => ({ value: '/home/me/code/app' }))
@@ -72,8 +72,8 @@ export function world(on: On, w: World = {}) {
   on('fs.read', (_, e) => {
     const path = e.path
     if (path in files) return { value: files[path] } as never
-    const theme = /\/cockpit-theme-([^/]+)\/cockpit-theme\.json$/.exec(path)?.[1]
-    if (theme && paths().includes(path)) return { value: THEMES[theme] } as never
+    const [, kind, name] = /\/cockpit-(theme|addon)-([^/]+)\/cockpit-\1\.json$/.exec(path) ?? []
+    if (name && paths().includes(path)) return { value: (kind === 'theme' ? THEMES : ADDONS)[name] } as never
     throw new Error(`ENOENT: ${path}`)
   })
   on('fs.exists', (_, e) => ({ value: paths().includes(e.path) }) as never)

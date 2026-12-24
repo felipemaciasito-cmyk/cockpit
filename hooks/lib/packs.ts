@@ -34,8 +34,8 @@ export type Theme = { name: string; title: string; description: Said; addons: Re
 export type Skin = AddOn & { theme: Theme }
 
 export const BASIC = 'basic'
-/** The file that makes a skill a theme for cockpit. */
-export const THEME_FILE = 'cockpit-theme.json'
+/** The files that make a skill a theme for cockpit, or an AddOn for a theme installed beside it. */
+export const THEME_FILES = ['cockpit-theme.json', 'cockpit-addon.json'] as const
 const titled = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const said = (v: unknown, or: Said): Said => (typeof v === 'string' ? { fr: v, en: v } : isObj(v) && typeof v.fr === 'string' ? { fr: v.fr, en: typeof v.en === 'string' ? v.en : v.fr } : or)
 
@@ -62,6 +62,9 @@ export function readPack(file: string, text: string): { pack?: Pack; problem?: s
 /** A pack over another of the same theme: its parts replace theirs, its AddOns join them. */
 export const mergePacks = (under: Pack | undefined, over: Pack): Pack =>
   under ? { ...under, ...over, colors: { ...(isObj(under.colors) ? under.colors : {}), ...(isObj(over.colors) ? over.colors : {}) }, addons: { ...(isObj(under.addons) ? under.addons : {}), ...(isObj(over.addons) ? over.addons : {}) } } : over
+
+/** The AddOns a pack brings when it has no theme of its own: they need theirs. */
+export const loneAddOns = (pack: Pack): string[] => (pack.cockpit === undefined || isObj(pack.colors) || (isObj(pack.addons) && pack.addons[BASIC] !== undefined) ? [] : Object.keys(isObj(pack.addons) ? pack.addons : {}))
 
 /** The theme a pack describes, and what is wrong in it. `packs` holds the base an older file names. */
 export function themeFrom(pack: Pack, packs: Record<string, Pack> = {}): { theme: Theme; problems: string[] } {

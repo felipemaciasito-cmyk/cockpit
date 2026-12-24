@@ -6,13 +6,17 @@ import type { Pack } from '../hooks/lib/packs'
 import { compileScene } from '../hooks/lib/scene'
 import type { SceneData } from '../hooks/lib/scene'
 import { BAND, CONFIG, world } from './helpers'
-import { THEMES } from './installed'
+import { ADDONS, THEMES } from './installed'
 
 const start = { cwd: '/home/me/code/app', surface: 'desktop', isInteractive: true } as const
 const DATA: SceneData = { ctx: 32, five: 22, seven: 58, cacheMin: 41, isWorking: false, tools: 14, errors: 2, pulses: [500, 9000], errAge: 800 }
 const NAMES = ['phosphore', 'bayer', 'crepuscule', 'thermique', 'panneau', 'lave', 'braise', 'boreal', 'blizzard', 'abysses', 'meduses', 'circuit', 'puce', 'kintsugi', 'holo', 'bulles']
 const THEMES_DIR = '/home/me/.claude/cockpit/themes'
 const packs = Object.fromEntries(Object.entries(THEMES).map(([name, text]) => [name, readPack(name, text).pack as Pack]))
+for (const [name, text] of Object.entries(ADDONS)) {
+  const pack = readPack(name, text).pack as Pack
+  packs[pack.theme] = mergePacks(packs[pack.theme], pack)
+}
 const themes = Object.fromEntries(Object.entries(packs).map(([name, pack]) => [name, themeFrom(pack, packs).theme]))
 const drawn = { value: { isDrawn: true, requestId: 'backdrop' } } as never
 const BACKDROP = (scene: string, surface = 'desktop') => ({ plugin: 'cockpit', component: 'Backdrop', requestId: 'backdrop', surface, props: { scene, plugin: 'cockpit', glass: false } }) as never
@@ -343,7 +347,7 @@ describe('the living themes', () => {
     const before = asked.length
     expect(await run('thermique basic')).toMatch(/AddOn Thermique basic gardé/)
     expect(scenes[scenes.length - 1]).toBe('thermique')
-    expect(await run('thermique vagues')).toMatch(/inconnu/)
+    expect(await run('thermique vagues')).toMatch(/introuvable/)
     for (const command of ['cockpit:addon', 'cockpit:ao', 'cockpit:addo']) {
       expect(await run('bandes', command)).toMatch(/AddOn Bandes gardé/)
       expect(await run('basic', command)).toMatch(/AddOn Thermique basic gardé/)
@@ -525,6 +529,9 @@ describe('the living themes', () => {
 describe('installed themes', () => {
   test('cockpit has none of its own; each skill with a cockpit-theme.json brings one, there at the next command and gone with it', async ($, on) => {
     on('theme.set', () => drawn)
+    on('session.version', () => ({ value: { version: '2' } }) as never)
+    on('session.repo', () => ({ value: null }) as never)
+    on('session.surfaces', () => ({ value: ['desktop'] }) as never)
     const installed: string[] = []
     world(on, { installed })
     await $.session.start(start as never)
@@ -541,6 +548,14 @@ describe('installed themes', () => {
     expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'méduses' } as never))).toMatch(/Thème Méduses appliqué/)
     installed.pop()
     expect(await list()).not.toMatch(/meduses/)
+
+    // An AddOn is a skill of its own: it waits for its theme, then joins it.
+    installed.push('porcelaine')
+    expect(await list()).not.toMatch(/porcelaine|Porcelaine|kintsugi /)
+    expect(JSON.stringify(await $.command.run({ command: 'cockpit:doctor', args: '' } as never))).toMatch(/AddOn porcelaine : installe d’abord son thème \(skill cockpit-theme-kintsugi\)/)
+    installed.push('kintsugi')
+    expect(await list()).toMatch(/AddOns : Kintsugi basic, Porcelaine/)
+    expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'kintsugi porcelaine' } as never))).toMatch(/AddOn Porcelaine gardé/)
   })
 
   test('a chosen theme that is no longer installed leaves the plain one, and the diagnosis names its skill', async ($, on) => {

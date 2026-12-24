@@ -145,9 +145,9 @@ Trois mots à ne pas confondre :
 
 - **cockpit** est le plugin. Il n'y en a qu'un, et il ne contient aucun thème, sauf `auto`, qui suit les couleurs de Claude Code.
 - **Un thème** est un fichier à part, que cockpit utilise. Il s'installe comme un skill : un fichier `cockpit-theme-kintsugi.skill`, à enregistrer dans son compte claude.ai. cockpit le trouve tout seul, et `/cockpit:theme` le montre dans la liste. Supprimer le skill retire le thème.
-- **Un AddOn** est une déclinaison d'un thème : le même décor, présenté autrement. Tous les AddOns d'un thème sont dans son fichier.
+- **Un AddOn** est une déclinaison d'un thème : le même décor, présenté autrement. C'est aussi un skill à part, `cockpit-addon-porcelaine.skill` ; il lui faut son thème. L'AddOn de base (« Kintsugi basic ») est dans le thème.
 
-cockpit cherche les thèmes parmi les skills du compte, de la machine (`~/.claude/skills`) et du projet (`.claude/skills`). Leurs sources sont dans [`themes/`](themes/), un dossier par thème, où [le format est décrit](themes/README.md). `aurora`, `nord`, `gruvbox`, `daylight` et `mono` ne changent que la barre.
+cockpit cherche les thèmes parmi les skills du compte, de la machine (`~/.claude/skills`) et du projet (`.claude/skills`). Les sources sont dans [`themes/`](themes/), où [le format est décrit](themes/README.md), et dans [`addons/`](addons/). `aurora`, `nord`, `gruvbox`, `daylight` et `mono` ne changent que la barre.
 
 ### Thèmes vivants
 
