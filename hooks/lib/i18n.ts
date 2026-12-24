@@ -2,8 +2,8 @@
 
 import type { Lang } from '../../types'
 
-const IMPORT_LASTS = 'Dans une session cloud, un import disparaît avec la session. Pour garder un thème ou un AddOn, enregistre son fichier .skill dans ton compte.'
-const IMPORT_LASTS_EN = 'In a cloud session, an import goes away with the session. To keep a theme or an AddOn, save its .skill file to your account.'
+const IMPORT_LASTS = 'Dans une session cloud, un import disparaît avec la session. Pour garder un thème ou un AddOn, ajoute son fichier .zip à ton compte.'
+const IMPORT_LASTS_EN = 'In a cloud session, an import goes away with the session. To keep a theme or an AddOn, add its .zip file to your account.'
 
 const fr = {
   context: 'Contexte',
@@ -156,13 +156,13 @@ const fr = {
   addonCurrent: ' (actuel)',
   addonLeft: (now: string, theme: string, ids: string[]) => `AddOn inchangé : ${now}. Tu peux aussi écrire /cockpit:theme ${theme} ${ids[ids.length - 1]}, ou /cockpit:ao ${ids[ids.length - 1]}.`,
   addonKept: (a: string) => `AddOn ${a} gardé.`,
-  addonUnknown: (typed: string, theme: string, names: string) => `AddOn « ${typed} » introuvable pour ${theme}. Un AddOn s’installe comme un skill (cockpit-addon-….skill).\nInstallés : ${names}`,
+  addonUnknown: (typed: string, theme: string, names: string) => `AddOn « ${typed} » introuvable pour ${theme}. Un AddOn s’installe comme un skill (AdO. ….zip).\nInstallés : ${names}`,
   addonsHead: (theme: string) => `AddOns de ${theme} (actuel marqué ●) :`,
   importNone: (looked: string[]) =>
     [
       'Aucun thème trouvé. Trois façons d’importer :',
-      '- joins le fichier (.skill, .zip ou .json) à ton message, avec /cockpit:theme import ;',
-      '- donne son chemin : /cockpit:theme import /chemin/du/fichier.skill ;',
+      '- joins le fichier (.zip, .skill ou .json) à ton message, avec /cockpit:theme import ;',
+      '- donne son chemin : /cockpit:theme import /chemin/du/fichier.zip ;',
       '- colle le contenu d’un .json après la commande.',
       `(Dossiers regardés : ${looked.join(', ')})`,
     ].join('\n'),
@@ -174,9 +174,9 @@ const fr = {
     [`${themes.length} thème${themes.length > 1 ? 's' : ''} importé${themes.length > 1 ? 's' : ''} : ${themes.join(', ')}.`, ...(addons.length ? [`${addons.length} AddOn${addons.length > 1 ? 's' : ''} : ${addons.join(', ')}.`] : []), `Pour en mettre un : /cockpit:theme ${first}. La liste : /cockpit:theme`, IMPORT_LASTS].join('\n'),
   themesLiving: 'Barre et fond de l’app :',
   themesPlain: 'Barre seule, sans fond :',
-  themeUnknown: (n: string, known: string) => `Thème « ${n} » introuvable. Un thème s’installe comme un skill : enregistre son fichier cockpit-theme-….skill.\nInstallés : ${known}`,
-  themeFilesHint: 'Ajouter un thème ou un AddOn : enregistre son skill. L’essayer sans l’installer : /cockpit:theme import, avec son fichier joint au message (.skill, .zip ou .json).',
-  themesNone: 'Aucun thème installé. Un thème s’installe comme un skill (cockpit-theme-….skill) ; cockpit le trouve tout seul.',
+  themeUnknown: (n: string, known: string) => `Thème « ${n} » introuvable. Un thème s’installe comme un skill : ajoute son fichier « Thm. ….zip » à ton compte.\nInstallés : ${known}`,
+  themeFilesHint: 'Ajouter un thème ou un AddOn : enregistre son skill. L’essayer sans l’installer : /cockpit:theme import, avec son fichier joint au message (.zip, .skill ou .json).',
+  themesNone: 'Aucun thème installé. Un thème s’installe comme un skill (Thm. ….zip) ; cockpit le trouve tout seul.',
   configPath: (p: string) => `Fichier : ${p}`,
   configSet: (k: string, v: string) => `${k} = ${v}`,
   configRemoved: (k: string) => `${k} revient à sa valeur par défaut.`,
@@ -337,13 +337,13 @@ const en: Strings = {
   addonCurrent: ' (current)',
   addonLeft: (now, theme, ids) => `AddOn unchanged: ${now}. You can also type /cockpit:theme ${theme} ${ids[ids.length - 1]}, or /cockpit:ao ${ids[ids.length - 1]}.`,
   addonKept: a => `AddOn ${a} kept.`,
-  addonUnknown: (typed, theme, names) => `AddOn “${typed}” not found for ${theme}. An AddOn is installed as a skill (cockpit-addon-….skill).\nInstalled: ${names}`,
+  addonUnknown: (typed, theme, names) => `AddOn “${typed}” not found for ${theme}. An AddOn is installed as a skill (AdO. ….zip).\nInstalled: ${names}`,
   addonsHead: theme => `AddOns of ${theme} (current marked ●):`,
   importNone: looked =>
     [
       'No theme found. Three ways to import one:',
-      '- join the file (.skill, .zip or .json) to your message, with /cockpit:theme import;',
-      '- give its path: /cockpit:theme import /path/to/file.skill;',
+      '- join the file (.zip, .skill or .json) to your message, with /cockpit:theme import;',
+      '- give its path: /cockpit:theme import /path/to/file.zip;',
       '- paste the content of a .json after the command.',
       `(Folders looked in: ${looked.join(', ')})`,
     ].join('\n'),
@@ -353,9 +353,9 @@ const en: Strings = {
   importMany: (themes, addons, first) => [`${themes.length} theme${themes.length > 1 ? 's' : ''} imported: ${themes.join(', ')}.`, ...(addons.length ? [`${addons.length} AddOn${addons.length > 1 ? 's' : ''}: ${addons.join(', ')}.`] : []), `To put one on: /cockpit:theme ${first}. The list: /cockpit:theme`, IMPORT_LASTS_EN].join('\n'),
   themesLiving: 'Bar and app background:',
   themesPlain: 'Bar only, no background:',
-  themeUnknown: (n, known) => `Theme “${n}” not found. A theme is installed as a skill: save its cockpit-theme-….skill file.\nInstalled: ${known}`,
-  themeFilesHint: 'Add a theme or an AddOn: save its skill. Try one without installing it: /cockpit:theme import, with its file joined to the message (.skill, .zip or .json).',
-  themesNone: 'No theme installed. A theme is installed as a skill (cockpit-theme-….skill); cockpit finds it by itself.',
+  themeUnknown: (n, known) => `Theme “${n}” not found. A theme is installed as a skill: add its “Thm. ….zip” file to your account.\nInstalled: ${known}`,
+  themeFilesHint: 'Add a theme or an AddOn: save its skill. Try one without installing it: /cockpit:theme import, with its file joined to the message (.zip, .skill or .json).',
+  themesNone: 'No theme installed. A theme is installed as a skill (Thm. ….zip); cockpit finds it by itself.',
   configPath: p => `File: ${p}`,
   configSet: (k, v) => `${k} = ${v}`,
   configRemoved: k => `${k} is back to its default.`,

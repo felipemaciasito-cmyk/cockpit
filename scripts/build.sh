@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage : scripts/build.sh
 # Prépare dans dist/ ce qui s'enregistre dans le compte claude.ai, depuis le dernier commit :
-# cockpit.plugin, « Thm. Nom.skill » par thème, « AdO. Nom.skill » par AddOn, et un ZIP qui les range.
+# cockpit.plugin, « Thm. Nom.zip » par thème, « AdO. Nom.zip » par AddOn, et un ZIP qui les range.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf dist && mkdir dist
@@ -10,13 +10,13 @@ python3 - <<'PY'
 import glob, json, os, subprocess, zipfile
 
 def built(kind, prefix):
-    """Un .skill par dossier : le chemin du fichier, son nom affiché et son thème."""
+    """Un skill par dossier, en .zip (Safari sur iPad refuse les .skill) : le chemin du fichier, son nom affiché et son thème."""
     out = []
     for src in sorted(glob.glob(f'{kind}s/*/')):
         id = os.path.basename(os.path.dirname(src))
         data = json.load(open(f'{src}cockpit-{kind}.json', encoding='utf-8'))
         named = data['addons'][id].get('name') if kind == 'addon' else data.get('title')
-        path = f'dist/{prefix}. {named or id.capitalize()}.skill'
+        path = f'dist/{prefix}. {named or id.capitalize()}.zip'
         subprocess.run(['git', 'archive', '--format=zip', f'--prefix=cockpit-{kind}-{id}/', '-o', path, f'HEAD:{src.rstrip("/")}'], check=True)
         out.append((path, data))
     return out
@@ -27,7 +27,7 @@ version = json.load(open('.claude-plugin/plugin.json'))['version']
 guide = f"""cockpit {version}
 
 1. Plugin   cockpit.plugin : le programme. À installer en premier.
-2. Thèmes   « Thm. Nom » : un décor. Chaque fichier est un skill à enregistrer dans ton compte claude.ai.
+2. Thèmes   « Thm. Nom » : un décor. Chaque fichier est un skill à ajouter à ton compte claude.ai (page Plug-ins), sans l'ouvrir.
 3. AddOns   « AdO. Nom » : une autre présentation d'un thème. Installe d'abord son thème.
 
 Dans une nouvelle session Claude Code :

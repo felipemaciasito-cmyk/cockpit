@@ -541,7 +541,7 @@ describe('installed themes', () => {
     expect(await list()).toMatch(/● auto/)
     expect(await list()).toMatch(/Aucun thème installé/)
     expect(await list()).not.toMatch(/Barre et fond/)
-    expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'nord' } as never))).toMatch(/« nord » introuvable.*cockpit-theme/)
+    expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'nord' } as never))).toMatch(/« nord » introuvable.*Thm\. ….zip/)
 
     // Installed while the session runs: there at the next command.
     installed.push('nord', 'meduses')
@@ -573,6 +573,23 @@ describe('installed themes', () => {
     await $.session.start(start as never)
     expect(sets).toBe(0)
     expect(JSON.stringify(await $.command.run({ command: 'cockpit:doctor', args: '' } as never))).toMatch(/« bayer » n’est pas installé \(skill cockpit-theme-bayer\)/)
+  })
+
+  test('a theme and its AddOn added on the Plugins page of claude.ai, where each skill comes within a plugin', async ($, on) => {
+    const at = (name: string, file: string) => `/home/me/.claude/plugins/synced/account/${name}/skills/${name}/${file}`
+    world(on, {
+      installed: [],
+      files: {
+        [at('cockpit-theme-kintsugi', 'cockpit-theme.json')]: THEMES.kintsugi ?? '',
+        [at('cockpit-addon-porcelaine', 'cockpit-addon.json')]: ADDONS.porcelaine ?? '',
+        [at('ponytail', 'cockpit-theme.json')]: THEMES.nord ?? '',
+      },
+    })
+    await $.session.start(start)
+    const { text } = (await $.command.run({ command: 'cockpit:theme', args: 'kintsugi porcelaine' } as never)) as { text: string }
+    expect(text).toMatch(/kintsugi/i)
+    expect(text).toMatch(/Porcelaine/)
+    expect(((await $.command.run({ command: 'cockpit:theme', args: 'nord' } as never)) as { text: string }).text).toMatch(/introuvable/)
   })
 })
 

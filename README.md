@@ -87,7 +87,7 @@ Cette demande passe par un tour du modèle : elle consomme ta limite d'utilisati
 | `/cockpit:transfert` | Préparation du transfert de conversation (voir plus haut). |
 | `/cockpit:brouillon` | Réaffiche ton brouillon d'origine et le remet dans la saisie si elle est vide. |
 | `/cockpit:theme [nom] [AddOn]` | Liste les thèmes installés ou en applique un. |
-| `/cockpit:theme import` | Importe pour cette session les thèmes et AddOns joints au message (`.skill`, `.zip` ou `.json`). `/cockpit:addon import` fait la même chose. |
+| `/cockpit:theme import` | Importe pour cette session les thèmes et AddOns joints au message (`.zip`, `.skill` ou `.json`). `/cockpit:addon import` fait la même chose. |
 | `/cockpit:addon [nom]` | Choisit un AddOn du thème actuel (aussi `/cockpit:ao` et `/cockpit:addo`). |
 | `/cockpit:config [réglage valeur \| reset réglage]` | Affiche ou modifie un réglage. |
 | `/cockpit:doctor` | Diagnostic : réglages, seuil de compaction, git, gh, épingles. |
@@ -144,8 +144,8 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 Trois mots à ne pas confondre :
 
 - **cockpit** est le plugin. Il n'y en a qu'un, et il ne contient aucun thème, sauf `auto`, qui suit les couleurs de Claude Code.
-- **Un thème** est un fichier à part, que cockpit utilise. Il s'installe comme un skill : un fichier `cockpit-theme-kintsugi.skill`, à enregistrer dans son compte claude.ai. cockpit le trouve tout seul, et `/cockpit:theme` le montre dans la liste. Supprimer le skill retire le thème.
-- **Un AddOn** est une déclinaison d'un thème : le même décor, présenté autrement. C'est aussi un skill à part, `cockpit-addon-porcelaine.skill` ; il lui faut son thème. L'AddOn de base (« Kintsugi basic ») est dans le thème.
+- **Un thème** est un fichier à part, que cockpit utilise. Il s'installe comme un skill : un fichier `Thm. Kintsugi.zip`, à ajouter à son compte claude.ai. cockpit le trouve tout seul, et `/cockpit:theme` le montre dans la liste. Supprimer le skill retire le thème.
+- **Un AddOn** est une déclinaison d'un thème : le même décor, présenté autrement. C'est aussi un skill à part, `AdO. Porcelaine.zip` ; il lui faut son thème. L'AddOn de base (« Kintsugi basic ») est dans le thème.
 
 cockpit cherche les thèmes parmi les skills du compte, de la machine (`~/.claude/skills`) et du projet (`.claude/skills`). Les sources sont dans [`themes/`](themes/), où [le format est décrit](themes/README.md), et dans [`addons/`](addons/). `aurora`, `nord`, `gruvbox`, `daylight` et `mono` ne changent que la barre.
 
@@ -190,12 +190,12 @@ Seize thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les c
 
 ### Essayer un thème ou un AddOn sans l'installer
 
-1. Dans une conversation Claude Code, joins le fichier à ton message : `Thm. Kintsugi.skill`, `AdO. Porcelaine.skill`, ou `cockpit.zip` pour tout avoir d'un coup.
+1. Dans une conversation Claude Code, joins le fichier à ton message : `Thm. Kintsugi.zip`, `AdO. Porcelaine.zip`, ou `cockpit.zip` pour tout avoir d'un coup.
 2. Écris `/cockpit:theme import` (ou `/cockpit:addon import`, c'est pareil), puis envoie.
 
-On peut aussi donner un chemin (`/cockpit:theme import /chemin/Thm. Kintsugi.skill`) ou coller le contenu d'un `.json` après la commande. Un AddOn a besoin de son thème, installé ou importé avant lui. Un thème ne peut pas lancer de code. S'il a un défaut, il est refusé et cockpit dit où est le problème.
+On peut aussi donner un chemin (`/cockpit:theme import /chemin/Thm. Kintsugi.zip`) ou coller le contenu d'un `.json` après la commande. Un AddOn a besoin de son thème, installé ou importé avant lui. Un thème ne peut pas lancer de code. S'il a un défaut, il est refusé et cockpit dit où est le problème.
 
-Un import est rangé dans `~/.claude/cockpit/themes/`. Dans une session cloud, il disparaît avec la session : pour garder un thème ou un AddOn, il faut enregistrer son fichier `.skill` dans son compte.
+Un import est rangé dans `~/.claude/cockpit/themes/`. Dans une session cloud, il disparaît avec la session : pour garder un thème ou un AddOn, il faut ajouter son fichier `.zip` à son compte.
 
 ## Limites connues
 

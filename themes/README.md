@@ -3,16 +3,16 @@
 cockpit est le plugin ; **un thème est un skill** qu'il utilise. Chaque dossier d'ici est un thème :
 
 ```
-themes/kintsugi/                 → cockpit-theme-kintsugi.skill
+themes/kintsugi/                 → « Thm. Kintsugi.zip », le skill cockpit-theme-kintsugi
 ├─ SKILL.md                      la description du skill, pour Claude
 └─ cockpit-theme.json            le thème et son AddOn de base, pour cockpit
 
-addons/porcelaine/               → cockpit-addon-porcelaine.skill
+addons/porcelaine/               → « AdO. Porcelaine.zip », le skill cockpit-addon-porcelaine
 ├─ SKILL.md
 └─ cockpit-addon.json            un AddOn, pour un thème installé à côté
 ```
 
-cockpit lit ces fichiers dans chaque skill installé. Ils ne contiennent pas de code : les dessins y sont écrits en formules, que cockpit calcule. Un `cockpit-addon.json` a seulement `cockpit`, `theme` (le thème qu'il complète) et `addons` ; sans son thème, il attend. `scripts/build.sh` prépare dans `dist/` les fichiers `Thm. Nom.skill` et `AdO. Nom.skill`, et un ZIP qui les range.
+cockpit lit ces fichiers dans chaque skill installé. Ils ne contiennent pas de code : les dessins y sont écrits en formules, que cockpit calcule. Un `cockpit-addon.json` a seulement `cockpit`, `theme` (le thème qu'il complète) et `addons` ; sans son thème, il attend. `scripts/build.sh` prépare dans `dist/` les fichiers `Thm. Nom.zip` et `AdO. Nom.zip`, et un ZIP qui les range.
 
 Un AddOn garde le décor de son thème et le présente autrement. Un décor différent est un autre thème.
 
