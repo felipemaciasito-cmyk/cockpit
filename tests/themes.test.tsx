@@ -6,7 +6,7 @@ import type { Pack } from '../hooks/lib/packs'
 import { compileScene } from '../hooks/lib/scene'
 import type { SceneData } from '../hooks/lib/scene'
 import { bytesOf, themeFilesIn } from '../hooks/lib/unzip'
-import { BAND, CONFIG, world } from './helpers'
+import { BAND, CONFIG, KNOWN, world } from './helpers'
 import { ADO_CALME, THM_ESSAI, ZIP_ALL } from './archives'
 import { ADDONS, THEMES } from './installed'
 
@@ -14,7 +14,7 @@ const start = { cwd: '/home/me/code/app', surface: 'desktop', isInteractive: tru
 const DATA: SceneData = { ctx: 32, five: 22, seven: 58, cacheMin: 41, isWorking: false, tools: 14, errors: 2, pulses: [500, 9000], errAge: 800 }
 const NAMES = ['phosphore', 'bayer', 'crepuscule', 'thermique', 'panneau']
 const THEMES_DIR = '/home/me/.claude/cockpit/themes'
-const packs = Object.fromEntries(Object.entries(THEMES).map(([name, text]) => [name, readPack(name, text).pack as Pack]))
+const packs = Object.fromEntries(Object.entries(KNOWN).map(([name, text]) => [name, readPack(name, text).pack as Pack]))
 for (const [name, text] of Object.entries(ADDONS)) {
   const pack = readPack(name, text).pack as Pack
   packs[pack.theme] = mergePacks(packs[pack.theme], pack)
@@ -59,7 +59,7 @@ describe('the formulas of a pack', () => {
 
 describe('the theme files', () => {
   test('each one is sound: every AddOn named, colored, drawn from its own file', () => {
-    expect(Object.keys(packs).sort()).toEqual(['aurora', 'daylight', 'gruvbox', 'mono', 'nord', ...NAMES].sort())
+    expect(Object.keys(THEMES).sort()).toEqual([...NAMES].sort())
     for (const [name, pack] of Object.entries(packs)) {
       const { theme, problems } = themeFrom(pack, packs)
       expect(problems).toEqual([])
@@ -87,11 +87,11 @@ describe('the theme files', () => {
   })
 
   test('a theme file from before the packs still works over its base; what is wrong is told', () => {
-    const old = readPack('sunset.json', '{ "base": "nord", "description": "coucher", "colors": { "ok": "#00ff00", "sky": "#0000ff" } }').pack as Pack
+    const old = readPack('sunset.json', '{ "base": "sobre", "description": "coucher", "colors": { "ok": "#00ff00", "sky": "#0000ff" } }').pack as Pack
     const { theme, problems } = themeFrom(old, packs)
     expect(theme.name).toBe('sunset')
     expect(theme.addons.basic?.colors.ok).toBe('#00ff00')
-    expect(theme.addons.basic?.colors.git).toBe(themes.nord?.addons.basic?.colors.git)
+    expect(theme.addons.basic?.colors.git).toBe(themes.sobre?.addons.basic?.colors.git)
     expect(problems.join()).toContain('sky')
     expect(readPack('x.json', '{}').problem).toContain('thème cockpit')
     expect(readPack('x.json', '{').problem).toContain('illisible')
@@ -154,9 +154,9 @@ describe('the living themes', () => {
     await ui.unmount()
 
     // Back to a theme with no look: cockpit clears the one it set, once.
-    const r = await $.command.run({ command: 'cockpit:theme', args: 'nord' } as never)
-    expect(JSON.stringify(r)).toMatch(/Thème Nord/)
-    expect(files[CONFIG]).toMatch(/"theme": "nord"/)
+    const r = await $.command.run({ command: 'cockpit:theme', args: 'sobre' } as never)
+    expect(JSON.stringify(r)).toMatch(/Thème Sobre/)
+    expect(files[CONFIG]).toMatch(/"theme": "sobre"/)
     expect(clears).toBe(1)
   })
 
@@ -227,7 +227,7 @@ describe('the living themes', () => {
     expect(inks[4]).toBeGreaterThan((inks[0] ?? 0) * 4)
 
     // Another theme: no scene over the band, and the rows already placed draw nothing.
-    await $.command.run({ command: 'cockpit:theme', args: 'nord' } as never)
+    await $.command.run({ command: 'cockpit:theme', args: 'sobre' } as never)
     const plain = await $.ui.mount({ ...BAND(), surface: 'desktop' } as never)
     expect(await plain.find({ type: 'Svg' })).toBeUndefined()
     await plain.unmount()
@@ -304,9 +304,9 @@ describe('the living themes', () => {
     const list = JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: '' } as never))
     expect(list.indexOf('Barre et fond')).toBeLessThan(list.indexOf('thermique'))
     expect(list.indexOf('thermique')).toBeLessThan(list.indexOf('Barre seule'))
-    expect(list.indexOf('Barre seule')).toBeLessThan(list.indexOf('aurora'))
+    expect(list.indexOf('Barre seule')).toBeLessThan(list.indexOf('sobre'))
     expect(list).toMatch(/AddOns : Thermique basic, Bandes, Organic/)
-    expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'aurora' } as never))).toMatch(/barre seule, sans fond/)
+    expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'sobre' } as never))).toMatch(/barre seule, sans fond/)
     expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'thermique' } as never))).toMatch(/barre et fond/)
   })
 
@@ -538,12 +538,12 @@ describe('installed themes', () => {
     expect(await list()).toMatch(/● auto/)
     expect(await list()).toMatch(/Aucun thème installé/)
     expect(await list()).not.toMatch(/Barre et fond/)
-    expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'nord' } as never))).toMatch(/« nord » introuvable.*Thm\. ….zip/)
+    expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'sobre' } as never))).toMatch(/« sobre » introuvable.*Thm\. ….zip/)
 
     // Installed while the session runs: there at the next command.
-    installed.push('nord', 'crepuscule')
+    installed.push('sobre', 'crepuscule')
     expect(await list()).toMatch(/○ crepuscule /)
-    expect(await list()).toMatch(/○ nord /)
+    expect(await list()).toMatch(/○ sobre /)
     expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'crépuscule' } as never))).toMatch(/Thème Crépuscule appliqué/)
     installed.pop()
     expect(await list()).not.toMatch(/crepuscule/)
@@ -566,7 +566,7 @@ describe('installed themes', () => {
     on('session.version', () => ({ value: { version: '2' } }) as never)
     on('session.repo', () => ({ value: null }) as never)
     on('session.surfaces', () => ({ value: ['desktop'] }) as never)
-    world(on, { installed: ['nord'], files: { [CONFIG]: '{ "theme": "bayer" }' } })
+    world(on, { installed: ['sobre'], files: { [CONFIG]: '{ "theme": "bayer" }' } })
     await $.session.start(start as never)
     expect(sets).toBe(0)
     expect(JSON.stringify(await $.command.run({ command: 'cockpit:doctor', args: '' } as never))).toMatch(/« bayer » n’est pas installé \(skill cockpit-theme-bayer\)/)
@@ -579,14 +579,14 @@ describe('installed themes', () => {
       files: {
         [at('cockpit-theme-thermique', 'cockpit-theme.json')]: THEMES.thermique ?? '',
         [at('cockpit-addon-bandes', 'cockpit-addon.json')]: ADDONS.bandes ?? '',
-        [at('ponytail', 'cockpit-theme.json')]: THEMES.nord ?? '',
+        [at('ponytail', 'cockpit-theme.json')]: KNOWN.sobre ?? '',
       },
     })
     await $.session.start(start)
     const { text } = (await $.command.run({ command: 'cockpit:theme', args: 'thermique bandes' } as never)) as { text: string }
     expect(text).toMatch(/thermique/i)
     expect(text).toMatch(/Bandes/)
-    expect(((await $.command.run({ command: 'cockpit:theme', args: 'nord' } as never)) as { text: string }).text).toMatch(/introuvable/)
+    expect(((await $.command.run({ command: 'cockpit:theme', args: 'sobre' } as never)) as { text: string }).text).toMatch(/introuvable/)
   })
 })
 
@@ -685,9 +685,9 @@ describe('importing a theme', () => {
   })
 
   test('a ZIP of skills: all at once, the themes before their AddOns whatever their order, and the theme on is kept', async ($, on) => {
-    const { files, run, bring } = await session($, on, { [CONFIG]: '{ "theme": "nord" }', '/home/me/.claude/uploads/s1/cockpit.zip': ZIP_ALL })
+    const { files, run, bring } = await session($, on, { [CONFIG]: '{ "theme": "sobre" }', '/home/me/.claude/uploads/s1/cockpit.zip': ZIP_ALL })
     expect(await bring()).toMatch(/2 thèmes importés : Essai, Autre\.\\n1 AddOn : Calme\./)
-    expect(files[CONFIG]).toMatch(/"theme": "nord"/)
+    expect(files[CONFIG]).toMatch(/"theme": "sobre"/)
     expect(await run('essai calme')).toMatch(/AddOn Calme gardé/)
   })
 

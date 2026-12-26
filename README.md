@@ -148,11 +148,11 @@ Trois mots à ne pas confondre :
 - **Un thème** est un fichier à part, que cockpit utilise. Il s'installe comme un skill : un fichier `Thm. Thermique.zip`, à ajouter à son compte claude.ai. cockpit le trouve tout seul, et `/cockpit:theme` le montre dans la liste. Supprimer le skill retire le thème.
 - **Un AddOn** est une déclinaison d'un thème : le même décor, présenté autrement. C'est aussi un skill à part, `AdO. Bandes.zip` ; il lui faut son thème. L'AddOn de base (« Thermique basic ») est dans le thème.
 
-cockpit cherche les thèmes parmi les skills du compte, de la machine (`~/.claude/skills`) et du projet (`.claude/skills`). Les sources sont dans [`themes/`](themes/), où [le format est décrit](themes/README.md), et dans [`addons/`](addons/). `aurora`, `nord`, `gruvbox`, `daylight` et `mono` ne changent que la barre.
+cockpit cherche les thèmes parmi les skills du compte, de la machine (`~/.claude/skills`) et du projet (`.claude/skills`). Les sources sont dans [`themes/`](themes/), où [le format est décrit](themes/README.md), et dans [`addons/`](addons/).
 
 ### Thèmes vivants
 
-Cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les couleurs de l'interface, une **scène animée** qui suit les chiffres de cockpit (en fond, ou dans la conversation pour `bayer`), la forme de tes messages (app ordinateur) et quelques sons discrets (app ordinateur, après appui sur le haut-parleur). Dans le terminal, seule la barre change : jauge, séparateurs et glyphe du modèle.
+Les cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les couleurs de l'interface, une **scène animée** qui suit les chiffres de cockpit (en fond, ou dans la conversation pour `bayer`), la forme de tes messages (app ordinateur) et quelques sons discrets (app ordinateur, après appui sur le haut-parleur). Dans le terminal, seule la barre change : jauge, séparateurs et glyphe du modèle.
 
 | Thème | Barre | Scène |
 | --- | --- | --- |

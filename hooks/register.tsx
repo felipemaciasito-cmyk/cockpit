@@ -5,7 +5,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderNode } from 'claude-code'
 
-import type { Config, Connector, CostSample, Counters, Extensions, Gauges, GitInfo, IconSet, Level, Pin, PluginRow, Review, ToolRun, TopState } from '../types'
+import type { Config, Connector, CostSample, Counters, Extensions, Gauges, GitInfo, IconSet, Pin, PluginRow, Review, ToolRun, TopState } from '../types'
 import {
   allThemes,
   filePathIn,
@@ -855,8 +855,6 @@ export const register: Register = on => {
       const svg = await drawScene($, look, e.surface)
       if (svg) sky = <Svg source={svg} alt={look.alt} height={(await liveScene($, look.scene, look.id)).scene.height} />
     }
-    const isMono = cfg.theme === 'mono'
-    const strong = (l: Level) => isMono && (l === 'warn' || l === 'crit')
 
     // Cache: orange while warm, light blue when cold.
     const left = g.isWarm ? minutesLeft(g.cacheExpiresAt, at) : 0
@@ -868,7 +866,7 @@ export const register: Register = on => {
       const l = level(pct, cfg.thresholds.limits)
       const reset = l === 'warn' || l === 'crit' ? untilReset(resetsAt, at) : ''
       return (
-        <Text color={levelColor(th, l)} bold={strong(l)}>
+        <Text color={levelColor(th, l)}>
           {ring(pct, ascii)} {label} {fmtPct(pct)}
           {reset ? <Text color={th.colors.muted}> {GLYPHS[ascii ? 'ascii' : 'unicode'].reset}{reset}</Text> : null}
         </Text>
@@ -970,7 +968,7 @@ export const register: Register = on => {
         <Box justifyContent="space-between" flexWrap="wrap">
           <Box columnGap={1} alignItems="center">
             {arrow}
-            <Text color={levelColor(th, ctxLevel)} bold={strong(ctxLevel)}>
+            <Text color={levelColor(th, ctxLevel)}>
               {s.contextShort} {fmtPct(ctx)}
             </Text>
             {sep}
@@ -1001,7 +999,7 @@ export const register: Register = on => {
     const rewriting = await read($, isRewritingAtom)
     const draft = await read($, lastDraftAtom)
     const pct = (
-      <Text color={levelColor(th, ctxLevel)} bold={ctxLevel === 'crit' || strong(ctxLevel)}>
+      <Text color={levelColor(th, ctxLevel)} bold={ctxLevel === 'crit'}>
         {fmtPct(ctx)}
       </Text>
     )
@@ -1067,7 +1065,7 @@ export const register: Register = on => {
     // Narrow app band: only the figures, in their colors, so nothing is cut or covered.
     const figures = !isTerminal && e.props.bodyColumns < cfg.top.numbersBelow
     const figure = (pct: number | undefined) => (
-      <Text color={levelColor(th, level(pct, cfg.thresholds.limits))} bold={strong(level(pct, cfg.thresholds.limits))}>
+      <Text color={levelColor(th, level(pct, cfg.thresholds.limits))}>
         {fmtPct(pct)}
       </Text>
     )

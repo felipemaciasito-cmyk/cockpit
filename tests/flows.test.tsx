@@ -114,12 +114,12 @@ describe('settings commands', () => {
     const { files } = world(on)
     await $.session.start(start as never)
 
-    await $.command.run({ command: 'cockpit:theme', args: 'nord' } as never)
-    expect(JSON.parse(files[CONFIG] ?? '{}').theme).toBe('nord')
+    await $.command.run({ command: 'cockpit:theme', args: 'sobre' } as never)
+    expect(JSON.parse(files[CONFIG] ?? '{}').theme).toBe('sobre')
 
     const unknown = JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'zzz' } as never))
-    expect(unknown).toContain('gruvbox')
-    expect(JSON.parse(files[CONFIG] ?? '{}').theme).toBe('nord')
+    expect(unknown).toContain('thermique')
+    expect(JSON.parse(files[CONFIG] ?? '{}').theme).toBe('sobre')
   })
 
   test('/cockpit:pins lists, clears and says how to use it', async ($, on) => {

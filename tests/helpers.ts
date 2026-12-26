@@ -9,6 +9,12 @@ export const T0 = Date.parse('2026-12-20T10:00:00Z')
 
 export const PORCELAIN = ['# branch.oid 1234567890', '# branch.head feat/auth', '# branch.ab +2 -0', '1 .M N... 1 1 1 a b src/a.ts', '? notes.md', ''].join('\n')
 
+/** The themes of the tests: cockpit's, and one with no look, as a person may import. */
+export const KNOWN: Record<string, string> = {
+  ...THEMES,
+  sobre: '{ "cockpit": 1, "theme": "sobre", "description": "la barre seule", "colors": { "git": "#81a1c1" }, "addons": { "basic": {} } }',
+}
+
 /** Where the skills of a claude.ai account are kept. */
 export const SKILLS = '/home/me/.claude/skills/synced/account'
 
@@ -50,7 +56,7 @@ export function world(on: On, w: World = {}) {
   mock.store(on, w.store ?? {})
   mock.env(on, { HOME: '/home/me', LANG: 'fr_FR.UTF-8', ...(w.env ?? {}) })
   const files: Record<string, string> = { ...(w.files ?? {}) }
-  const installed = w.installed ?? [...Object.keys(THEMES), ...Object.keys(ADDONS)]
+  const installed = w.installed ?? [...Object.keys(KNOWN), ...Object.keys(ADDONS)]
   /** Every file there is: the test's, and those of the skills installed, a plain one among them. */
   const paths = () => [...Object.keys(files), `${SKILLS}/pdf/SKILL.md`, ...installed.map(name => (name in ADDONS ? `${SKILLS}/cockpit-addon-${name}/cockpit-addon.json` : `${SKILLS}/cockpit-theme-${name}/cockpit-theme.json`))]
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -73,7 +79,7 @@ export function world(on: On, w: World = {}) {
     const path = e.path
     if (path in files) return { value: (e as { as?: string }).as === 'bytes' ? { base64: files[path] } : files[path] } as never
     const [, kind, name] = /\/cockpit-(theme|addon)-([^/]+)\/cockpit-\1\.json$/.exec(path) ?? []
-    if (name && paths().includes(path)) return { value: (kind === 'theme' ? THEMES : ADDONS)[name] } as never
+    if (name && paths().includes(path)) return { value: (kind === 'theme' ? KNOWN : ADDONS)[name] } as never
     throw new Error(`ENOENT: ${path}`)
   })
   on('fs.exists', (_, e) => ({ value: paths().includes(e.path) }) as never)
