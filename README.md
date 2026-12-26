@@ -145,14 +145,14 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 Trois mots à ne pas confondre :
 
 - **cockpit** est le plugin. Il n'y en a qu'un, et il ne contient aucun thème, sauf `auto`, qui suit les couleurs de Claude Code.
-- **Un thème** est un fichier à part, que cockpit utilise. Il s'installe comme un skill : un fichier `Thm. Kintsugi.zip`, à ajouter à son compte claude.ai. cockpit le trouve tout seul, et `/cockpit:theme` le montre dans la liste. Supprimer le skill retire le thème.
-- **Un AddOn** est une déclinaison d'un thème : le même décor, présenté autrement. C'est aussi un skill à part, `AdO. Porcelaine.zip` ; il lui faut son thème. L'AddOn de base (« Kintsugi basic ») est dans le thème.
+- **Un thème** est un fichier à part, que cockpit utilise. Il s'installe comme un skill : un fichier `Thm. Thermique.zip`, à ajouter à son compte claude.ai. cockpit le trouve tout seul, et `/cockpit:theme` le montre dans la liste. Supprimer le skill retire le thème.
+- **Un AddOn** est une déclinaison d'un thème : le même décor, présenté autrement. C'est aussi un skill à part, `AdO. Bandes.zip` ; il lui faut son thème. L'AddOn de base (« Thermique basic ») est dans le thème.
 
 cockpit cherche les thèmes parmi les skills du compte, de la machine (`~/.claude/skills`) et du projet (`.claude/skills`). Les sources sont dans [`themes/`](themes/), où [le format est décrit](themes/README.md), et dans [`addons/`](addons/). `aurora`, `nord`, `gruvbox`, `daylight` et `mono` ne changent que la barre.
 
 ### Thèmes vivants
 
-Seize thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les couleurs de l'interface, une **scène animée** qui suit les chiffres de cockpit (en fond, ou dans la conversation pour `bayer`), la forme de tes messages (app ordinateur) et quelques sons discrets (app ordinateur, après appui sur le haut-parleur). Dans le terminal, seule la barre change : jauge, séparateurs et glyphe du modèle.
+Cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les couleurs de l'interface, une **scène animée** qui suit les chiffres de cockpit (en fond, ou dans la conversation pour `bayer`), la forme de tes messages (app ordinateur) et quelques sons discrets (app ordinateur, après appui sur le haut-parleur). Dans le terminal, seule la barre change : jauge, séparateurs et glyphe du modèle.
 
 | Thème | Barre | Scène |
 | --- | --- | --- |
@@ -161,17 +161,6 @@ Seize thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les c
 | `crepuscule` | `▰▰▱▱` en dégradé, `╱` | Soleil rayé qui se couche à mesure que le contexte se remplit, sur une grille qui défile. Au pic, les barres d'un visualiseur audio jaillissent de l'horizon. |
 | `thermique` | `▆▆▁▁` du violet au jaune, `┆` | Champ de chaleur tramé qui chauffe avec le contexte ; une erreur fait une tache brûlante. Au pic, des points chauds foisonnent (`basic`, `organic`) ou les bandes montent en pics (`bandes`). |
 | `panneau` | `●●··` ambre, `╏` | Panneau à LED : le contexte en grand, les limites, le cache, les outils et les erreurs qui défilent, « EN COURS » quand Claude travaille. Au pic, un vumètre monte du bas. |
-| `lave` | `◆◆◇◇`, `⟋` | Fissures de magma qui s'ouvrent avec le contexte. |
-| `braise` | `▲▲△△`, `⋮` | Un lit de braises qui monte avec le contexte. |
-| `boreal` | `◈◈◇◇`, `⁝` | Aurore dont les voiles s'allongent avec le contexte. |
-| `blizzard` | `▰▰▱▱`, `·` | La neige tombe et s'entasse avec le contexte. |
-| `abysses` | `●◉∘∘`, `∿` | La lumière du jour s'éteint avec le contexte, du plancton luit. |
-| `meduses` | `●◉··`, `≈` | Des méduses pulsent et montent, plus nombreuses avec le contexte. |
-| `circuit` | `■■□□`, `┤` | Chaque appel d'outil envoie une impulsion le long d'une piste. |
-| `puce` | `▪▪▫▫`, `┇` | Les cellules d'une puce s'allument avec le contexte. |
-| `kintsugi` | `━━┄┄`, `⟋` | L'or gagne les fissures d'une laque noire avec le contexte. |
-| `holo` | `▰▰▱▱`, `✧` | Thème clair, feuille holographique pastel. |
-| `bulles` | `●●○○`, `°` | Thème clair, des bulles de savon plus nombreuses avec le contexte. |
 
 `/cockpit:doctor` dit si une app dessine l'apparence (« apparence de l'app »). Revenir à un thème sans apparence (par exemple `auto`) rend à l'app son apparence d'origine.
 
@@ -185,16 +174,14 @@ Seize thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les c
 | Bandes | La chaleur monte du bas de l'écran, à la hauteur du contexte. |
 | Organic | Champ de chaleur entier, assombri, sans flou ni colonne. |
 
-`kintsugi` a aussi un AddOn, Porcelaine : les mêmes fissures d'or sur fond blanc.
-
 **Garder un thème dans les sessions cloud :** chaque nouvelle session cloud démarre sur une machine neuve, sans tes réglages. Ajoute la variable `COCKPIT_THEME` (par exemple `thermique`, ou `thermique bandes`) à ton environnement cloud : cockpit la lit quand aucun thème n'a été choisi dans la session.
 
 ### Essayer un thème ou un AddOn sans l'installer
 
-1. Dans une conversation Claude Code, joins le fichier à ton message : `Thm. Kintsugi.zip`, `AdO. Porcelaine.zip`, ou `cockpit.zip` pour tout avoir d'un coup.
+1. Dans une conversation Claude Code, joins le fichier à ton message : `Thm. Thermique.zip`, `AdO. Bandes.zip`, ou `cockpit.zip` pour tout avoir d'un coup.
 2. Écris `/cockpit:import`, puis envoie.
 
-On peut aussi donner un chemin (`/cockpit:import /chemin/Thm. Kintsugi.zip`) ou coller le contenu d'un `.json` après la commande. Un AddOn a besoin de son thème, installé ou importé avant lui. Un thème ne peut pas lancer de code. S'il a un défaut, il est refusé et cockpit dit où est le problème.
+On peut aussi donner un chemin (`/cockpit:import /chemin/Thm. Thermique.zip`) ou coller le contenu d'un `.json` après la commande. Un AddOn a besoin de son thème, installé ou importé avant lui. Un thème ne peut pas lancer de code. S'il a un défaut, il est refusé et cockpit dit où est le problème.
 
 Un import est rangé dans `~/.claude/cockpit/themes/`. Dans une session cloud, il disparaît avec la session : pour garder un thème ou un AddOn, il faut ajouter son fichier `.zip` à son compte.
 

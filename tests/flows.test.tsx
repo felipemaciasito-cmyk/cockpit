@@ -70,9 +70,9 @@ describe('/cockpit:cmd', () => {
     expect(r.ran).toEqual(['cockpit:transfert'])
   })
   test('typed instead of picked, with what follows it', async ($, on) => {
-    const r = await visit($, on, ['/cockpit:theme kintsugi porcelaine', 'prompt refais la page', 'Contexte', 'pins'])
-    expect(r.text).toMatch(/^❯ \/cockpit:theme kintsugi porcelaine\nThème Kintsugi appliqué/)
-    expect(JSON.parse(r.files[CONFIG] ?? '{}')).toEqual({ theme: 'kintsugi', addon: 'porcelaine' })
+    const r = await visit($, on, ['/cockpit:theme thermique bandes', 'prompt refais la page', 'Contexte', 'pins'])
+    expect(r.text).toMatch(/^❯ \/cockpit:theme thermique bandes\nThème Thermique appliqué/)
+    expect(JSON.parse(r.files[CONFIG] ?? '{}')).toEqual({ theme: 'thermique', addon: 'bandes' })
     await r.run()
     expect(r.ran).toEqual(['cockpit:prompt refais la page'])
     expect(await r.run()).toMatch(/^❯ \/cockpit:pins\n/)

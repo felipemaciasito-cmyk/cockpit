@@ -3,11 +3,11 @@
 cockpit est le plugin ; **un thème est un skill** qu'il utilise. Chaque dossier d'ici est un thème :
 
 ```
-themes/kintsugi/                 → « Thm. Kintsugi.zip », le skill cockpit-theme-kintsugi
+themes/thermique/                → « Thm. Thermique.zip », le skill cockpit-theme-thermique
 ├─ SKILL.md                      la description du skill, pour Claude
 └─ cockpit-theme.json            le thème et son AddOn de base, pour cockpit
 
-addons/porcelaine/               → « AdO. Porcelaine.zip », le skill cockpit-addon-porcelaine
+addons/bandes/                   → « AdO. Bandes.zip », le skill cockpit-addon-bandes
 ├─ SKILL.md
 └─ cockpit-addon.json            un AddOn, pour un thème installé à côté
 ```
@@ -35,7 +35,7 @@ Un AddOn garde le décor de son thème et le présente autrement. Un décor diff
 | --- | --- |
 | `cockpit` | Version du format : `1`. Obligatoire. |
 | `theme` | Nom court, en minuscules. Si ce thème est déjà installé, ce fichier le complète : ses AddOns s'ajoutent. |
-| `title` | Nom affiché, s'il diffère de `theme` (`Boréal`). |
+| `title` | Nom affiché, s'il diffère de `theme` (`Crépuscule`). |
 | `colors` | Couleurs de la barre : `text`, `muted`, `sep`, `ok`, `warn`, `crit`, `accent`, `model`, `git`, `cost`, `time`, `cache` (cache chaud), `cold` (cache froid). |
 | `band` | Jauge de la barre : case pleine, vide, partielles (`part`), dégradé (`ramp`), séparateur, glyphe du modèle. |
 | `app` | Apparence de l'app : `roles` (`accent`, `danger`, `success`, `warning`, `pro`), `grays` (7 couleurs, de la surface la plus basse au texte discret), `style` et `sound` (attributs de `$.theme.set`), `mode` (`dark` ou `light`). |

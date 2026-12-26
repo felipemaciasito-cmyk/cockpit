@@ -1,6 +1,6 @@
 {
   "name": "cockpit",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Barre au-dessus de la saisie (contexte, limites, cache, Compacter, Réécrire) et détails en dessous (modèle, coût, git, PR), avec revue avant compaction, épingles et alertes.",
   "author": { "name": "felipemaciasito-cmyk" },
   "license": "Elastic-2.0",

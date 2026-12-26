@@ -32,8 +32,8 @@ guide = f"""cockpit {version}
 
 Dans une nouvelle session Claude Code :
   /cockpit:theme                      voir les thèmes installés
-  /cockpit:theme kintsugi             mettre un thème
-  /cockpit:theme kintsugi porcelaine  mettre un thème avec un AddOn
+  /cockpit:theme thermique            mettre un thème
+  /cockpit:theme thermique bandes     mettre un thème avec un AddOn
 
 Pour essayer sans installer : joins un de ces fichiers, ou ce ZIP entier, à un message
 avec /cockpit:import. Il dure le temps de la session.

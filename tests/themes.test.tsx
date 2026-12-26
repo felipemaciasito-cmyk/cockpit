@@ -12,7 +12,7 @@ import { ADDONS, THEMES } from './installed'
 
 const start = { cwd: '/home/me/code/app', surface: 'desktop', isInteractive: true } as const
 const DATA: SceneData = { ctx: 32, five: 22, seven: 58, cacheMin: 41, isWorking: false, tools: 14, errors: 2, pulses: [500, 9000], errAge: 800 }
-const NAMES = ['phosphore', 'bayer', 'crepuscule', 'thermique', 'panneau', 'lave', 'braise', 'boreal', 'blizzard', 'abysses', 'meduses', 'circuit', 'puce', 'kintsugi', 'holo', 'bulles']
+const NAMES = ['phosphore', 'bayer', 'crepuscule', 'thermique', 'panneau']
 const THEMES_DIR = '/home/me/.claude/cockpit/themes'
 const packs = Object.fromEntries(Object.entries(THEMES).map(([name, text]) => [name, readPack(name, text).pack as Pack]))
 for (const [name, text] of Object.entries(ADDONS)) {
@@ -103,8 +103,7 @@ describe('the theme files', () => {
     expect(findTheme(themes, 'Thermique')).toEqual({ theme: themes.thermique })
     expect(findTheme(themes, 'thermique bandes')).toEqual({ theme: themes.thermique, addon: 'bandes' })
     expect(findTheme(themes, 'zzz')).toEqual({})
-    expect(findTheme(themes, 'Méduses')).toEqual({ theme: themes.meduses })
-    expect(findTheme(themes, 'Kintsugi porcelaine')).toEqual({ theme: themes.kintsugi, addon: 'porcelaine' })
+    expect(findTheme(themes, 'Crépuscule')).toEqual({ theme: themes.crepuscule })
     expect(findTheme(themes, 'constructor')).toEqual({}) // what every object has is no theme
     const thermique = themes.thermique as NonNullable<(typeof themes)[string]>
     expect(findAddOn(thermique, 'Thermique basic')?.id).toBe('basic')
@@ -542,20 +541,20 @@ describe('installed themes', () => {
     expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'nord' } as never))).toMatch(/« nord » introuvable.*Thm\. ….zip/)
 
     // Installed while the session runs: there at the next command.
-    installed.push('nord', 'meduses')
-    expect(await list()).toMatch(/○ meduses /)
+    installed.push('nord', 'crepuscule')
+    expect(await list()).toMatch(/○ crepuscule /)
     expect(await list()).toMatch(/○ nord /)
-    expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'méduses' } as never))).toMatch(/Thème Méduses appliqué/)
+    expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'crépuscule' } as never))).toMatch(/Thème Crépuscule appliqué/)
     installed.pop()
-    expect(await list()).not.toMatch(/meduses/)
+    expect(await list()).not.toMatch(/crepuscule/)
 
     // An AddOn is a skill of its own: it waits for its theme, then joins it.
-    installed.push('porcelaine')
-    expect(await list()).not.toMatch(/porcelaine|Porcelaine|kintsugi /)
-    expect(JSON.stringify(await $.command.run({ command: 'cockpit:doctor', args: '' } as never))).toMatch(/AddOn porcelaine : installe d’abord son thème \(skill cockpit-theme-kintsugi\)/)
-    installed.push('kintsugi')
-    expect(await list()).toMatch(/AddOns : Kintsugi basic, Porcelaine/)
-    expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'kintsugi porcelaine' } as never))).toMatch(/AddOn Porcelaine gardé/)
+    installed.push('bandes')
+    expect(await list()).not.toMatch(/bandes|Bandes|thermique /)
+    expect(JSON.stringify(await $.command.run({ command: 'cockpit:doctor', args: '' } as never))).toMatch(/AddOn bandes : installe d’abord son thème \(skill cockpit-theme-thermique\)/)
+    installed.push('thermique')
+    expect(await list()).toMatch(/AddOns : Thermique basic, Bandes/)
+    expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'thermique bandes' } as never))).toMatch(/AddOn Bandes gardé/)
   })
 
   test('a chosen theme that is no longer installed leaves the plain one, and the diagnosis names its skill', async ($, on) => {
@@ -578,15 +577,15 @@ describe('installed themes', () => {
     world(on, {
       installed: [],
       files: {
-        [at('cockpit-theme-kintsugi', 'cockpit-theme.json')]: THEMES.kintsugi ?? '',
-        [at('cockpit-addon-porcelaine', 'cockpit-addon.json')]: ADDONS.porcelaine ?? '',
+        [at('cockpit-theme-thermique', 'cockpit-theme.json')]: THEMES.thermique ?? '',
+        [at('cockpit-addon-bandes', 'cockpit-addon.json')]: ADDONS.bandes ?? '',
         [at('ponytail', 'cockpit-theme.json')]: THEMES.nord ?? '',
       },
     })
     await $.session.start(start)
-    const { text } = (await $.command.run({ command: 'cockpit:theme', args: 'kintsugi porcelaine' } as never)) as { text: string }
-    expect(text).toMatch(/kintsugi/i)
-    expect(text).toMatch(/Porcelaine/)
+    const { text } = (await $.command.run({ command: 'cockpit:theme', args: 'thermique bandes' } as never)) as { text: string }
+    expect(text).toMatch(/thermique/i)
+    expect(text).toMatch(/Bandes/)
     expect(((await $.command.run({ command: 'cockpit:theme', args: 'nord' } as never)) as { text: string }).text).toMatch(/introuvable/)
   })
 })

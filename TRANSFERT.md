@@ -1,12 +1,12 @@
 # Transfert : état du projet cockpit
 
-Dernière mise à jour : 24 décembre 2026.
+Dernière mise à jour : 26 décembre 2026.
 
 ## Objectif
 
 **cockpit** est un plugin (mod d'interface) pour Claude Code. Il ajoute une barre au-dessus de la zone de saisie : jauges du contexte et des limites 5 h et 7 j, état du cache, boutons. S'y ajoutent une ligne de détails, une revue avant compaction, des alertes, la préparation d'un transfert de conversation et une gestion des plugins et connecteurs. Le dépôt est public : `felipemaciasito-cmyk/cockpit`, sous licence Elastic 2.0.
 
-## État actuel (version 0.7.0, branche `main`)
+## État actuel (version 0.7.1, branche `main`)
 
 ### Barre du dessus (jauges et boutons)
 
@@ -95,6 +95,8 @@ Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `
 - **Noms des commandes (0.6.0, choix de l'utilisateur, en anglais sauf `transfert`) :** `theme`, `ao`, `import`, `bar`, `compress`, `pins`, `prompt`, `draft`, `transfert`, `settings`, `doctor`. Une commande, un seul nom : pas d'alias, les anciens noms n'existent plus. Descriptions et messages restent en français.
 - **Thèmes et AddOns cachés du menu « / » (0.6.1) :** chaque `SKILL.md` porte `user-invocable: false`, sinon Claude Code ajoute une commande inutile par skill. Vérifié avec `claude -p` : le skill masqué n'est plus dans `slash_commands`. À garder dans tout nouveau thème.
 
+- **Retour aux thèmes de départ (0.7.1, 26 décembre, demande de l'utilisateur) :** restent `phosphore`, `bayer`, `crepuscule`, `thermique` (AddOns Bandes et Organic), `panneau`, et les cinq qui ne changent que la barre, `aurora`, `nord`, `gruvbox`, `daylight`, `mono`. Les 11 thèmes ajoutés le 24 décembre et l'AddOn Porcelaine sont retirés du dépôt ; ils restent dans l'historique git (commit `1e9afab`). Un thème déjà installé dans un compte claude.ai y reste tant qu'on ne le supprime pas là-bas.
+
 ## Fichiers clés
 
 - `hooks/register.tsx` : tous les hooks (barre `AbovePrompt`, ligne de détails, menu des modèles, fenêtres des erreurs et des plugins/connecteurs, `mcp.connect`, `tool.call`, commandes, compaction, alertes, diagnostic).
@@ -107,7 +109,7 @@ Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `
 - `hooks/lib/version.ts` et `scripts/version.sh` : numéro de version.
 - `types/index.d.ts` : contrat d'état (`PluginState.cockpit`).
 - `commands/*.md` : les commandes `/cockpit:*`.
-- `tests/*.test.ts(x)` : 103 tests.
+- `tests/*.test.ts(x)` : 95 tests.
 - `README.md` : documentation en français.
 
 ## Commandes utiles
@@ -159,3 +161,4 @@ La documentation de l'API des mods (types de chaque événement et élément) es
 - 20 décembre 2026 (2e session) : flèche ▾ et Transférer vérifiés dans l'app ; 0.1.10 (bonne version dans `/cockpit:doctor`, `scripts/version.sh`) ; cockpit enregistré dans le compte claude.ai, script de démarrage supprimé.
 - 21 décembre 2026 : flèche ▾ vérifiée dans le terminal (Codespace) ; barre absente de l'app iPad (pas de surface d'affichage) ; installation dans un Codespace documentée.
 - 21 décembre 2026 (transfert) : versions 0.1.11 à 0.1.22 (compact toujours visible, revue groupée, boutons courts, séparateurs ‖, chaud/froid colorés, ligne de détails cliquable, choix du modèle, fenêtre des plugins et connecteurs, chiffres seuls, défilement latéral), tout poussé ; reste à vérifier la 0.1.22 en vrai.
+- 26 décembre 2026 : 0.7.1, retour aux 10 thèmes de départ.
