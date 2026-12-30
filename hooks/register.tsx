@@ -145,6 +145,50 @@ async function askAddOn($: $, theme: Theme): Promise<AddOn | null> {
   }
 }
 
+/** The themes in the order they are listed: those that dress the app, then the bar alone, each by name. */
+function listedThemes(): { living: Theme[]; plain: Theme[] } {
+  const all = Object.values(allThemes()).sort((a, b) => a.title.localeCompare(b.title))
+  const isLiving = (th: Theme) => Object.values(th.addons).some(a => a.look)
+  return { living: all.filter(isLiving), plain: all.filter(th => !isLiving(th)) }
+}
+
+/** The themes as Claude's questions can hold them: all in one, or pages that each keep a choice to turn to the next. */
+function themePages(): Theme[][] {
+  const { living, plain } = listedThemes()
+  const all = [...living, ...plain]
+  if (all.length <= MAX_CHOICES) return [all]
+  const size = MAX_CHOICES - 1
+  return Array.from({ length: Math.ceil(all.length / size) }, (_, i) => all.slice(i * size, (i + 1) * size))
+}
+
+/** What each choice of a page of themes is, by its label; undefined for any other question. */
+function themeHints(cfg: Config, s: Strings, question: string): Record<string, string> | undefined {
+  const pages = themePages()
+  const i = pages.findIndex((_, k) => s.themeQuestion(k + 1, pages.length) === question)
+  if (i < 0) return undefined
+  const themes = (pages[i] ?? []).map(th => [th.title, `${th.description[cfg.lang]}${th.name === cfg.theme ? s.addonCurrent : ''}`] as const)
+  return Object.fromEntries([...themes, ...(pages.length > 1 ? [[s.themeMore, s.themeMoreHint(i + 1 === pages.length)] as const] : [])])
+}
+
+/**
+ * Asks which theme to put on, in Claude's own question: the arrows move, Enter puts it on. A name
+ * typed instead is taken as after the command. Null when it was left, when there is nothing to
+ * choose, or when nobody can be asked.
+ */
+async function askTheme($: $, cfg: Config, s: Strings): Promise<string | null> {
+  const pages = themePages()
+  if (pages.length === 1 && (pages[0]?.length ?? 0) < 2) return null
+  try {
+    for (let i = 0; ; i = (i + 1) % pages.length) {
+      const question = s.themeQuestion(i + 1, pages.length)
+      const answer = await $.ui.ask(question, { options: Object.keys(themeHints(cfg, s, question) ?? {}), header: 'cockpit' })
+      if (answer !== s.themeMore) return pages[i]?.find(th => th.title === answer)?.name ?? answer.trim()
+    }
+  } catch {
+    return null
+  }
+}
+
 /** What each choice of a /cockpit:cmd question does, by its label; undefined for any other question. */
 function cmdHints(s: Strings, question: string): Record<string, string> | undefined {
   if (question === s.cmdFamilyQuestion) return Object.fromEntries(s.cmdFamilies.map(f => [f.name, Object.keys(f.commands).join(', ')]))
@@ -359,12 +403,12 @@ async function runDraft($: $): Promise<string> {
   return `${s.draftTitle}\n\n${draft}${isBack ? `\n\n${s.draftBack}` : ''}`
 }
 
-/** Lists the themes, or puts one on. */
+/** Puts on the theme named, or the one picked with the arrows; the list when none was. */
 async function runTheme($: $, args: string): Promise<string> {
   // Read again: a theme may have been installed or removed since.
   const cfg = await loadConfig($)
   const s = t(cfg.lang)
-  const typed = args
+  const typed = args || (await askTheme($, cfg, s))
   if (typed) {
     const { theme, addon } = findTheme(allThemes(), typed)
     if (!theme) return s.themeUnknown(typed, Object.keys(allThemes()).join(', '))
@@ -374,12 +418,9 @@ async function runTheme($: $, args: string): Promise<string> {
     const others = Object.values(th.addons)
     return `${th.name === cfg.theme ? '●' : '○'} ${th.name.padEnd(10)} ${th.description[cfg.lang]}${others.length > 1 ? `\n  ${' '.repeat(10)} AddOns : ${others.map(a => `${a.name}${th.name === cfg.theme && a.id === skinOf(cfg).id ? ' ●' : ''}`).join(', ')}` : ''}`
   }
-  const all = Object.values(allThemes())
-  const isLiving = (th: Theme) => Object.values(th.addons).some(a => a.look)
-  const living = all.filter(isLiving).map(line)
-  const plain = all.filter(th => !isLiving(th)).map(line)
+  const { living, plain } = listedThemes()
   const part = (head: string, lines: string[]) => (lines.length ? ['', head, ...lines] : [])
-  return [s.themesHead, ...part(s.themesLiving, living), ...part(s.themesPlain, plain), '', all.length > 1 ? s.themeFilesHint : s.themesNone].join('\n')
+  return [s.themesHead, ...part(s.themesLiving, living.map(line)), ...part(s.themesPlain, plain.map(line)), '', living.length + plain.length > 1 ? s.themeFilesHint : s.themesNone].join('\n')
 }
 
 /** Chooses among the AddOns of the theme that is on. */
@@ -728,7 +769,7 @@ export const register: Register = on => {
     const s = t(cfg.lang)
     const [q, ...others] = e.props.questions as { question?: string; options?: { label: string }[] }[]
     const { theme, id } = skinOf(cfg)
-    const hints = q?.question && others.length === 0 ? cmdHints(s, q.question) : undefined
+    const hints = q?.question && others.length === 0 ? (cmdHints(s, q.question) ?? themeHints(cfg, s, q.question)) : undefined
     if (q && hints) return next({ ...e, props: { ...e.props, questions: [{ ...q, options: (q.options ?? []).map(o => ({ ...o, description: hints[o.label] ?? '' })) }] } })
     if (!q || others.length > 0 || q.question !== s.addonQuestion(theme.title)) return next(e)
     const options = (q.options ?? []).map(o => {

@@ -154,7 +154,7 @@ const fr = {
     `Thème ${n} appliqué (${{ fond: 'barre et fond', conversation: 'barre, fond uni et décor dans la conversation', app: 'barre et couleurs de l’app', bar: 'barre seule, sans fond' }[place]}).`,
   /** /cockpit:cmd: the commands by family, three at most in each: a question holds four choices, one of them to go back. */
   cmdFamilies: [
-    { name: 'Thèmes', commands: { theme: 'liste les thèmes installés', ao: 'choisit un AddOn du thème actuel', import: 'ajoute le thème joint à ton message' } },
+    { name: 'Thèmes', commands: { theme: 'choisit un thème', ao: 'choisit un AddOn du thème actuel', import: 'ajoute le thème joint à ton message' } },
     { name: 'Barre', commands: { bar: 'complète, réduite ou masquée', settings: 'affiche les réglages', doctor: 'vérifie que tout marche' } },
     { name: 'Contexte', commands: { compress: 'ouvre la revue avant compaction', pins: 'liste les épingles', transfert: 'prépare une nouvelle conversation' } },
     { name: 'Brouillon', commands: { prompt: 'réécrit ton brouillon avec Claude', draft: 'reprend ton brouillon d’origine' } },
@@ -165,6 +165,10 @@ const fr = {
   cmdBackHint: 'revient aux familles',
   cmdUnknown: (typed: string) => `Commande « ${typed} » introuvable dans cockpit.`,
   cmdDraftFirst: 'Écris ton brouillon après /cockpit:prompt, puis envoie.',
+  /** /cockpit:theme: the themes by pages, a question holds four choices. */
+  themeQuestion: (page: number, pages: number) => (pages > 1 ? `Quel thème veux-tu ? (${page} sur ${pages})` : 'Quel thème veux-tu ?'),
+  themeMore: 'Suite ›',
+  themeMoreHint: (isLast: boolean): string => (isLast ? 'revient au début de la liste' : 'montre les autres thèmes'),
   addonQuestion: (theme: string) => `Quel AddOn veux-tu pour ${theme} ?`,
   addonCurrent: ' (actuel)',
   addonLeft: (now: string, theme: string, ids: string[]) => `AddOn inchangé : ${now}. Tu peux aussi écrire /cockpit:theme ${theme} ${ids[ids.length - 1]}, ou /cockpit:ao ${ids[ids.length - 1]}.`,
@@ -347,7 +351,7 @@ const en: Strings = {
   themesHead: 'Themes (current marked ●):',
   themeSet: (n, place) => `Theme ${n} applied (${{ fond: 'bar and background', conversation: 'bar, plain background and scenery in the conversation', app: 'bar and app colors', bar: 'bar only, no background' }[place]}).`,
   cmdFamilies: [
-    { name: 'Themes', commands: { theme: 'lists the themes installed', ao: 'picks an AddOn of the current theme', import: 'adds the theme joined to your message' } },
+    { name: 'Themes', commands: { theme: 'picks a theme', ao: 'picks an AddOn of the current theme', import: 'adds the theme joined to your message' } },
     { name: 'Bar', commands: { bar: 'full, reduced or hidden', settings: 'shows the settings', doctor: 'checks that all works' } },
     { name: 'Context', commands: { compress: 'opens the review before compaction', pins: 'lists the pins', transfert: 'prepares a new conversation' } },
     { name: 'Draft', commands: { prompt: 'rewrites your draft with Claude', draft: 'takes your first draft back' } },
@@ -358,6 +362,9 @@ const en: Strings = {
   cmdBackHint: 'returns to the families',
   cmdUnknown: typed => `Command “${typed}” is not one of cockpit’s.`,
   cmdDraftFirst: 'Write your draft after /cockpit:prompt, then send.',
+  themeQuestion: (page, pages) => (pages > 1 ? `Which theme do you want? (${page} of ${pages})` : 'Which theme do you want?'),
+  themeMore: 'More ›',
+  themeMoreHint: isLast => (isLast ? 'returns to the start of the list' : 'shows the other themes'),
   addonQuestion: theme => `Which AddOn do you want for ${theme}?`,
   addonCurrent: ' (current)',
   addonLeft: (now, theme, ids) => `AddOn unchanged: ${now}. You can also type /cockpit:theme ${theme} ${ids[ids.length - 1]}, or /cockpit:ao ${ids[ids.length - 1]}.`,

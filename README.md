@@ -87,7 +87,7 @@ Cette demande passe par un tour du modèle : elle consomme ta limite d'utilisati
 | `/cockpit:prompt <brouillon>` | Réécriture du brouillon par Claude, avec le contexte. |
 | `/cockpit:transfert` | Préparation du transfert de conversation (voir plus haut). |
 | `/cockpit:draft` | Réaffiche ton brouillon d'origine et le remet dans la saisie si elle est vide. |
-| `/cockpit:theme [nom] [AddOn]` | Liste les thèmes installés ou en applique un. |
+| `/cockpit:theme [nom] [AddOn]` | Choisis un thème avec ↑ ↓, applique-le avec Entrée. « Suite › » montre les autres thèmes, Échap laisse le thème actuel et affiche toute la liste. Avec un nom, l'applique directement. |
 | `/cockpit:import` | Importe pour cette session les thèmes et AddOns joints au message (`.zip`, `.skill` ou `.json`). |
 | `/cockpit:ao [nom]` | Choisit un AddOn du thème actuel. |
 | `/cockpit:settings [réglage valeur \| reset réglage]` | Affiche ou modifie un réglage. |

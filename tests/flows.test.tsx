@@ -96,6 +96,61 @@ describe('/cockpit:cmd', () => {
   })
 })
 
+describe('/cockpit:theme', () => {
+  const visit = ($: Engine, on: On, answers: string[], w: Parameters<typeof world>[1] = {}) => {
+    const offered: string[][] = []
+    const { asked } = people(on, labels => {
+      offered.push(labels)
+      const next = answers.shift()
+      if (next === undefined) throw new Error('left')
+      return next
+    })
+    const { files } = world(on, w)
+    return { asked, offered, theme: () => JSON.parse(files[CONFIG] ?? '{}').theme, run: async (command = 'theme') => ((await $.command.run({ command: `cockpit:${command}`, args: '' } as never)) as { text?: string }).text ?? '' }
+  }
+
+  test('the themes come by pages, and the one picked is put on', async ($, on) => {
+    const r = visit($, on, ['Suite ›', 'Pluie'])
+    await $.session.start(start as never)
+    expect(await r.run()).toMatch(/^Thème Pluie appliqué/)
+    expect(r.theme()).toBe('pluie')
+    expect(r.asked).toEqual(['Quel thème veux-tu ? (1 sur 3)', 'Quel thème veux-tu ? (2 sur 3)'])
+    expect(r.offered[0]).toEqual(['Bayer', 'Crépuscule', 'Encens', 'Suite ›'])
+    expect(r.offered[1]).toEqual(['Panneau', 'Phosphore', 'Pluie', 'Suite ›'])
+  })
+  test('every theme is on one page, and the last page turns to the first', async ($, on) => {
+    const r = visit($, on, ['Suite ›', 'Suite ›', 'Suite ›', 'Bayer'])
+    await $.session.start(start as never)
+    await r.run()
+    expect(r.theme()).toBe('bayer')
+    expect(r.offered[3]).toEqual(r.offered[0] ?? [])
+    expect(r.offered.slice(0, 3).flat().filter(l => l !== 'Suite ›').length).toBe(9) // the seven, `sobre` and `auto`
+    expect(Math.max(...r.offered.map(o => o.length))).toBe(4)
+  })
+  test('four at most: one question, with nothing to turn', async ($, on) => {
+    const r = visit($, on, ['Encens'], { installed: ['encens', 'pluie', 'bayer'] })
+    await $.session.start(start as never)
+    await r.run()
+    expect(r.asked).toEqual(['Quel thème veux-tu ?'])
+    expect(r.offered[0]?.length).toBe(4)
+    expect(r.offered[0]).not.toContain('Suite ›')
+    expect(r.theme()).toBe('encens')
+  })
+  test('a theme with several AddOns asks for one next; a name can be typed; left, the list is shown and nothing changes', async ($, on) => {
+    const answers = ['Suite ›', 'Suite ›', 'Thermique', 'Bandes']
+    const r = visit($, on, answers)
+    await $.session.start(start as never)
+    expect(await r.run()).toMatch(/Thème Thermique appliqué[^]*AddOn Bandes gardé/)
+    answers.push('crépuscule')
+    expect(await r.run()).toMatch(/^Thème Crépuscule appliqué/)
+    expect(await r.run()).toMatch(/^Thèmes \(actuel marqué ●\)[^]*● crepuscule[^]*○ thermique/)
+    expect(r.theme()).toBe('crepuscule')
+    // From the directory of the commands, the same question.
+    answers.push('Thèmes', 'theme', 'Encens')
+    expect(await r.run('cmd')).toMatch(/Thème Encens appliqué/)
+  })
+})
+
 describe('settings commands', () => {
   test('/cockpit:settings writes a valid value and refuses an incoherent one', async ($, on) => {
     const { files } = world(on)
