@@ -152,41 +152,12 @@ function listedThemes(): { living: Theme[]; plain: Theme[] } {
   return { living: all.filter(isLiving), plain: all.filter(th => !isLiving(th)) }
 }
 
-/** The themes as Claude's questions can hold them: all in one, or pages that each keep a choice to turn to the next. */
-function themePages(): Theme[][] {
-  const { living, plain } = listedThemes()
-  const all = [...living, ...plain]
-  if (all.length <= MAX_CHOICES) return [all]
-  const size = MAX_CHOICES - 1
-  return Array.from({ length: Math.ceil(all.length / size) }, (_, i) => all.slice(i * size, (i + 1) * size))
-}
-
-/** What each choice of a page of themes is, by its label; undefined for any other question. */
-function themeHints(cfg: Config, s: Strings, question: string): Record<string, string> | undefined {
-  const pages = themePages()
-  const i = pages.findIndex((_, k) => s.themeQuestion(k + 1, pages.length) === question)
-  if (i < 0) return undefined
-  const themes = (pages[i] ?? []).map(th => [th.title, `${th.description[cfg.lang]}${th.name === cfg.theme ? s.addonCurrent : ''}`] as const)
-  return Object.fromEntries([...themes, ...(pages.length > 1 ? [[s.themeMore, s.themeMoreHint(i + 1 === pages.length)] as const] : [])])
-}
-
-/**
- * Asks which theme to put on, in Claude's own question: the arrows move, Enter puts it on. A name
- * typed instead is taken as after the command. Null when it was left, when there is nothing to
- * choose, or when nobody can be asked.
- */
-async function askTheme($: $, cfg: Config, s: Strings): Promise<string | null> {
-  const pages = themePages()
-  if (pages.length === 1 && (pages[0]?.length ?? 0) < 2) return null
-  try {
-    for (let i = 0; ; i = (i + 1) % pages.length) {
-      const question = s.themeQuestion(i + 1, pages.length)
-      const answer = await $.ui.ask(question, { options: Object.keys(themeHints(cfg, s, question) ?? {}), header: 'cockpit' })
-      if (answer !== s.themeMore) return pages[i]?.find(th => th.title === answer)?.name ?? answer.trim()
-    }
-  } catch {
-    return null
-  }
+/** Puts on a theme picked in the list, with the AddOn it has now or its basic: nothing more is asked. */
+async function pickTheme($: $, name: string): Promise<void> {
+  const theme = allThemes()[name]
+  if (!theme) return
+  const cfg = await read($, configAtom)
+  $.ui.toast(await chooseTheme($, theme, name === cfg.theme ? skinOf(cfg).id : BASIC))
 }
 
 /** What each choice of a /cockpit:cmd question does, by its label; undefined for any other question. */
@@ -403,15 +374,14 @@ async function runDraft($: $): Promise<string> {
   return `${s.draftTitle}\n\n${draft}${isBack ? `\n\n${s.draftBack}` : ''}`
 }
 
-/** Puts on the theme named, or the one picked with the arrows; the list when none was. */
+/** Puts on the theme named; without a name, lists them, which the app draws as a list to pick from. */
 async function runTheme($: $, args: string): Promise<string> {
   // Read again: a theme may have been installed or removed since.
   const cfg = await loadConfig($)
   const s = t(cfg.lang)
-  const typed = args || (await askTheme($, cfg, s))
-  if (typed) {
-    const { theme, addon } = findTheme(allThemes(), typed)
-    if (!theme) return s.themeUnknown(typed, Object.keys(allThemes()).join(', '))
+  if (args) {
+    const { theme, addon } = findTheme(allThemes(), args)
+    if (!theme) return s.themeUnknown(args, Object.keys(allThemes()).join(', '))
     return await chooseTheme($, theme, addon)
   }
   const line = (th: Theme) => {
@@ -769,7 +739,7 @@ export const register: Register = on => {
     const s = t(cfg.lang)
     const [q, ...others] = e.props.questions as { question?: string; options?: { label: string }[] }[]
     const { theme, id } = skinOf(cfg)
-    const hints = q?.question && others.length === 0 ? (cmdHints(s, q.question) ?? themeHints(cfg, s, q.question)) : undefined
+    const hints = q?.question && others.length === 0 ? cmdHints(s, q.question) : undefined
     if (q && hints) return next({ ...e, props: { ...e.props, questions: [{ ...q, options: (q.options ?? []).map(o => ({ ...o, description: hints[o.label] ?? '' })) }] } })
     if (!q || others.length > 0 || q.question !== s.addonQuestion(theme.title)) return next(e)
     const options = (q.options ?? []).map(o => {
@@ -779,6 +749,34 @@ export const register: Register = on => {
     })
     return next({ ...e, props: { ...e.props, questions: [{ ...q, options }] } })
   })
+
+  // The list of the themes, in the conversation, as /cockpit:theme (or the directory of the commands)
+  // answered it: a menu, and a row to click per theme. The terminal gives a menu neither clicks nor
+  // keys there: it has the rows alone. No `Client` to hear the arrows: claude.ai never runs one there.
+  on('ui.render', { component: 'CommandOutput', props: { command: /^cockpit:(theme|cmd)$/ } }, async ($, e, next) => {
+    const cfg = await read($, configAtom)
+    const s = t(cfg.lang)
+    const { living, plain } = listedThemes()
+    const themes = [...living, ...plain]
+    if (themes.length < 2 || !e.props.text.includes(s.themesHead)) return next(e)
+    const { Box, Button, Select, Text } = $.ui.resolve(e)
+    return (
+      <Box flexDirection="column" gap={1}>
+        {e.surface === 'terminal' ? null : <Select key="theme" label={s.themeLabel} options={themes.map(th => ({ value: th.name }))} value={cfg.theme} onSelect={name => void pickTheme($, name)} />}
+        <Text>{s.themesHead}</Text>
+        <Box flexDirection="column">
+          {themes.map(th => (
+            <Button key={`theme-${th.name}`} plain onPress={() => void pickTheme($, th.name)}>
+              {th.name === cfg.theme ? '● ' : '○ '}
+              {th.name}
+              <Text dimColor>{`  ${th.description[cfg.lang]}`}</Text>
+            </Button>
+          ))}
+        </Box>
+      </Box>
+    )
+  })
+
   on('ui.render', { component: 'Pane', requestId: TOOLS_PANE }, async ($, e) => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const cfg = await read($, configAtom)

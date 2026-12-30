@@ -28,6 +28,7 @@ Pour qui (usage personnel, partage ou vente) : **pas encore décidé**. Ne rien 
 - **Décors :** calmes, lisibles, peu chargés, pas fatigants pendant des heures. Ils réagissent quand du texte arrive.
 - **Dépôt :** public, licence Elastic 2.0. N'y mets rien de personnel.
 - **Thèmes (30 décembre 2026) :** sept seulement. Phosphore, Bayer, Crépuscule, Panneau, Thermique (avec ses AddOns Bandes et Organic), et à sa demande Pluie (vue Brume) et Encens (la jauge de la barre est un bâton d'encens qui brûle). N'ajoute aucun thème sans demande de l'utilisateur.
+- **Choix du thème (30 décembre 2026) :** `/cockpit:theme` affiche tous les thèmes dans la conversation, avec un menu déroulant au-dessus et les thèmes à cliquer. Pas de QCM, pas de commande par thème.
 - **Rangement dans le compte claude.ai (26 décembre 2026) :** deux plugins. `cockpit` est le programme ; `cockpit-5-themes` réunit les thèmes et leurs AddOns, chacun un skill. Les nouveaux thèmes et AddOns vont dans le second ; il garde ce nom, même avec sept thèmes, pour remplacer celui déjà installé (à confirmer).
 
 ## Projet en cours : 3 AddOns de plus par thème

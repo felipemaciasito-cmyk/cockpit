@@ -97,57 +97,78 @@ describe('/cockpit:cmd', () => {
 })
 
 describe('/cockpit:theme', () => {
-  const visit = ($: Engine, on: On, answers: string[], w: Parameters<typeof world>[1] = {}) => {
-    const offered: string[][] = []
-    const { asked } = people(on, labels => {
-      offered.push(labels)
+  const visit = ($: Engine, on: On, answers: string[] = [], w: Parameters<typeof world>[1] = {}) => {
+    const { asked, toasts } = people(on, () => {
       const next = answers.shift()
       if (next === undefined) throw new Error('left')
       return next
     })
-    const { files } = world(on, w)
-    return { asked, offered, theme: () => JSON.parse(files[CONFIG] ?? '{}').theme, run: async (command = 'theme') => ((await $.command.run({ command: `cockpit:${command}`, args: '' } as never)) as { text?: string }).text ?? '' }
+    const { files, clock } = world(on, w)
+    const list = async (surface: 'desktop' | 'terminal' | 'mobile', command = 'theme') => {
+      const { text } = (await $.command.run({ command: `cockpit:${command}`, args: '' } as never)) as { text: string }
+      const ui = (await $.ui.mount({ plugin: 'cockpit', surface, component: 'CommandOutput', props: { command: `cockpit:${command}`, args: '', text: `cockpit: ${text}`, isErrored: false } } as never)) as any
+      return { text, ui, row: async (name: string) => (await ui.find({ key: `theme-${name}` }))?.text as string | undefined }
+    }
+    return { asked, toasts, clock, list, config: () => JSON.parse(files[CONFIG] ?? '{}') }
   }
+  const ALL = ['bayer', 'crepuscule', 'encens', 'panneau', 'phosphore', 'pluie', 'thermique', 'auto', 'sobre']
 
-  test('the themes come by pages, and the one picked is put on', async ($, on) => {
-    const r = visit($, on, ['Suite ›', 'Pluie'])
+  for (const surface of ['desktop', 'terminal', 'mobile'] as const)
+    test(`the whole list is drawn, with no question, and a pick or a click puts the theme on, on ${surface}`, async ($, on) => {
+      const r = visit($, on)
+      await $.session.start(start as never)
+      const { text, ui, row } = await r.list(surface)
+      for (const name of ALL) {
+        expect(text).toMatch(new RegExp(`[●○] ${name}`))
+        expect(await row(name)).toMatch(new RegExp(`^${name === 'auto' ? '●' : '○'} ${name}  .+`))
+      }
+      // A menu the terminal draws in a command's row answers nothing: none there.
+      if (surface === 'terminal') {
+        expect(await ui.find({ type: 'Select' })).toBeUndefined()
+        await ui.press({ key: 'theme-pluie' })
+      } else await ui.select({ key: 'theme', value: 'pluie' })
+      await r.clock.settle()
+      expect(r.config()).toEqual({ theme: 'pluie', addon: 'basic' })
+      expect(await row('pluie')).toMatch(/^●/)
+      expect(await row('auto')).toMatch(/^○/)
+      await ui.press({ key: 'theme-encens' })
+      await r.clock.settle()
+      expect(r.config().theme).toBe('encens')
+      expect(await row('encens')).toMatch(/^●/)
+      expect(r.toasts.join()).toMatch(/Thème Pluie appliqué[^]*Thème Encens appliqué/)
+      expect(r.asked).toEqual([])
+      await ui.unmount()
+    })
+  test('a theme with several AddOns asks nothing: its basic, or the AddOn it has', async ($, on) => {
+    const r = visit($, on)
     await $.session.start(start as never)
-    expect(await r.run()).toMatch(/^Thème Pluie appliqué/)
-    expect(r.theme()).toBe('pluie')
-    expect(r.asked).toEqual(['Quel thème veux-tu ? (1 sur 3)', 'Quel thème veux-tu ? (2 sur 3)'])
-    expect(r.offered[0]).toEqual(['Bayer', 'Crépuscule', 'Encens', 'Suite ›'])
-    expect(r.offered[1]).toEqual(['Panneau', 'Phosphore', 'Pluie', 'Suite ›'])
+    const { ui } = await r.list('desktop')
+    await ui.press({ key: 'theme-thermique' })
+    await r.clock.settle()
+    expect(r.config()).toEqual({ theme: 'thermique', addon: 'basic' })
+    await $.command.run({ command: 'cockpit:ao', args: 'bandes' } as never)
+    await ui.press({ key: 'theme-thermique' })
+    await r.clock.settle()
+    expect(r.config()).toEqual({ theme: 'thermique', addon: 'bandes' })
+    expect(r.asked).toEqual([])
+    await ui.unmount()
   })
-  test('every theme is on one page, and the last page turns to the first', async ($, on) => {
-    const r = visit($, on, ['Suite ›', 'Suite ›', 'Suite ›', 'Bayer'])
+  test('from the directory of the commands, the same list; any other answer is left as it is', async ($, on) => {
+    const r = visit($, on, ['Thèmes', 'theme', 'Barre', 'settings'])
     await $.session.start(start as never)
-    await r.run()
-    expect(r.theme()).toBe('bayer')
-    expect(r.offered[3]).toEqual(r.offered[0] ?? [])
-    expect(r.offered.slice(0, 3).flat().filter(l => l !== 'Suite ›').length).toBe(9) // the seven, `sobre` and `auto`
-    expect(Math.max(...r.offered.map(o => o.length))).toBe(4)
+    const first = await r.list('desktop', 'cmd')
+    expect(await first.row('pluie')).toMatch(/^○ pluie/)
+    await first.ui.unmount()
+    const other = await r.list('desktop', 'cmd')
+    expect(await other.row('pluie')).toBeUndefined()
+    await other.ui.unmount()
   })
-  test('four at most: one question, with nothing to turn', async ($, on) => {
-    const r = visit($, on, ['Encens'], { installed: ['encens', 'pluie', 'bayer'] })
+  test('with no theme installed, the text says how to add one', async ($, on) => {
+    const r = visit($, on, [], { installed: [] })
     await $.session.start(start as never)
-    await r.run()
-    expect(r.asked).toEqual(['Quel thème veux-tu ?'])
-    expect(r.offered[0]?.length).toBe(4)
-    expect(r.offered[0]).not.toContain('Suite ›')
-    expect(r.theme()).toBe('encens')
-  })
-  test('a theme with several AddOns asks for one next; a name can be typed; left, the list is shown and nothing changes', async ($, on) => {
-    const answers = ['Suite ›', 'Suite ›', 'Thermique', 'Bandes']
-    const r = visit($, on, answers)
-    await $.session.start(start as never)
-    expect(await r.run()).toMatch(/Thème Thermique appliqué[^]*AddOn Bandes gardé/)
-    answers.push('crépuscule')
-    expect(await r.run()).toMatch(/^Thème Crépuscule appliqué/)
-    expect(await r.run()).toMatch(/^Thèmes \(actuel marqué ●\)[^]*● crepuscule[^]*○ thermique/)
-    expect(r.theme()).toBe('crepuscule')
-    // From the directory of the commands, the same question.
-    answers.push('Thèmes', 'theme', 'Encens')
-    expect(await r.run('cmd')).toMatch(/Thème Encens appliqué/)
+    const { ui, row } = await r.list('desktop')
+    expect(await row('auto')).toBeUndefined()
+    await ui.unmount()
   })
 })
 
