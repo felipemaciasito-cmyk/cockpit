@@ -8,7 +8,7 @@ Dans les mots de l'utilisateur (26 décembre 2026) :
 
 > Dans Claude Code, voir d'un coup d'œil où en sont ma conversation et mes limites, paramétrer certaines fonctions, ne rien perdre d'important quand elle est résumée, pouvoir modéliser et choisir son environnement (autant sur le plan esthétique que sur le plan pratique).
 
-Pour qui (usage personnel, partage ou vente) : **pas encore décidé**. Ne rien construire pour la vente sans lui poser la question.
+Pour qui : **usage personnel et partage avec des proches (30 décembre 2026)**. Ne rien construire pour la vente sans lui poser la question.
 
 ## Garder le cap
 
