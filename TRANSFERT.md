@@ -8,7 +8,7 @@ L'objectif et les décisions de l'utilisateur sont dans `.claude/CLAUDE.md`, lu 
 
 **cockpit** est un plugin (mod d'interface) pour Claude Code. Il ajoute une barre au-dessus de la zone de saisie : jauges du contexte et des limites 5 h et 7 j, état du cache, boutons. S'y ajoutent une ligne de détails, une revue avant compaction, des alertes, la préparation d'un transfert de conversation et une gestion des plugins et connecteurs. Le dépôt est public : `felipemaciasito-cmyk/cockpit`, sous licence Elastic 2.0.
 
-## État actuel (version 0.8.0)
+## État actuel (version 0.8.1)
 
 ### Barre du dessus (jauges et boutons)
 
@@ -91,6 +91,7 @@ Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `
 - cockpit est enregistré dans le compte claude.ai (Plug-ins, « Mes téléversements ») et se charge tout seul dans chaque session cloud. L'environnement « Par défaut » n'a plus de script de démarrage.
 - Pour publier une version dans le compte : envoyer l'archive `cockpit.plugin` à l'utilisateur, qui appuie sur **Save plugin** depuis **Safari** (l'app iPad n'a pas ce bouton), puis ouvre une nouvelle session.
 - La barre s'affiche dans claude.ai (Safari, ordinateur, iPhone), l'app sur ordinateur et le terminal. **Pas dans l'app iPad** (« surfaces : — ») : non réglable depuis cockpit. Dans une conversation Claude classique (hors Code), seules les commandes existent.
+- **Réponse de `/cockpit:theme` (0.8.1) :** elle dit ce qui s'affiche vraiment. Aucune surface : « enregistré, mais cet appareil ne l'affiche pas », avec où l'ouvrir. Une surface qui ne dessine pas l'apparence (terminal) : « barre seule, sans fond ». Un thème que rien n'affichait est renvoyé à la commande suivante, au cas où une app se serait connectée. `/cockpit:import` ne fait pas encore cette distinction (« … est appliqué »).
 - Hors session cloud (Codespace, terminal local) : `/plugin marketplace add felipemaciasito-cmyk/cockpit`, `/plugin install cockpit@cockpit`, puis `/reload-plugins`. Mise à jour : `/plugin marketplace update cockpit`, `/plugin update cockpit@cockpit`. Vérifié dans le Codespace de Swolty.
 
 ## Décisions prises (et pourquoi)
@@ -121,7 +122,7 @@ Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `
 - `hooks/lib/version.ts` et `scripts/version.sh` : numéro de version.
 - `types/index.d.ts` : contrat d'état (`PluginState.cockpit`).
 - `commands/*.md` : les commandes `/cockpit:*`.
-- `tests/*.test.ts(x)` : 100 tests.
+- `tests/*.test.ts(x)` : 101 tests.
 - `README.md` : documentation en français.
 
 ## Commandes utiles

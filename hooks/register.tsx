@@ -1488,8 +1488,10 @@ async function chooseTheme($: $, theme: Theme, typed?: string): Promise<string> 
   const addon = named ?? (theme.name === cfg.theme ? skinOf(cfg) : (theme.addons[BASIC] as AddOn))
   const problem = await writeSettings($, [['theme', theme.name], ['addon', addon.id]])
   if (problem) return problem
-  const place = addon.look?.scene ? addon.look.place : addon.look ? 'app' : 'bar'
-  const said = s.themeSet(theme.title, place)
+  // Said as it shows: a session may have nothing that draws, or a surface that draws the band alone.
+  const { isDrawn } = getLookResult()
+  const place = !isDrawn || !addon.look ? 'bar' : addon.look.scene ? addon.look.place : 'app'
+  const said = isDrawn || (await $.session.surfaces()).length > 0 ? s.themeSet(theme.title, place) : s.themeUnseen(theme.title)
   if (Object.keys(theme.addons).length < 2 || !cfg.look) return said
   if (named) return `${said}\n${s.addonKept(named.name)}`
   const kept = await askAddOn($, theme)

@@ -152,6 +152,7 @@ const fr = {
   themesHead: 'Thèmes (actuel marqué ●) :',
   themeSet: (n: string, place: 'fond' | 'conversation' | 'app' | 'bar') =>
     `Thème ${n} appliqué (${{ fond: 'barre et fond', conversation: 'barre, fond uni et décor dans la conversation', app: 'barre et couleurs de l’app', bar: 'barre seule, sans fond' }[place]}).`,
+  themeUnseen: (n: string) => `Thème ${n} enregistré, mais cet appareil ne l’affiche pas. Pour le voir, ouvre cette session dans un navigateur (Safari, par exemple) ou dans l’app Claude sur ordinateur.`,
   /** /cockpit:cmd: the commands by family, three at most in each: a question holds four choices, one of them to go back. */
   cmdFamilies: [
     { name: 'Thèmes', commands: { theme: 'liste les thèmes installés', ao: 'choisit un AddOn du thème actuel', import: 'ajoute le thème joint à ton message' } },
@@ -346,6 +347,7 @@ const en: Strings = {
   draftBack: '(Also put back in the prompt box.)',
   themesHead: 'Themes (current marked ●):',
   themeSet: (n, place) => `Theme ${n} applied (${{ fond: 'bar and background', conversation: 'bar, plain background and scenery in the conversation', app: 'bar and app colors', bar: 'bar only, no background' }[place]}).`,
+  themeUnseen: n => `Theme ${n} saved, but this device does not show it. To see it, open this session in a browser (Safari, for example) or in the Claude desktop app.`,
   cmdFamilies: [
     { name: 'Themes', commands: { theme: 'lists the themes installed', ao: 'picks an AddOn of the current theme', import: 'adds the theme joined to your message' } },
     { name: 'Bar', commands: { bar: 'full, reduced or hidden', settings: 'shows the settings', doctor: 'checks that all works' } },

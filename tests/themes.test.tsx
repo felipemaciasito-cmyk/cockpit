@@ -173,10 +173,9 @@ describe('the living themes', () => {
       return { value: { isPlaced: true, requestId: 'r' } } as never
     })
     let surfaces = ['terminal']
-    on('session.surfaces', () => ({ value: surfaces }) as never)
     on('turn.start', (_, e) => ({ turnId: e.turnId }))
     on('turn.complete', () => ({ text: 'ok' }))
-    const { clock } = world(on, { tokens: 88_000, threshold: 160_000, files: { [CONFIG]: '{ "theme": "bayer" }' } })
+    const { clock } = world(on, { tokens: 88_000, threshold: 160_000, files: { [CONFIG]: '{ "theme": "bayer" }' }, surfaces: () => surfaces })
     await $.session.start(start as never)
     expect(sets.map(x => x.backdrop)).toEqual([{ color: '#000000' }])
 
@@ -309,6 +308,26 @@ describe('the living themes', () => {
     expect(list).toMatch(/AddOns : Thermique basic, Bandes, Organic/)
     expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'sobre' } as never))).toMatch(/barre seule, sans fond/)
     expect(JSON.stringify(await $.command.run({ command: 'cockpit:theme', args: 'thermique' } as never))).toMatch(/barre et fond/)
+  })
+
+  test('a theme nothing draws is said saved, not applied; a surface that draws no look has the band alone', async ($, on) => {
+    let surfaces: string[] = []
+    on('theme.set', () => (surfaces.includes('desktop') ? drawn : ({ value: { isDrawn: false, reason: 'no client draws it' } } as never)))
+    const { files } = world(on, { surfaces: () => surfaces })
+    await $.session.start(start as never)
+    const run = async (args: string) => ((await $.command.run({ command: 'cockpit:theme', args } as never)) as { text: string }).text
+
+    // The iPad app: commands answer, nothing is drawn.
+    expect(await run('phosphore')).toMatch(/^Thème Phosphore enregistré, mais cet appareil ne l’affiche pas\./)
+    expect(files[CONFIG]).toMatch(/"theme": "phosphore"/)
+    expect(await run('sobre')).toMatch(/^Thème Sobre enregistré, mais/)
+
+    surfaces = ['terminal']
+    expect(await run('phosphore')).toBe('Thème Phosphore appliqué (barre seule, sans fond).')
+
+    // An app joins later: the same theme, chosen again, is said on.
+    surfaces = ['terminal', 'desktop']
+    expect(await run('phosphore')).toBe('Thème Phosphore appliqué (barre et fond).')
   })
 
   test('/cockpit:theme thermique asks in the conversation which of its AddOns to keep', async ($, on) => {
@@ -579,7 +598,6 @@ describe('installed themes', () => {
     on('theme.set', () => drawn)
     on('session.version', () => ({ value: { version: '2' } }) as never)
     on('session.repo', () => ({ value: null }) as never)
-    on('session.surfaces', () => ({ value: ['desktop'] }) as never)
     const installed: string[] = []
     world(on, { installed })
     await $.session.start(start as never)
@@ -614,7 +632,6 @@ describe('installed themes', () => {
     })
     on('session.version', () => ({ value: { version: '2' } }) as never)
     on('session.repo', () => ({ value: null }) as never)
-    on('session.surfaces', () => ({ value: ['desktop'] }) as never)
     world(on, { installed: ['sobre'], files: { [CONFIG]: '{ "theme": "bayer" }' } })
     await $.session.start(start as never)
     expect(sets).toBe(0)

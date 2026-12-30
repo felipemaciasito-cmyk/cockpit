@@ -185,7 +185,8 @@ export async function applyLook($: $, config: Config): Promise<void> {
     return
   }
   const mark = JSON.stringify(sets[0])
-  if (want === had && lookResult.name === want && lookMark === mark) return
+  // One that nothing drew is set again: an app may have joined since.
+  if (want === had && lookResult.name === want && lookResult.isDrawn && lookMark === mark) return
   lookMark = mark
   let refused: string | undefined
   for (const args of sets) {

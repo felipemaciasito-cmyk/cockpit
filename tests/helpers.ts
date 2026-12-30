@@ -34,6 +34,8 @@ export type World = {
   model?: string
   /** The themes and AddOns installed, each a skill of its own: all of them unless said. */
   installed?: string[]
+  /** Where the session draws, asked at each call: the desktop app unless said. */
+  surfaces?: () => string[]
 }
 
 export const usageOf = (w: World) => ({
@@ -62,6 +64,7 @@ export function world(on: On, w: World = {}) {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.id', () => ({ value: 's1' }))
   on('session.cwd', () => ({ value: '/home/me/code/app' }))
+  on('session.surfaces', () => ({ value: w.surfaces?.() ?? ['desktop'] }) as never)
   on('session.model', () => ({ value: w.model ?? 'claude-opus-5-5' }))
   on('session.usage', (_, e) => {
     const u = usageOf(w)
