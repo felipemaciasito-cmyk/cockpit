@@ -240,8 +240,7 @@ async function checkTheme($: $, theme: Theme, ids: readonly string[]): Promise<s
     } catch (err) {
       problems.push(`${theme.name}.addons.${addon.id}.app : ${(err as Error).message}`)
     }
-    for (const part of ['scene', 'horizon'] as const) {
-      const raw = addon.look?.[part]
+    for (const [part, raw] of [['scene', addon.look?.scene], ['horizon', addon.look?.horizon], ['band.scene', addon.band?.scene]] as const) {
       if (!raw) continue
       const place = `${theme.name}.addons.${addon.id}.${part}`
       try {

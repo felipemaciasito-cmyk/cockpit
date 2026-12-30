@@ -27,8 +27,8 @@ Pour qui (usage personnel, partage ou vente) : **pas encore décidé**. Ne rien 
 - **Commandes :** en anglais, sauf `transfert`. Un seul nom chacune.
 - **Décors :** calmes, lisibles, peu chargés, pas fatigants pendant des heures. Ils réagissent quand du texte arrive.
 - **Dépôt :** public, licence Elastic 2.0. N'y mets rien de personnel.
-- **Thèmes (26 décembre 2026) :** cinq seulement. Phosphore, Bayer, Crépuscule, Panneau, Thermique (avec ses AddOns Bandes et Organic). N'ajoute aucun thème sans demande de l'utilisateur.
-- **Rangement dans le compte claude.ai (26 décembre 2026) :** deux plugins. `cockpit` est le programme ; `cockpit-5-themes` réunit les thèmes et leurs AddOns, chacun un skill. Les nouveaux AddOns vont dans le second.
+- **Thèmes (30 décembre 2026) :** sept seulement. Phosphore, Bayer, Crépuscule, Panneau, Thermique (avec ses AddOns Bandes et Organic), et à sa demande Pluie (vue Brume) et Encens (la jauge de la barre est un bâton d'encens qui brûle). N'ajoute aucun thème sans demande de l'utilisateur.
+- **Rangement dans le compte claude.ai (26 décembre 2026) :** deux plugins. `cockpit` est le programme ; `cockpit-5-themes` réunit les thèmes et leurs AddOns, chacun un skill. Les nouveaux thèmes et AddOns vont dans le second ; il garde ce nom, même avec sept thèmes, pour remplacer celui déjà installé (à confirmer).
 
 ## Projet en cours : 3 AddOns de plus par thème
 
@@ -47,6 +47,7 @@ Premiers avis sur des propositions (24 décembre), aucune gardée :
 - Remplacer la zone de saisie de Claude, ou en ajouter une.
 - Mettre les thèmes dans le code de cockpit (0.2.0), ou faire de chaque thème un plugin (0.3.0).
 - Seize thèmes et l'AddOn Porcelaine, retirés le 26 décembre 2026 à la demande de l'utilisateur : Abysses, Aurora, Blizzard, Boréal, Braise, Bulles, Circuit, Daylight, Gruvbox, Holo, Kintsugi, Lave, Méduses, Mono, Nord, Puce. Ne les remets pas.
+- Komorebi, Vinyle et Piscine : thèmes montrés en aperçu avec Pluie et Encens, écartés par l'utilisateur en décembre 2026.
 
 ## Façon de travailler
 

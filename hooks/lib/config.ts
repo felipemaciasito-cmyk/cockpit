@@ -230,8 +230,9 @@ export function setInFile(text: string | null, path: string, value: Json | undef
 /**
  * How a theme draws the band: the gauge's cells (full, the partial ones from fullest, empty),
  * colors along the gauge in place of the level's, the mark between pieces and the model's glyph.
+ * In the apps a `scene` of its own size draws the gauge instead of a level.
  */
-export type BandStyle = { full: string; part?: string[]; empty: string; ramp?: string[]; sep?: string; model?: string }
+export type BandStyle = { full: string; part?: string[]; empty: string; ramp?: string[]; sep?: string; model?: string; scene?: object }
 
 export type Role = 'text' | 'muted' | 'sep' | 'ok' | 'warn' | 'crit' | 'accent' | 'model' | 'git' | 'cost' | 'time' | 'cache' | 'cold'
 

@@ -17,10 +17,15 @@ export type SceneData = {
   errAge?: number // ms since the last failed tool call
   t?: number // seconds of the scenes' own clock: cockpit redraws them frame by frame
   energy?: number // 0 at rest, a little while Claude prepares, 1 while letters come, the person's or Claude's
+  eased?: number // the context as shown, gliding to its new value; `ctx` when there is no clock
+  rises?: number[] // seconds since it passed each of its last whole percents, newest first
 }
 
-/** What a formula may read, whatever the layer; `call(i)` is the age of the i-th last tool call, in ms. */
-const FIGURES = ['t', 'energy', 'ctx', 'five', 'seven', 'cache', 'working', 'tools', 'errors', 'err', 'calls', 'w', 'h'] as const
+/**
+ * What a formula may read, whatever the layer; `call(i)` is the age of the i-th last tool call, in
+ * ms, and `rise(i)` the seconds since the eased context passed its i-th last whole percent.
+ */
+const FIGURES = ['t', 'energy', 'ctx', 'five', 'seven', 'cache', 'working', 'tools', 'errors', 'err', 'calls', 'w', 'h', 'eased'] as const
 const figures = (d: SceneData, w: number, h: number): number[] => [
   d.t ?? 7,
   d.energy ?? 0,
@@ -35,6 +40,7 @@ const figures = (d: SceneData, w: number, h: number): number[] => [
   d.pulses.length,
   w,
   h,
+  Math.max(0, Math.min(100, d.eased ?? d.ctx)),
 ]
 
 /** Draws a field, by its place among its scene's, with these values and points. */
@@ -51,6 +57,9 @@ const MAX_REPEAT = 1500
 const MAX_POINTS = 64
 /** The ages of the last tool calls, while a picture is drawn: what `call(i)` reads. */
 let ages: number[] = []
+/** What `rise(i)` reads, likewise; one that never happened is long past. */
+let rises: number[] = []
+const LONG_PAST = 99
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -134,7 +143,7 @@ export function compileScene(raw: unknown, place: string): Scene {
       const { name, params } = parseHead(head)
       fns[name] = { params, body: parse(body) }
     })
-  const base = scopeOf(FIGURES, fns, { call: i => ages[i] ?? -1 })
+  const base = scopeOf(FIGURES, fns, { call: i => ages[i] ?? -1, rise: i => rises[i] ?? LONG_PAST })
   const lets = Object.entries(isObj(raw.let) ? raw.let : {}).map(([name, src]) => at(`.let.${name}`, () => {
     const f = formula(src, base)
     return { to: declare(base, name), f }
@@ -295,6 +304,7 @@ export function compileScene(raw: unknown, place: string): Scene {
     fields,
     draw: (d, runs) => {
       ages = d.pulses
+      rises = d.rises ?? []
       const v: Vars = figures(d, width, height)
       for (const l of lets) v[l.to] = l.f(v)
       const points = sets.map(s => {

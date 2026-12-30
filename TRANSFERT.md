@@ -1,6 +1,6 @@
 # Transfert : état du projet cockpit
 
-Dernière mise à jour : 26 décembre 2026.
+Dernière mise à jour : 30 décembre 2026.
 
 L'objectif et les décisions de l'utilisateur sont dans `.claude/CLAUDE.md`, lu à chaque démarrage.
 
@@ -8,7 +8,7 @@ L'objectif et les décisions de l'utilisateur sont dans `.claude/CLAUDE.md`, lu 
 
 **cockpit** est un plugin (mod d'interface) pour Claude Code. Il ajoute une barre au-dessus de la zone de saisie : jauges du contexte et des limites 5 h et 7 j, état du cache, boutons. S'y ajoutent une ligne de détails, une revue avant compaction, des alertes, la préparation d'un transfert de conversation et une gestion des plugins et connecteurs. Le dépôt est public : `felipemaciasito-cmyk/cockpit`, sous licence Elastic 2.0.
 
-## État actuel (version 0.7.2, branche `main`)
+## État actuel (version 0.8.0)
 
 ### Barre du dessus (jauges et boutons)
 
@@ -48,6 +48,15 @@ L'objectif et les décisions de l'utilisateur sont dans `.claude/CLAUDE.md`, lu 
 - **Vocabulaire (l'utilisateur m'a repris là-dessus, ne plus confondre) :** *cockpit* = le plugin, un seul. *Thème* = un fichier à part, installé **comme un skill**. *AddOn* = une déclinaison d'un thème : le même décor, présenté autrement ; un décor différent est un autre thème. Ne pas dire « pack » ni « plugin » pour un thème.
 - **Thèmes hors de cockpit (0.4.0, choix 1A et 2A de l'utilisateur) :** cockpit ne garde que `auto`. Un thème est un skill avec un `cockpit-theme.json` à côté de son `SKILL.md` (`themes/<nom>/`). `installedThemes` (`actions.ts`) les cherche dans `~/.claude/skills/synced/*/` (compte claude.ai), `~/.claude/skills` et `.claude/skills` ; `/cockpit:theme` et `/cockpit:ao` les relisent à chaque appel. Depuis la 0.5.0, un AddOn est aussi un skill à part (`addons/<nom>/cockpit-addon.json`) ; sans son thème, il attend (`loneAddOns`). **Noms des fichiers voulus par l'utilisateur :** `Thm. Nom` pour un thème, `AdO. Nom` pour un AddOn, rangés dans un ZIP. Ce sont des `.zip` depuis la 0.5.3 : Safari sur iPad grise les `.skill` dans le sélecteur de fichiers. `scripts/build.sh` les écrit dans `dist/`. La 0.3.0, où chaque thème était un plugin, a été refusée. **Page « Plug-ins » de claude.ai :** un skill ajouté là arrive emballé dans un plugin, `~/.claude/plugins/synced/<compte>/<nom>/skills/<skill>/` (vu avec un autre skill de l'utilisateur) ; `installedThemes` y cherche aussi depuis la 0.5.3. **Non vérifié :** l'ajout d'un `Thm. Nom.zip` depuis Safari et son arrivée dans une nouvelle session. Chaque skill installé ajoute sa description (une phrase) au contexte de Claude.
 - **Tests :** ils ne peuvent pas lire de `.json` ; `scripts/themes.sh` recopie ceux de `themes/` dans `tests/installed.ts` (lancé par `scripts/version.sh`).
+
+### Pluie et Encens (0.8.0, demande de l'utilisateur)
+
+- **Encens :** le fond et la jauge de la barre montrent le même bâton, qui brûle avec le contexte. Règle voulue par l'utilisateur : la braise recule et mange le bâton, la cendre reste en place, casse tous les 4 % et tombe dans le plateau. Elle ne « pousse » jamais, et rien ne tombe si le contexte n'avance pas.
+- **Ce que cockpit a gagné pour ça :** `eased` et `rise(i)` dans les formules (`scene.ts`), le contexte affiché qui glisse (`easeTo` et `beat`, `register.tsx`, seulement pour un thème qui lit ces valeurs), et `band.scene`, une jauge dessinée par le thème dans les apps. Si ce dessin échoue, la jauge ordinaire revient et `/cockpit:doctor` dit pourquoi.
+- **Poids et vitesse, dans le moteur des mods :** Encens environ 43 à 63 Ko et 40 à 50 ms par image (comme Bayer), Pluie environ 41 Ko et 2 ms. Limite de l'app : 131 072 caractères.
+- Le plateau d'Encens vient d'un rendu 3D converti en tracés : les retoucher à la main dans le `.json` n'est pas réaliste, mieux vaut refaire un rendu.
+- Pendant que Claude travaille, la barre se réduit (`top.autoReduce`) : la jauge en bâton disparaît, celui du fond continue.
+- **Non vérifié en vrai :** la fluidité et la lisibilité dans l'app et dans Safari.
 
 ### Thèmes vivants (0.1.23)
 
@@ -97,8 +106,8 @@ Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `
 - **Noms des commandes (0.6.0, choix de l'utilisateur, en anglais sauf `transfert`) :** `theme`, `ao`, `import`, `bar`, `compress`, `pins`, `prompt`, `draft`, `transfert`, `settings`, `doctor`. Une commande, un seul nom : pas d'alias, les anciens noms n'existent plus. Descriptions et messages restent en français.
 - **Thèmes et AddOns cachés du menu « / » (0.6.1) :** chaque `SKILL.md` porte `user-invocable: false`, sinon Claude Code ajoute une commande inutile par skill. Vérifié avec `claude -p` : le skill masqué n'est plus dans `slash_commands`. À garder dans tout nouveau thème.
 
-- **Cinq thèmes seulement (0.7.1 et 0.7.2, 26 décembre, demande de l'utilisateur) :** `phosphore`, `bayer`, `crepuscule`, `panneau`, `thermique` (AddOns Bandes et Organic). Les 16 autres et l'AddOn Porcelaine sont retirés ; ils restent dans l'historique git (commit `1e9afab`). cockpit accepte toujours un thème importé sans décor (« barre seule »). Un thème déjà installé dans un compte claude.ai y reste tant qu'on ne le supprime pas là-bas.
-- **Rangement dans le compte claude.ai (26 décembre) :** deux plugins, `cockpit` (le programme) et `cockpit-5-themes` (les cinq thèmes et leurs AddOns, chacun un skill). Les futurs AddOns vont dans le second.
+- **Cinq thèmes gardés sur 21 (0.7.1 et 0.7.2, 26 décembre, demande de l'utilisateur), sept depuis la 0.8.0 avec `pluie` et `encens` :** `phosphore`, `bayer`, `crepuscule`, `panneau`, `thermique` (AddOns Bandes et Organic). Les 16 autres et l'AddOn Porcelaine sont retirés ; ils restent dans l'historique git (commit `1e9afab`). cockpit accepte toujours un thème importé sans décor (« barre seule »). Un thème déjà installé dans un compte claude.ai y reste tant qu'on ne le supprime pas là-bas.
+- **Rangement dans le compte claude.ai (26 décembre) :** deux plugins, `cockpit` (le programme) et `cockpit-5-themes` (les thèmes et leurs AddOns, chacun un skill ; `scripts/build.sh` l'écrit, son numéro de version est dans ce script). Les futurs AddOns vont dans le second.
 
 ## Fichiers clés
 
@@ -112,7 +121,7 @@ Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `
 - `hooks/lib/version.ts` et `scripts/version.sh` : numéro de version.
 - `types/index.d.ts` : contrat d'état (`PluginState.cockpit`).
 - `commands/*.md` : les commandes `/cockpit:*`.
-- `tests/*.test.ts(x)` : 95 tests.
+- `tests/*.test.ts(x)` : 100 tests.
 - `README.md` : documentation en français.
 
 ## Commandes utiles
@@ -121,7 +130,7 @@ Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `
 claude plugin test .
 claude plugin validate .
 scripts/version.sh X.Y.Z
-scripts/build.sh   # après le commit : écrit cockpit.plugin et les thèmes dans dist/
+scripts/build.sh   # après le commit : écrit cockpit.plugin, cockpit-5-themes.plugin et les .zip dans dist/
 ```
 
 À chaque modification : tests et validation, `scripts/version.sh` (met le même numéro dans `plugin.json` et `hooks/lib/version.ts`), commit, push **avec l'accord de l'utilisateur**, puis `scripts/build.sh` et archives envoyées à l'utilisateur pour « Save plugin ». L'archive est ignorée par git.
@@ -165,3 +174,4 @@ La documentation de l'API des mods (types de chaque événement et élément) es
 - 21 décembre 2026 : flèche ▾ vérifiée dans le terminal (Codespace) ; barre absente de l'app iPad (pas de surface d'affichage) ; installation dans un Codespace documentée.
 - 21 décembre 2026 (transfert) : versions 0.1.11 à 0.1.22 (compact toujours visible, revue groupée, boutons courts, séparateurs ‖, chaud/froid colorés, ligne de détails cliquable, choix du modèle, fenêtre des plugins et connecteurs, chiffres seuls, défilement latéral), tout poussé ; reste à vérifier la 0.1.22 en vrai.
 - 26 décembre 2026 : 0.7.1 et 0.7.2, cinq thèmes gardés sur 21 ; objectif et décisions écrits dans `.claude/CLAUDE.md`.
+- 30 décembre 2026 : 0.8.0, thèmes Pluie et Encens d'après des aperçus validés par l'utilisateur ; Komorebi, Vinyle et Piscine écartés.

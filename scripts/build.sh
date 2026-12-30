@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Usage : scripts/build.sh
 # Prépare dans dist/ ce qui s'enregistre dans le compte claude.ai, depuis le dernier commit :
-# cockpit.plugin, « Thm. Nom.zip » par thème, « AdO. Nom.zip » par AddOn, et un ZIP qui les range.
+# cockpit.plugin, cockpit-5-themes.plugin (tous les thèmes et AddOns), « Thm. Nom.zip » par thème,
+# « AdO. Nom.zip » par AddOn, et un ZIP qui les range.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf dist && mkdir dist
@@ -22,6 +23,18 @@ def built(kind, prefix):
     return out
 
 themes, addons = built('theme', 'Thm'), built('addon', 'AdO')
+
+# Le plugin des thèmes : son nom reste celui déjà installé, pour le remplacer. Son numéro change avec son contenu.
+names = lambda items: ', '.join(d.get('title') or d['theme'].capitalize() for _, d in items)
+manifest = {'name': 'cockpit-5-themes', 'version': '1.1.0', 'description': f"{len(themes)} thèmes pour cockpit ({names(themes)}) et {len(addons)} AddOns."}
+with zipfile.ZipFile('dist/cockpit-5-themes.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
+    z.writestr('.claude-plugin/plugin.json', json.dumps(manifest, ensure_ascii=False, indent=2))
+    for path, _ in themes + addons:
+        with zipfile.ZipFile(path) as skill:
+            for name in skill.namelist():
+                if not name.endswith('/'):
+                    z.writestr(f'skills/{name}', skill.read(name))
+
 titles = {d['theme']: d.get('title') or d['theme'].capitalize() for _, d in themes}
 version = json.load(open('.claude-plugin/plugin.json'))['version']
 guide = f"""cockpit {version}

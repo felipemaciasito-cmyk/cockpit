@@ -91,6 +91,33 @@ describe('the band above the prompt', () => {
     await ui.unmount()
   })
 
+  test('a theme draws its own gauge in the apps, characters on the terminal; one that cannot be drawn leaves the plain level', async ($, on) => {
+    const { files } = world(on, { tokens: 88_000, threshold: 160_000, files: { [CONFIG]: '{ "theme": "encens" }' } })
+    await $.session.start(start as never)
+    const gauge = async (surface: string) => {
+      const ui = await $.ui.mount({ ...BAND(), surface } as never)
+      const found = { svg: await ui.find({ type: 'Svg' }), pct: await ui.find({ type: 'Text', text: '55%' }), text: (await ui.find({ type: 'Text', text: /^Contexte/ }))?.text }
+      await ui.unmount()
+      return found
+    }
+    for (const surface of ['desktop', 'mobile']) {
+      const { svg, pct } = await gauge(surface)
+      expect(svg?.props).toMatchObject({ width: 112, height: 24, alt: 'Contexte 55%' })
+      expect(String(svg?.props?.source).length).toBeLessThan(6000)
+      expect(pct).toBeDefined()
+    }
+    const onTerminal = await gauge('terminal')
+    expect(onTerminal.svg).toBeUndefined()
+    expect(onTerminal.text).toBe('Contexte ╌╌╌╌╌●━━━━ 55%')
+
+    const broken = { cockpit: 1, theme: 'casse', band: { full: '=', empty: '-', scene: { size: [9, 9], layers: [{ svg: '<g a="{rien}"/>' }] } }, addons: { basic: {} } }
+    files['/home/me/.claude/cockpit/themes/casse.json'] = JSON.stringify(broken)
+    await $.command.run({ command: 'cockpit:theme', args: 'casse' } as never)
+    const plain = await gauge('desktop')
+    expect(plain.svg).toBeUndefined()
+    expect(plain.pct).toBeDefined()
+  })
+
   test('/cockpit:bar goes full, reduced, hidden', async ($, on) => {
     world(on)
     await $.session.start(start as never)

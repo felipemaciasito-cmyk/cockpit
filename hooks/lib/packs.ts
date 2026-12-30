@@ -94,6 +94,10 @@ export function themeFrom(pack: Pack, packs: Record<string, Pack> = {}): { theme
     const own = `.addons.${id}`
     const isBasic = id === BASIC
     const band = { ...(isObj(whole.band) ? whole.band : {}), ...(isObj(raw.band) ? raw.band : {}) } as Partial<BandStyle>
+    if (band.scene !== undefined && !isObj(band.scene)) {
+      problems.push(`${name}${own}.band.scene : objet attendu`)
+      delete band.scene
+    }
     const app = { ...(isObj(whole.app) ? whole.app : {}), ...(isObj(raw.app) ? raw.app : {}) }
     const look = isObj(whole.app) || isObj(raw.app) ? lookFrom(name, title, id, app, raw, m => problems.push(`${name}${own}${m}`)) : undefined
     addons[id] = {

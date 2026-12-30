@@ -152,7 +152,7 @@ cockpit cherche les thèmes parmi les skills du compte, de la machine (`~/.claud
 
 ### Thèmes vivants
 
-Les cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les couleurs de l'interface, une **scène animée** qui suit les chiffres de cockpit (en fond, ou dans la conversation pour `bayer`), la forme de tes messages (app ordinateur) et quelques sons discrets (app ordinateur, après appui sur le haut-parleur). Dans le terminal, seule la barre change : jauge, séparateurs et glyphe du modèle.
+Les sept thèmes changent aussi l'apparence des apps (ordinateur et mobile) : les couleurs de l'interface, une **scène animée** qui suit les chiffres de cockpit (en fond, ou dans la conversation pour `bayer`), la forme de tes messages (app ordinateur) et, pour cinq d'entre eux, quelques sons discrets (app ordinateur, après appui sur le haut-parleur ; `pluie` et `encens` sont silencieux). Dans le terminal, seule la barre change : jauge, séparateurs et glyphe du modèle.
 
 | Thème | Barre | Scène |
 | --- | --- | --- |
@@ -161,10 +161,12 @@ Les cinq thèmes changent aussi l'apparence des apps (ordinateur et mobile) : le
 | `crepuscule` | `▰▰▱▱` en dégradé, `╱` | Soleil rayé qui se couche à mesure que le contexte se remplit, sur une grille qui défile. Au pic, les barres d'un visualiseur audio jaillissent de l'horizon. |
 | `thermique` | `▆▆▁▁` du violet au jaune, `┆` | Champ de chaleur tramé qui chauffe avec le contexte ; une erreur fait une tache brûlante. Au pic, des points chauds foisonnent (`basic`, `organic`) ou les bandes montent en pics (`bandes`). |
 | `panneau` | `●●··` ambre, `╏` | Panneau à LED : le contexte en grand, les limites, le cache, les outils et les erreurs qui défilent, « EN COURS » quand Claude travaille. Au pic, un vumètre monte du bas. |
+| `pluie` | `●●○○` bleu clair, `╎` | Vitre sous la pluie devant un ciel brumeux : la buée monte sur la vitre avec le contexte. Au pic, les gouttes glissent plus vite. |
+| `encens` | Dans les apps, un bâton d'encens qui se consume ; dans le terminal, `╌╌●━━`, `╵` | Bâton d'encens au-dessus d'un plateau : il raccourcit avec le contexte, sa cendre tombe et s'accumule dans le plateau, et la fumée s'étale en haut de la fenêtre. Après une compaction, un nouveau bâton commence. |
 
 `/cockpit:doctor` dit si une app dessine l'apparence (« apparence de l'app »). Revenir à un thème sans apparence (par exemple `auto`) rend à l'app son apparence d'origine.
 
-**Les fonds réagissent aux lettres** (pour ta frappe : dans le terminal ; claude.ai dans un navigateur ne la transmet pas) **:** leur animation atteint un pic pendant que tu écris, quand tu envoies un message et pendant que Claude envoie son texte, puis retombe en deux secondes environ. Pendant que Claude prépare sa réponse, elle ne monte que légèrement. cockpit redessine le fond une fois par seconde au calme et quatre fois au pic, puis le laisse au repos après 10 minutes sans activité.
+**Les fonds réagissent aux lettres** (pour ta frappe : dans le terminal ; claude.ai dans un navigateur ne la transmet pas) **:** leur animation atteint un pic pendant que tu écris, quand tu envoies un message et pendant que Claude envoie son texte, puis retombe en deux secondes environ. Pendant que Claude prépare sa réponse, elle ne monte que légèrement. cockpit redessine le fond une fois par seconde au calme, deux fois pendant qu'`encens` brûle et quatre fois au pic, puis le laisse au repos après 10 minutes sans activité.
 
 **AddOns :** un AddOn est une déclinaison d'un thème. Chaque thème a le sien par défaut, « *Thème* basic ». Quand un thème en a plusieurs, `/cockpit:theme <nom>` pose une question dans la conversation : ↑ et ↓ pour choisir, Entrée pour garder. `/cockpit:theme thermique bandes` choisit directement, et `/cockpit:ao bandes` change l'AddOn du thème actuel.
 
@@ -189,7 +191,7 @@ Un import est rangé dans `~/.claude/cockpit/themes/`. Dans une session cloud, i
 
 - **Coût** : c'est une estimation de Claude Code, pas une facture.
 - **Seuil de compaction** : il vient d'une estimation locale de Claude Code. S'il est inconnu, la jauge se rapporte à la fenêtre entière (voir `/cockpit:doctor`).
-- **Thèmes vivants** : dans un onglet de navigateur, les animations internes d'une scène restent figées ; cockpit redessine donc le fond image par image. Chaque image pèse 8 à 42 Ko selon le thème, soit jusqu'à environ 165 Ko/s au pic.
+- **Thèmes vivants** : dans un onglet de navigateur, les animations internes d'une scène restent figées ; cockpit redessine donc le fond image par image. Chaque image pèse 8 à 63 Ko selon le thème (`encens` est le plus lourd), soit jusqu'à environ 250 Ko/s au pic.
 - **Icônes Nerd Font** : leurs points de code n'ont pas été vérifiés sur toutes les polices. L'Unicode est utilisé par défaut.
 - **Langue** : les descriptions des commandes dans l'autocomplétion et les messages d'erreur des réglages restent en français.
 - **PR** : il faut la CLI `gh`, connectée à GitHub.

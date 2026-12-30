@@ -37,7 +37,7 @@ Un AddOn garde le décor de son thème et le présente autrement. Un décor diff
 | `theme` | Nom court, en minuscules. Si ce thème est déjà installé, ce fichier le complète : ses AddOns s'ajoutent. |
 | `title` | Nom affiché, s'il diffère de `theme` (`Crépuscule`). |
 | `colors` | Couleurs de la barre : `text`, `muted`, `sep`, `ok`, `warn`, `crit`, `accent`, `model`, `git`, `cost`, `time`, `cache` (cache chaud), `cold` (cache froid). |
-| `band` | Jauge de la barre : case pleine, vide, partielles (`part`), dégradé (`ramp`), séparateur, glyphe du modèle. |
+| `band` | Jauge de la barre : case pleine, vide, partielles (`part`), dégradé (`ramp`), séparateur, glyphe du modèle. Avec `scene`, un dessin remplace la jauge dans les apps, à sa propre taille (`encens` : 112 × 24) ; le terminal garde les caractères, donc `full` et `empty` restent obligatoires. |
 | `app` | Apparence de l'app : `roles` (`accent`, `danger`, `success`, `warning`, `pro`), `grays` (7 couleurs, de la surface la plus basse au texte discret), `style` et `sound` (attributs de `$.theme.set`), `mode` (`dark` ou `light`). |
 | `addons` | Un AddOn par clé. `basic` est celui par défaut ; il s'affiche « *Thème* basic ». Chaque AddOn peut remplacer `colors`, `band` et `app`. |
 
@@ -53,6 +53,6 @@ Un AddOn garde le décor de son thème et le présente autrement. Un décor diff
 - **`gradient`** : un dégradé tramé (`x`, `y`, `w`, `h`, `colors`).
 - **`shade`** : un champ de pixels (`cols`, `rows`, 60 000 cases au plus). La formule donne la valeur en `x`, `y`, de 0 à 1. Avec `ink`, une seule couleur tramée ; avec `colors`, une échelle de couleurs.
 
-**Chiffres disponibles :** `t` (secondes), `energy` (0 au repos, 1 quand des lettres arrivent), `ctx` (contexte, 0 à 100), `five`, `seven` (limites, −1 si inconnues), `cache` (minutes), `working`, `tools`, `errors`, `err` (ms depuis la dernière erreur, −1 sinon), `calls` et `call(i)` (âge des derniers appels d'outils), `w`, `h`.
+**Chiffres disponibles :** `t` (secondes), `energy` (0 au repos, 1 quand des lettres arrivent), `ctx` (contexte, 0 à 100), `five`, `seven` (limites, −1 si inconnues), `cache` (minutes), `working`, `tools`, `errors`, `err` (ms depuis la dernière erreur, −1 sinon), `calls` et `call(i)` (âge des derniers appels d'outils), `w`, `h`. `eased` est le contexte affiché : il glisse vers sa nouvelle valeur quand elle monte, et y saute quand elle baisse (compaction).
 
-**Fonctions :** `sin cos tan exp sqrt abs floor ceil round fract pow hypot min max clamp mix if noise peaks`, `rand` (hors des champs) et `glow(points, x, y)` (dans un champ). Opérateurs : `+ - * / % ^ < > <= >= == != && ||`.
+**Fonctions :** `sin cos tan exp sqrt abs floor ceil round fract pow hypot min max clamp mix if noise peaks`, `rand` et `rise(i)` (hors des champs) et `glow(points, x, y)` (dans un champ). `rise(i)` donne les secondes écoulées depuis que `eased` a franchi son i-ème dernier pour cent entier, 99 s'il n'y en a pas : c'est ce qui date la chute de la cendre d'`encens`. Opérateurs : `+ - * / % ^ < > <= >= == != && ||`.

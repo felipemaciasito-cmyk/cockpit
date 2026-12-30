@@ -6,13 +6,14 @@ import type { Pack } from '../hooks/lib/packs'
 import { compileScene } from '../hooks/lib/scene'
 import type { SceneData } from '../hooks/lib/scene'
 import { bytesOf, themeFilesIn } from '../hooks/lib/unzip'
-import { BAND, CONFIG, KNOWN, world } from './helpers'
+import { BAND, CONFIG, KNOWN, usageOf, world } from './helpers'
+import type { World } from './helpers'
 import { ADO_CALME, THM_ESSAI, ZIP_ALL } from './archives'
 import { ADDONS, THEMES } from './installed'
 
 const start = { cwd: '/home/me/code/app', surface: 'desktop', isInteractive: true } as const
 const DATA: SceneData = { ctx: 32, five: 22, seven: 58, cacheMin: 41, isWorking: false, tools: 14, errors: 2, pulses: [500, 9000], errAge: 800 }
-const NAMES = ['phosphore', 'bayer', 'crepuscule', 'thermique', 'panneau']
+const NAMES = ['phosphore', 'bayer', 'crepuscule', 'thermique', 'panneau', 'pluie', 'encens']
 const THEMES_DIR = '/home/me/.claude/cockpit/themes'
 const packs = Object.fromEntries(Object.entries(KNOWN).map(([name, text]) => [name, readPack(name, text).pack as Pack]))
 for (const [name, text] of Object.entries(ADDONS)) {
@@ -405,7 +406,8 @@ describe('the living themes', () => {
       await type.edit({ origin: { kind: 'composer' }, text: 'a', cursor: 1, start: 1, end: 1, inputText: 'b' })
       const peak = await picture(500)
       for (const svg of [calm, later, peak]) {
-        expect(svg.length).toBeLessThan(55_000)
+        // Few tags, long paths: far below the 131,072 characters an app takes, even written out again.
+        expect(svg.length).toBeLessThan(65_000)
         expect(svg).not.toMatch(/animation|@keyframes|<animate|NaN|undefined|<image|<script|<text|<!--/)
       }
       if (addon === 'bandes') {
@@ -497,6 +499,53 @@ describe('the living themes', () => {
     await wait(500)
     expect(await tallest()).toBeGreaterThan(40)
     await ui.unmount()
+  })
+
+  test('Encens burns: the shown context glides up, dates each percent, and jumps back after a compaction', async ($, on) => {
+    on('theme.set', () => drawn)
+    const w: World = { tokens: 32_000, threshold: 160_000, files: { [CONFIG]: '{ "theme": "encens" }' } }
+    const { clock } = world(on, w)
+    on('session.measure', (_, e) => e as never)
+    await $.session.start(start as never)
+    const wait = async (ms: number) => {
+      await clock.advance(ms)
+      await clock.settle()
+    }
+    const measure = async (tokens: number) => {
+      w.tokens = tokens
+      await $.session.measure({ ...usageOf(w), changed: ['context'] } as never)
+      await clock.settle()
+    }
+    // Where the ember is, on the gauge (9 to 95 along 112) and behind the app.
+    const band = await $.ui.mount({ ...BAND(), surface: 'desktop' } as never)
+    const back = await $.ui.mount(BACKDROP('encens'))
+    const ember = async () => ((Number(/<circle cx="([\d.]+)"/.exec(String((await band.find({ type: 'Svg' }))?.props?.source))?.[1]) - 9) / 86) * 100
+    const behind = async () => String((await back.find({ type: 'Svg' }))?.props?.source)
+    await measure(32_000)
+    await wait(1000)
+    expect(Math.round(await ember())).toBe(20) // the first figure known shows at once
+    const at20 = await behind()
+
+    await measure(48_000) // 30 %
+    await wait(1000)
+    const rising = await ember()
+    expect(rising).toBeGreaterThan(20.5)
+    expect(rising).toBeLessThan(25)
+    expect(await behind()).not.toBe(at20)
+    await wait(15_000)
+    expect(Math.round(await ember())).toBe(30)
+
+    await measure(8_000) // compacted: 5 %, a new stick
+    await wait(1000)
+    expect(Math.round(await ember())).toBe(5)
+    await band.unmount()
+    await back.unmount()
+  })
+
+  test('`eased` is the context when nothing glides, and `rise` says how long ago each percent passed', () => {
+    const drawn = (d: Partial<SceneData>) => compileScene({ size: [9, 9], layers: [{ svg: '<g a="{eased}" b="{rise(0)}" c="{rise(1)}"/>' }] }, 'x').draw({ ...DATA, ...d }, () => new Int32Array())
+    expect(drawn({})).toContain('<g a="32" b="99" c="99"/>')
+    expect(drawn({ eased: 30.5, rises: [1.5] })).toContain('<g a="30.5" b="1.5" c="99"/>')
   })
 
   test('look false keeps the band theme and leaves the app as it is', async ($, on) => {
@@ -669,6 +718,8 @@ describe('importing a theme', () => {
     expect(await wrong(layer({ cols: 80, rows: 50, shade: 'f(x)', ink: '#fff' }))).toMatch(/fonction inconnue « f »/)
     expect(await wrong({ ...layer({ cols: 80, rows: 50, shade: 'f(x)', ink: '#fff' }), fn: { 'f(v)': 'f(v)' } })).toMatch(/s’appelle elle-même/)
     expect(await wrong(layer({ svg: '<g/>' }), { app: { grays: [] } })).toMatch(/grays/)
+    expect(await wrong(layer({ svg: '<g/>' }), { band: { full: '=', empty: '-', scene: 'x' } })).toMatch(/essai\.addons\.basic\.band\.scene : objet attendu/)
+    expect(await wrong(layer({ svg: '<g/>' }), { band: { full: '=', empty: '-', scene: layer({ svg: '<rect width="{largeur}"/>' }) } })).toMatch(/essai\.addons\.basic\.band\.scene\.layers\[0\] : nom inconnu/)
     expect(await bring('{ "cockpit": 1, }')).toMatch(/illisible/)
     expect(await bring()).toMatch(/Aucun thème trouvé/)
     expect(Object.keys(files)).toEqual([])

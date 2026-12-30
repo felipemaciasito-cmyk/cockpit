@@ -294,8 +294,12 @@ let sawStatusCommand = false
 let sceneTimer: { cancel: () => void } | undefined
 let lastActivity = 0
 let lastLetters = -Infinity
-/** The scene's time and energy, and when it was last redrawn. */
-const scene = { t: 0, energy: 0, drawnAt: 0 }
+/**
+ * The scene's time and energy, and when it was last redrawn. For a theme that reads `eased`: the
+ * context as shown, against which threshold, and when it passed each of its last whole percents,
+ * newest first.
+ */
+const scene = { t: 0, energy: 0, drawnAt: 0, isEased: false, eased: undefined as number | undefined, threshold: undefined as number | undefined, passed: [] as number[] }
 /**
  * Four pictures a second while letters come, one otherwise: each is a download. Never more than
  * four, so that no spot of a peak can flash over twice a second. After ten minutes with nothing
@@ -304,6 +308,10 @@ const scene = { t: 0, energy: 0, drawnAt: 0 }
 const BEAT_MS = 250
 const CALM_MS = 1000
 const REST_AFTER_MS = 10 * 60_000
+/** While the shown context rises, and until what a percent sets off has ended, two pictures a second. */
+const RISE_MS = 500
+const RISE_ENDS_MS = 5000
+const PASSED_KEPT = 12
 /** How long after the last letter the peaks hold, before they fall. */
 const LETTERS_MS = 900
 /** A sent message is one event, not a stream of letters: its peak holds this much longer. */
@@ -314,9 +322,9 @@ const PREPARING = 0.15
 let draftLength = 0
 /** Where the scene was last drawn, for the diagnosis. */
 let lastDrawn: { scene: string; surface: string } | undefined
-let lastScene: { key: string; of?: object; svg: string } = { key: '', svg: '' }
-/** Why the scene could not be drawn, for the diagnosis. */
-let sceneProblem: string | undefined
+/** The last picture of each scene, by the pack's own object, and why one could not be drawn, for the diagnosis. */
+const pictures = new WeakMap<object, { key: string; svg: string }>()
+const sceneProblems = new Map<string, string>()
 /** What a still picture shows beside the context. */
 const STILL: SceneData = { ctx: 0, cacheMin: 0, isWorking: false, tools: 0, errors: 0, pulses: [], t: 0, energy: 0 }
 /** The last theme's file a message named: what an import without a name takes. */
@@ -1004,6 +1012,13 @@ export const register: Register = on => {
       </Text>
     )
     const styled = !ascii && th.band ? styledBar(ctx, 10, th.band) : null
+    // A theme may draw its gauge; when that fails the plain one shows.
+    let drawnGauge: RenderNode | null = null
+    if ((e.surface === 'desktop' || e.surface === 'mobile') && th.band?.scene) {
+      const { Svg } = $.ui.resolve(e)
+      const drawn = await picture($, th.band.scene, `${th.theme.name}.band`)
+      if (drawn) drawnGauge = <Svg source={drawn.svg} alt={`${s.context} ${fmtPct(ctx)}`} width={drawn.width} height={drawn.height} />
+    }
     const gauge = isTerminal ? (
       styled ? (
         <Text color={th.colors.text}>
@@ -1019,6 +1034,12 @@ export const register: Register = on => {
           <Text color={th.colors.muted}>{b.empty}</Text> {pct}
         </Text>
       )
+    ) : drawnGauge ? (
+      <Box columnGap={1} alignItems="center" flexShrink={0}>
+        <Text color={th.colors.text}>{s.context}</Text>
+        {drawnGauge}
+        {pct}
+      </Box>
     ) : th.band?.ramp ? (
       // A theme colored along its gauge: the lit part shows the colors it reaches.
       <Box columnGap={1} alignItems="center" flexShrink={0}>
@@ -1152,8 +1173,10 @@ async function noteLetters($: $, extraMs = 0): Promise<void> {
  * come and falls back in about two seconds; time runs faster with it, and pictures come closer.
  */
 function syncSceneClock($: $, cfg: Config): void {
-  const wanted = lookOf(cfg)?.scene !== undefined
-  if (!wanted) {
+  const scenes = [lookOf(cfg)?.scene, skinOf(cfg).band?.scene].filter(raw => raw !== undefined)
+  scene.isEased = /\b(eased|rise)\b/.test(JSON.stringify(scenes))
+  if (!scene.isEased) easeTo(undefined, 0, 0)
+  if (scenes.length === 0) {
     sceneTimer?.cancel()
     sceneTimer = undefined
     return
@@ -1162,41 +1185,73 @@ function syncSceneClock($: $, cfg: Config): void {
   sceneTimer = $.clock.every(BEAT_MS, () => bg(beat($)))
 }
 
+/**
+ * Brings the shown context closer to the true one: little by little when it rises, so that a scene
+ * can show what each percent sets off; at once when it falls (a compaction) or was not known.
+ */
+function easeTo(ctx: number | undefined, at: number, ms: number): void {
+  const from = scene.eased
+  if (ctx === undefined || from === undefined || ctx < from) {
+    scene.eased = ctx
+    scene.passed = []
+    return
+  }
+  const step = Math.max(0.45, (ctx - from) * 0.12) * (ms / RISE_MS)
+  const to = Math.min(ctx, Math.round((from + step) * 100) / 100)
+  for (let whole = Math.floor(from) + 1; whole <= to; whole++) scene.passed.unshift(at)
+  scene.passed = scene.passed.slice(0, PASSED_KEPT)
+  scene.eased = to
+}
+
 async function beat($: $): Promise<void> {
   const at = await $.clock.now()
-  if (at - lastActivity > REST_AFTER_MS) return
+  const g = scene.isEased ? await read($, gaugesAtom) : undefined
+  const exact = g && contextPercent(g.tokens, g.threshold, g.windowPct)
+  const ctx = isNum(exact) ? Math.max(0, Math.min(100, Math.round(exact))) : undefined
+  // Another threshold (a new model, or it was only now known) is no rise of the context.
+  if (g?.threshold !== scene.threshold) easeTo(undefined, at, 0)
+  scene.threshold = g?.threshold
+  const isMoving = ctx !== scene.eased
+  if (!isMoving && at - lastActivity > REST_AFTER_MS) return
   const goal = at - lastLetters < LETTERS_MS ? 1 : working ? PREPARING : 0
   scene.energy += (goal - scene.energy) * (goal > scene.energy ? 0.75 : 0.3)
   if (scene.energy < 0.02) scene.energy = 0
   const since = at - scene.drawnAt
-  if (since < (scene.energy > PREPARING + 0.05 ? BEAT_MS : CALM_MS)) return
+  const isFalling = at - (scene.passed[0] ?? -Infinity) < RISE_ENDS_MS
+  if (since < (scene.energy > PREPARING + 0.05 ? BEAT_MS : isMoving || isFalling ? RISE_MS : CALM_MS)) return
   scene.drawnAt = at
+  if (isMoving) easeTo(ctx, at, Math.min(since, CALM_MS))
   scene.t = (scene.t + (Math.min(since, CALM_MS) / 1000) * (1 + 1.6 * scene.energy)) % 100_000
-  const frame = { t: Math.round(scene.t * 100) / 100, energy: Math.round(scene.energy * 20) / 20 }
+  const eased = scene.eased === undefined ? {} : { eased: scene.eased, rises: scene.passed.map(ms => (at - ms) / 1000) }
+  const frame = { t: Math.round(scene.t * 100) / 100, energy: Math.round(scene.energy * 20) / 20, ...eased }
   await update($, sceneFrameAtom, () => frame)
 }
 
 /**
- * A look's picture of this moment, for the backdrop or the band. A browser tab calls itself
- * `desktop` too, and holds shaders and CSS animations still there: the scenes move by being
- * redrawn, frame by frame, on every surface.
+ * A scene's picture of this moment. A browser tab calls itself `desktop` too, and holds shaders
+ * and CSS animations still there: the scenes move by being redrawn, frame by frame, on every surface.
  */
-async function drawScene($: $, look: Look, surface: string): Promise<string | undefined> {
-  if (!look.scene) return undefined
+async function picture($: $, raw: object, place: string): Promise<{ svg: string; width: number; height: number } | undefined> {
   const data: SceneData = { ...(await sceneData($)), ...(await read($, sceneFrameAtom)) }
-  const key = `${look.id}|${JSON.stringify(data)}`
-  if (key !== lastScene.key || lastScene.of !== look.scene) {
-    try {
-      const { scene, runs } = await liveScene($, look.scene, look.id)
-      lastScene = { key, of: look.scene, svg: scene.draw(data, runs) }
-      sceneProblem = undefined
-    } catch (err) {
-      sceneProblem = (err as Error).message
-      return undefined
-    }
+  const key = JSON.stringify(data)
+  try {
+    const { scene, runs } = await liveScene($, raw, place)
+    const last = pictures.get(raw)
+    const svg = last?.key === key ? last.svg : scene.draw(data, runs)
+    pictures.set(raw, { key, svg })
+    sceneProblems.delete(place)
+    return { svg, width: scene.width, height: scene.height }
+  } catch (err) {
+    sceneProblems.set(place, (err as Error).message)
+    return undefined
   }
-  lastDrawn = { scene: look.id, surface }
-  return lastScene.svg
+}
+
+/** A look's picture, for the backdrop or over the band. */
+async function drawScene($: $, look: Look, surface: string): Promise<string | undefined> {
+  const drawn = look.scene && (await picture($, look.scene, look.id))
+  if (drawn) lastDrawn = { scene: look.id, surface }
+  return drawn?.svg
 }
 
 /** Closes an answer with a horizon row, for the apps alone: its id carries the context it was placed at. */
@@ -1475,7 +1530,8 @@ function lookLine(cfg: Config, en: boolean): string {
   if (r.name !== name) return `${head} : ${name} · ${en ? 'not set yet' : 'pas encore appliquée'}`
   const drawn = r.isDrawn ? (en ? 'an app draws it' : 'une app la dessine') : `${en ? 'not drawn here' : 'non dessinée ici'}${r.reason ? ` (${r.reason})` : ''}`
   const where = lastDrawn?.scene === name ? ` · ${en ? 'scene drawn for' : 'scène dessinée pour'} ${lastDrawn.surface}` : ''
-  const trouble = sceneProblem ? ` · ${en ? 'scene refused' : 'dessin refusé'} : ${sceneProblem}` : ''
+  const problem = sceneProblems.get(name) ?? sceneProblems.get(`${th.theme.name}.band`)
+  const trouble = problem ? ` · ${en ? 'scene refused' : 'dessin refusé'} : ${problem}` : ''
   return `${head} : ${name} · ${drawn}${where}${trouble}${r.refused ? ` · ${en ? 'refused part' : 'partie refusée'} : ${r.refused}` : ''}`
 }
 

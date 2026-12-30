@@ -1,2 +1,2 @@
 // Mis à jour par scripts/version.sh, en même temps que .claude-plugin/plugin.json.
-export const VERSION = '0.7.2'
+export const VERSION = '0.8.0'

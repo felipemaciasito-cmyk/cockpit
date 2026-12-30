@@ -116,7 +116,7 @@ declare module 'claude-code' {
       modelMenu: boolean
       extensions: Extensions
       isWorking: boolean
-      sceneFrame: { t: number; energy: number }
+      sceneFrame: { t: number; energy: number; eased?: number; rises?: number[] }
       look: string | null
     }
   }
