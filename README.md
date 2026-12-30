@@ -20,13 +20,25 @@ Testé avec Claude Code 2.1.353. Le mod utilise l'API des mods (hooks `ui.render
 
 ## Installation
 
-Dans Claude Code, tape :
+Dans un terminal, cette commande installe cockpit, ses sept thèmes et leurs AddOns :
 
 ```
-/plugin install cockpit --marketplace felipemaciasito-cmyk/cockpit
+claude plugin install cockpit-5-themes --marketplace felipemaciasito-cmyk/cockpit
 ```
 
-Réponds `y` pour ajouter le marketplace, puis choisis la portée. Si master-bar est encore installé sur ta machine, retire-le pour ne pas avoir deux barres :
+Ouvre ensuite une nouvelle session Claude Code et tape `/cockpit:theme` pour choisir un thème. Pour cockpit seul, sans thème, remplace `cockpit-5-themes` par `cockpit`.
+
+On peut aussi le faire dans une session Claude Code : `/plugin install cockpit-5-themes --marketplace felipemaciasito-cmyk/cockpit`.
+
+Pour mettre à jour :
+
+```
+claude plugin marketplace update cockpit
+claude plugin update cockpit@cockpit
+claude plugin update cockpit-5-themes@cockpit
+```
+
+Si master-bar est encore installé sur ta machine, retire-le pour ne pas avoir deux barres :
 
 ```
 /plugin uninstall master-bar@context-bar
@@ -145,10 +157,10 @@ Fichier : `~/.claude/cockpit.json` (commentaires `//` acceptés). Le plus simple
 Trois mots à ne pas confondre :
 
 - **cockpit** est le plugin. Il n'y en a qu'un, et il ne contient aucun thème, sauf `auto`, qui suit les couleurs de Claude Code.
-- **Un thème** est un fichier à part, que cockpit utilise. Il s'installe comme un skill : un fichier `Thm. Thermique.zip`, à ajouter à son compte claude.ai. cockpit le trouve tout seul, et `/cockpit:theme` le montre dans la liste. Supprimer le skill retire le thème.
+- **Un thème** est un fichier à part, que cockpit utilise. Il s'installe comme un skill : avec tous les autres par le plugin `cockpit-5-themes` (voir « Installation »), ou seul, par un fichier `Thm. Thermique.zip` à ajouter à son compte claude.ai. cockpit le trouve tout seul, et `/cockpit:theme` le montre dans la liste. Supprimer le skill retire le thème.
 - **Un AddOn** est une déclinaison d'un thème : le même décor, présenté autrement. C'est aussi un skill à part, `AdO. Bandes.zip` ; il lui faut son thème. L'AddOn de base (« Thermique basic ») est dans le thème.
 
-cockpit cherche les thèmes parmi les skills du compte, de la machine (`~/.claude/skills`) et du projet (`.claude/skills`). Les sources sont dans [`themes/`](themes/), où [le format est décrit](themes/README.md), et dans [`addons/`](addons/).
+cockpit cherche les thèmes parmi les skills du compte, des plugins installés, de la machine (`~/.claude/skills`) et du projet (`.claude/skills`). Les sources des thèmes et des AddOns sont dans [`themes/skills/`](themes/skills/), et [leur format est décrit ici](themes/README.md).
 
 ### Thèmes vivants
 

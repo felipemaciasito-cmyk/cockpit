@@ -1,0 +1,7 @@
+{
+  "name": "cockpit-5-themes",
+  "version": "1.1.0",
+  "description": "7 thèmes pour cockpit (Bayer, Crépuscule, Encens, Panneau, Phosphore, Pluie, Thermique) et 2 AddOns.",
+  "author": { "name": "felipemaciasito-cmyk" },
+  "dependencies": ["cockpit"]
+}

@@ -1,13 +1,19 @@
 # Les thèmes de cockpit
 
-cockpit est le plugin ; **un thème est un skill** qu'il utilise. Chaque dossier d'ici est un thème :
+Ce dossier s'installe d'un coup, avec cockpit :
 
 ```
-themes/thermique/                → « Thm. Thermique.zip », le skill cockpit-theme-thermique
+claude plugin install cockpit-5-themes --marketplace felipemaciasito-cmyk/cockpit
+```
+
+cockpit est le plugin ; **un thème est un skill** qu'il utilise. Chaque dossier de `skills/` est un thème ou un AddOn :
+
+```
+skills/cockpit-theme-thermique/  → « Thm. Thermique.zip »
 ├─ SKILL.md                      la description du skill, pour Claude
 └─ cockpit-theme.json            le thème et son AddOn de base, pour cockpit
 
-addons/bandes/                   → « AdO. Bandes.zip », le skill cockpit-addon-bandes
+skills/cockpit-addon-bandes/     → « AdO. Bandes.zip »
 ├─ SKILL.md
 └─ cockpit-addon.json            un AddOn, pour un thème installé à côté
 ```

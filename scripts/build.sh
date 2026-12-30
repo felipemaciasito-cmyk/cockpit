@@ -13,8 +13,8 @@ import glob, json, os, subprocess, zipfile
 def built(kind, prefix):
     """Un skill par dossier, en .zip (Safari sur iPad refuse les .skill) : le chemin du fichier, son nom affiché et son thème."""
     out = []
-    for src in sorted(glob.glob(f'{kind}s/*/')):
-        id = os.path.basename(os.path.dirname(src))
+    for src in sorted(glob.glob(f'themes/skills/cockpit-{kind}-*/')):
+        id = os.path.basename(os.path.dirname(src)).removeprefix(f'cockpit-{kind}-')
         data = json.load(open(f'{src}cockpit-{kind}.json', encoding='utf-8'))
         named = data['addons'][id].get('name') if kind == 'addon' else data.get('title')
         path = f'dist/{prefix}. {named or id.capitalize()}.zip'
@@ -25,8 +25,9 @@ def built(kind, prefix):
 themes, addons = built('theme', 'Thm'), built('addon', 'AdO')
 
 # Le plugin des thèmes : son nom reste celui déjà installé, pour le remplacer. Son numéro change avec son contenu.
-names = lambda items: ', '.join(d.get('title') or d['theme'].capitalize() for _, d in items)
-manifest = {'name': 'cockpit-5-themes', 'version': '1.1.0', 'description': f"{len(themes)} thèmes pour cockpit ({names(themes)}) et {len(addons)} AddOns."}
+# Depuis GitHub il installe aussi cockpit ; dans un compte, chacun s'ajoute à part.
+manifest = json.load(open('themes/.claude-plugin/plugin.json', encoding='utf-8'))
+manifest.pop('dependencies')
 with zipfile.ZipFile('dist/cockpit-5-themes.plugin', 'w', zipfile.ZIP_DEFLATED) as z:
     z.writestr('.claude-plugin/plugin.json', json.dumps(manifest, ensure_ascii=False, indent=2))
     for path, _ in themes + addons:

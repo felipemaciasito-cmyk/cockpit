@@ -11,6 +11,11 @@
       "name": "cockpit",
       "source": "./",
       "description": "Barre au-dessus de la saisie (contexte, limites, cache, Compacter, Réécrire) et détails en dessous, avec revue avant compaction, épingles et alertes."
+    },
+    {
+      "name": "cockpit-5-themes",
+      "source": "./themes",
+      "description": "Les sept thèmes de cockpit et leurs AddOns. Installe aussi cockpit."
     }
   ]
 }

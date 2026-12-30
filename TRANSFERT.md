@@ -8,7 +8,7 @@ L'objectif et les décisions de l'utilisateur sont dans `.claude/CLAUDE.md`, lu 
 
 **cockpit** est un plugin (mod d'interface) pour Claude Code. Il ajoute une barre au-dessus de la zone de saisie : jauges du contexte et des limites 5 h et 7 j, état du cache, boutons. S'y ajoutent une ligne de détails, une revue avant compaction, des alertes, la préparation d'un transfert de conversation et une gestion des plugins et connecteurs. Le dépôt est public : `felipemaciasito-cmyk/cockpit`, sous licence Elastic 2.0.
 
-## État actuel (version 0.8.2)
+## État actuel (version 0.8.3)
 
 ### Barre du dessus (jauges et boutons)
 
@@ -47,8 +47,8 @@ L'objectif et les décisions de l'utilisateur sont dans `.claude/CLAUDE.md`, lu 
 - **Liste des thèmes (0.8.2, choix de l'utilisateur) :** `/cockpit:theme` sans nom affiche tous les thèmes dans la conversation, avec un menu déroulant au-dessus et une ligne à cliquer par thème (`ui.render` sur `CommandOutput`, `pickTheme`, `register.tsx`). Un choix fait ici ne pose aucune question : l'AddOn en cours s'il s'agit du thème actuel, sinon « basic ». Le choix est confirmé par un message court, sans ajouter de ligne à la conversation. Dans un terminal, le menu déroulant n'est pas dessiné : à cet endroit, il n'y répond ni au clic ni aux touches (essayé), alors que les lignes se cliquent. Là où rien n'est dessiné, le texte de la liste s'affiche. L'utilisateur voulait d'abord choisir avec ↑ ↓ et Entrée. Essayé puis écarté : la question native de Claude (0.8.1), limitée à 4 choix, « un QCM » ; une commande `/theme-…` par thème. Impossible dans Safari : une liste qui écoute les touches (`Client` et `onKey`), car claude.ai n'en demande jamais le module dans une ligne de commande (aucun `ui_client_module` dans les événements de session, 30 décembre). Non vérifié : le menu déroulant dans Safari, au clic comme aux flèches (les lignes à cliquer, elles, y marchent).
 - **Import (0.5.1) :** `/cockpit:import` (`importThemes`, `actions.ts`), prend un `.zip` (même un ZIP de ZIP), un `.skill` ou un `.json` : collé, par son chemin, le dernier nommé dans un message, ou le plus récent dans `~/.claude/uploads`, `/mnt/user-data/uploads` ou `~/uploads`. Les archives sont lues sans rien écrire sur le disque (`hooks/lib/unzip.ts`, le moteur n'a pas de décompression). Les thèmes passent avant les AddOns ; chacun est vérifié en le dessinant, puis écrit dans `~/.claude/cockpit/themes/` (`essai.json`, `essai.calme.json`). Il dure le temps de la session cloud : un plugin ne peut pas ajouter un skill au compte. Vérifié avec le vrai Claude Code en ligne de commande, ZIP entier compris. **Non vérifié :** où Safari dépose un fichier joint, et si une commande « / » part avec lui.
 - **Vocabulaire (l'utilisateur m'a repris là-dessus, ne plus confondre) :** *cockpit* = le plugin, un seul. *Thème* = un fichier à part, installé **comme un skill**. *AddOn* = une déclinaison d'un thème : le même décor, présenté autrement ; un décor différent est un autre thème. Ne pas dire « pack » ni « plugin » pour un thème.
-- **Thèmes hors de cockpit (0.4.0, choix 1A et 2A de l'utilisateur) :** cockpit ne garde que `auto`. Un thème est un skill avec un `cockpit-theme.json` à côté de son `SKILL.md` (`themes/<nom>/`). `installedThemes` (`actions.ts`) les cherche dans `~/.claude/skills/synced/*/` (compte claude.ai), `~/.claude/skills` et `.claude/skills` ; `/cockpit:theme` et `/cockpit:ao` les relisent à chaque appel. Depuis la 0.5.0, un AddOn est aussi un skill à part (`addons/<nom>/cockpit-addon.json`) ; sans son thème, il attend (`loneAddOns`). **Noms des fichiers voulus par l'utilisateur :** `Thm. Nom` pour un thème, `AdO. Nom` pour un AddOn, rangés dans un ZIP. Ce sont des `.zip` depuis la 0.5.3 : Safari sur iPad grise les `.skill` dans le sélecteur de fichiers. `scripts/build.sh` les écrit dans `dist/`. La 0.3.0, où chaque thème était un plugin, a été refusée. **Page « Plug-ins » de claude.ai :** un skill ajouté là arrive emballé dans un plugin, `~/.claude/plugins/synced/<compte>/<nom>/skills/<skill>/` (vu avec un autre skill de l'utilisateur) ; `installedThemes` y cherche aussi depuis la 0.5.3. **Non vérifié :** l'ajout d'un `Thm. Nom.zip` depuis Safari et son arrivée dans une nouvelle session. Chaque skill installé ajoute sa description (une phrase) au contexte de Claude.
-- **Tests :** ils ne peuvent pas lire de `.json` ; `scripts/themes.sh` recopie ceux de `themes/` dans `tests/installed.ts` (lancé par `scripts/version.sh`).
+- **Thèmes hors de cockpit (0.4.0, choix 1A et 2A de l'utilisateur) :** cockpit ne garde que `auto`. Un thème est un skill avec un `cockpit-theme.json` à côté de son `SKILL.md` (`themes/skills/cockpit-theme-<nom>/`). `installedThemes` (`actions.ts`) les cherche dans `~/.claude/skills/synced/*/` (compte claude.ai), `~/.claude/skills` et `.claude/skills` ; `/cockpit:theme` et `/cockpit:ao` les relisent à chaque appel. Depuis la 0.5.0, un AddOn est aussi un skill à part (`themes/skills/cockpit-addon-<nom>/cockpit-addon.json`) ; sans son thème, il attend (`loneAddOns`). **Noms des fichiers voulus par l'utilisateur :** `Thm. Nom` pour un thème, `AdO. Nom` pour un AddOn, rangés dans un ZIP. Ce sont des `.zip` depuis la 0.5.3 : Safari sur iPad grise les `.skill` dans le sélecteur de fichiers. `scripts/build.sh` les écrit dans `dist/`. La 0.3.0, où chaque thème était un plugin, a été refusée. **Page « Plug-ins » de claude.ai :** un skill ajouté là arrive emballé dans un plugin, `~/.claude/plugins/synced/<compte>/<nom>/skills/<skill>/` (vu avec un autre skill de l'utilisateur) ; `installedThemes` y cherche aussi depuis la 0.5.3. **Non vérifié :** l'ajout d'un `Thm. Nom.zip` depuis Safari et son arrivée dans une nouvelle session. Chaque skill installé ajoute sa description (une phrase) au contexte de Claude.
+- **Tests :** ils ne peuvent pas lire de `.json` ; `scripts/themes.sh` recopie ceux de `themes/skills/` dans `tests/installed.ts` (lancé par `scripts/version.sh`).
 
 ### Pluie et Encens (0.8.0, demande de l'utilisateur)
 
@@ -92,7 +92,8 @@ Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `
 - cockpit est enregistré dans le compte claude.ai (Plug-ins, « Mes téléversements ») et se charge tout seul dans chaque session cloud. L'environnement « Par défaut » n'a plus de script de démarrage.
 - Pour publier une version dans le compte : envoyer l'archive `cockpit.plugin` à l'utilisateur, qui appuie sur **Save plugin** depuis **Safari** (l'app iPad n'a pas ce bouton), puis ouvre une nouvelle session.
 - La barre s'affiche dans claude.ai (Safari, ordinateur, iPhone), l'app sur ordinateur et le terminal. **Pas dans l'app iPad** (« surfaces : — ») : non réglable depuis cockpit. Dans une conversation Claude classique (hors Code), seules les commandes existent.
-- Hors session cloud (Codespace, terminal local) : `/plugin marketplace add felipemaciasito-cmyk/cockpit`, `/plugin install cockpit@cockpit`, puis `/reload-plugins`. Mise à jour : `/plugin marketplace update cockpit`, `/plugin update cockpit@cockpit`. Vérifié dans le Codespace de Swolty.
+- **Depuis GitHub (0.8.3) :** `claude plugin install cockpit-5-themes --marketplace felipemaciasito-cmyk/cockpit` installe les thèmes et cockpit (`dependencies` dans `themes/.claude-plugin/plugin.json` ; `build.sh` retire cette ligne pour le compte claude.ai). cockpit trouve ces thèmes par `~/.claude/plugins/installed_plugins.json` (`installPaths`, `actions.ts`). Essayé sous Linux dans un HOME neuf, avec un dépôt local à la place de GitHub ; pas essayé sur un Mac. L'installation suit la branche `main` : une version poussée ailleurs n'arrive pas chez les autres.
+- Hors session cloud, ancienne méthode (cockpit seul) : `/plugin marketplace add felipemaciasito-cmyk/cockpit`, `/plugin install cockpit@cockpit`, puis `/reload-plugins`. Mise à jour : `/plugin marketplace update cockpit`, `/plugin update cockpit@cockpit`. Vérifié dans le Codespace de Swolty.
 
 ## Décisions prises (et pourquoi)
 
@@ -117,12 +118,12 @@ Les noms de fichiers et de fonctions de cette partie datent d'avant la 0.2.0 : `
 - `hooks/lib/core.ts` : fonctions pures (formats, `mcpKey`, `serverOfTool`, `prettyServer`, `parsePluginList`…).
 - `hooks/lib/config.ts` : réglages par défaut, rôles de couleur, glyphes.
 - `hooks/lib/packs.ts`, `scene.ts`, `formula.ts` : packs de thèmes, dessins, formules.
-- `themes/*/` : les thèmes, chacun un skill ; `themes/README.md` décrit leur format.
+- `themes/` : le plugin `cockpit-5-themes` (`.claude-plugin/plugin.json`, son numéro de version est là) ; `themes/skills/` : les thèmes et les AddOns, chacun un skill ; `themes/README.md` décrit leur format.
 - `hooks/lib/i18n.ts` : textes français et anglais.
 - `hooks/lib/version.ts` et `scripts/version.sh` : numéro de version.
 - `types/index.d.ts` : contrat d'état (`PluginState.cockpit`).
 - `commands/*.md` : les commandes `/cockpit:*`.
-- `tests/*.test.ts(x)` : 106 tests.
+- `tests/*.test.ts(x)` : 109 tests.
 - `README.md` : documentation en français.
 
 ## Commandes utiles
@@ -178,3 +179,4 @@ La documentation de l'API des mods (types de chaque événement et élément) es
 - 30 décembre 2026 : 0.8.0, thèmes Pluie et Encens d'après des aperçus validés par l'utilisateur ; Komorebi, Vinyle et Piscine écartés.
 - 30 décembre 2026 : 0.8.1, `/cockpit:theme` se choisit au clavier (demande de l’utilisateur).
 - 30 décembre 2026 : 0.8.2, `/cockpit:theme` montre toute la liste dans la conversation, avec un menu déroulant, à la place de la question de la 0.8.1 (choix de l’utilisateur). La branche `claude/message-theme-non-affiche` contient une autre 0.8.1, faite dans une autre session, pas encore réunie avec celle-ci.
+- 30 décembre 2026 : 0.8.3, les thèmes s'installent aussi depuis GitHub, avec cockpit, en une commande. Les sources passent de `themes/<nom>/` et `addons/<nom>/` à `themes/skills/`.

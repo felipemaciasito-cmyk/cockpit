@@ -637,6 +637,28 @@ describe('installed themes', () => {
     expect(text).toMatch(/Bandes/)
     expect(((await $.command.run({ command: 'cockpit:theme', args: 'sobre' } as never)) as { text: string }).text).toMatch(/introuvable/)
   })
+
+  test('the themes installed from the GitHub repository, where the install record says', async ($, on) => {
+    const root = '/home/me/.claude/plugins/cache/cockpit/cockpit-5-themes/1.1.0'
+    world(on, {
+      installed: [],
+      files: {
+        '/home/me/.claude/plugins/installed_plugins.json': JSON.stringify({ version: 2, plugins: { 'cockpit-5-themes@cockpit': [{ scope: 'user', installPath: root }], 'odd@cockpit': [{ scope: 'user' }] } }),
+        [`${root}/skills/cockpit-theme-thermique/cockpit-theme.json`]: THEMES.thermique ?? '',
+        [`${root}/skills/cockpit-addon-bandes/cockpit-addon.json`]: ADDONS.bandes ?? '',
+      },
+    })
+    await $.session.start(start)
+    expect(((await $.command.run({ command: 'cockpit:theme', args: 'thermique bandes' } as never)) as { text: string }).text).toMatch(/Bandes/)
+  })
+
+  for (const [what, record] of [['unreadable', '{'], ['of another shape', '{ "plugins": { "a@b": {} } }']] as const) {
+    test(`an install record ${what} leaves the other themes`, async ($, on) => {
+      world(on, { installed: ['sobre'], files: { '/home/me/.claude/plugins/installed_plugins.json': record } })
+      await $.session.start(start)
+      expect(((await $.command.run({ command: 'cockpit:theme', args: 'sobre' } as never)) as { text: string }).text).not.toMatch(/introuvable/)
+    })
+  }
 })
 
 describe('importing a theme', () => {

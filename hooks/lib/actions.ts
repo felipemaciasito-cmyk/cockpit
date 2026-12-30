@@ -80,17 +80,29 @@ async function readText($: $, path: string): Promise<string | null> {
   }
 }
 
+/** Where the plugins installed from a marketplace are; none when their record is missing or not as expected. */
+async function installPaths($: $, config: string): Promise<string[]> {
+  try {
+    const { plugins } = JSON.parse((await readText($, `${config}/plugins/installed_plugins.json`)) ?? '{}') as { plugins?: Record<string, { installPath?: unknown }[]> }
+    const paths = Object.values(plugins ?? {}).flatMap(installs => installs.map(i => i.installPath))
+    return [...new Set(paths.filter(path => typeof path === 'string'))]
+  } catch {
+    return []
+  }
+}
+
 /**
  * The files of the skills installed for cockpit: a theme is a skill with a `cockpit-theme.json`
  * beside its SKILL.md, an AddOn one with a `cockpit-addon.json`; in the person's account (synced here), on this machine or in the project.
  * claude.ai's Plugins page keeps a skill added there as a plugin around it: `plugins/synced/<account>/<name>/skills/<skill>/`.
+ * A plugin installed from a marketplace is where its install record says.
  */
 async function installedThemes($: $): Promise<string[]> {
   const config = await configDir($)
   const mine = `${config}/skills`
   const folders = async (dir: string) => (await $.fs.list(dir).catch(() => [])).filter(e => e.kind === 'dir').map(e => `${dir}/${e.name}`).sort()
   const roots = [...(await folders(`${mine}/synced`)), mine, `${await $.session.cwd()}/.claude/skills`]
-  const plugins = (await Promise.all((await folders(`${config}/plugins/synced`)).map(folders))).flat()
+  const plugins = [...(await installPaths($, config)), ...(await Promise.all((await folders(`${config}/plugins/synced`)).map(folders))).flat()]
   // Only by name there: other plugins can hold dozens of skills.
   const wrapped = (await Promise.all(plugins.map(dir => folders(`${dir}/skills`)))).flat().filter(dir => /\/cockpit-(theme|addon)-[^/]+$/.test(dir))
   const skills = [...wrapped, ...(await Promise.all(roots.map(folders))).flat()]
